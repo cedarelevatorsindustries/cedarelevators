@@ -23,68 +23,30 @@ import {
   CARD_4_METRICS,
 } from "@/lib/constants/dashboard-metric-groups"
 import { useDashboardMetricPreferences } from "@/lib/hooks/use-dashboard-metric-preferences"
+import { useDashboardChartPreferences } from "@/lib/hooks/use-dashboard-chart-preferences"
+import { ChartCard01 } from "@/components/admin/dashboard/chart-card-01"
+import { ChartCard02 } from "@/components/admin/dashboard/chart-card-02"
 import { CatalogOverviewPanel } from "@/components/admin/dashboard/catalog-overview-panel"
 import { RecentQuotationsList } from "@/components/admin/dashboard/recent-quotations-list"
+import { NeedsYourAttentionSection } from "@/components/admin/dashboard/needs-your-attention-section"
 import { RecentActivities } from "@/modules/admin/dashboard/recent-activities"
 import {
   getAdminDashboardOverview,
   type AdminDashboardOverview,
   type DashboardDateRange,
+  type DashboardMetricFilter,
 } from "@/lib/actions/admin-dashboard"
 import { getRecentActivity, type RecentActivity } from "@/lib/actions/analytics"
 import { cn } from "@/lib/utils"
 
-// Lazy-load Recharts visualizations so unrelated admin routes never pull chart bundles
-const QuotationActivityChart = dynamic(
-  () =>
-    import("@/components/admin/dashboard/quotation-activity-chart").then(
-      (mod) => mod.QuotationActivityChart
-    ),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="cedar-admin-card h-[360px] animate-pulse p-6">
-        <div className="h-5 w-40 rounded" style={{ backgroundColor: "#F3F2EE" }} />
-        <div className="mt-2 h-3.5 w-64 rounded" style={{ backgroundColor: "#F7F6F3" }} />
-        <div className="mt-6 h-[240px] rounded-xl" style={{ backgroundColor: "#F9F8F5" }} />
-      </div>
-    ),
-  }
-)
-
-const QuotationStatusChart = dynamic(
-  () =>
-    import("@/components/admin/dashboard/quotation-status-chart").then(
-      (mod) => mod.QuotationStatusChart
-    ),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="cedar-admin-card h-[360px] animate-pulse p-6">
-        <div className="h-5 w-36 rounded" style={{ backgroundColor: "#F3F2EE" }} />
-        <div className="mt-2 h-3.5 w-52 rounded" style={{ backgroundColor: "#F7F6F3" }} />
-        <div className="mt-6 h-[240px] rounded-xl" style={{ backgroundColor: "#F9F8F5" }} />
-      </div>
-    ),
-  }
-)
-
-const MonthlyQuotationTrendChart = dynamic(
-  () =>
-    import("@/components/admin/dashboard/monthly-quotation-trend-chart").then(
-      (mod) => mod.MonthlyQuotationTrendChart
-    ),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="cedar-admin-card h-[320px] animate-pulse p-6">
-        <div className="h-5 w-48 rounded" style={{ backgroundColor: "#F3F2EE" }} />
-        <div className="mt-2 h-3.5 w-64 rounded" style={{ backgroundColor: "#F7F6F3" }} />
-        <div className="mt-6 h-[200px] rounded-xl" style={{ backgroundColor: "#F9F8F5" }} />
-      </div>
-    ),
-  }
-)
+const RANGE_OPTIONS: Array<{ value: DashboardDateRange; label: string }> = [
+  { value: "7d", label: "7D" },
+  { value: "30d", label: "30D" },
+  { value: "90d", label: "90D" },
+  { value: "12m", label: "12M" },
+  { value: "year", label: "This year" },
+  { value: "all", label: "All time" },
+]
 
 const quickActions = [
   { title: "Review Quotes", href: "/admin/quotes", icon: FileText, primary: true },
@@ -135,6 +97,7 @@ function getMonthComparison(current: number, previous: number): {
 
 export default function AdminDashboard() {
   const [range, setRange] = useState<DashboardDateRange>("30d")
+  const [metricFilter, setMetricFilter] = useState<DashboardMetricFilter>("all")
   const [overview, setOverview] = useState<AdminDashboardOverview | null>(null)
   const [activities, setActivities] = useState<RecentActivity[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -154,7 +117,11 @@ export default function AdminDashboard() {
   }, [])
 
   const loadDashboardData = useCallback(
-    async (selectedRange: DashboardDateRange, options?: { isManualRefresh?: boolean; isRangeChange?: boolean }) => {
+    async (
+      selectedRange: DashboardDateRange,
+      selectedMetric: DashboardMetricFilter,
+      options?: { isManualRefresh?: boolean; isRangeChange?: boolean }
+    ) => {
       if (options?.isRangeChange) {
         setIsRangeUpdating(true)
       }
@@ -162,7 +129,7 @@ export default function AdminDashboard() {
 
       try {
         const [overviewRes, activitiesData] = await Promise.all([
-          getAdminDashboardOverview(selectedRange),
+          getAdminDashboardOverview(selectedRange, selectedMetric),
           getRecentActivity(10),
         ])
 
@@ -195,16 +162,16 @@ export default function AdminDashboard() {
   )
 
   useEffect(() => {
-    loadDashboardData(range)
+    loadDashboardData(range, metricFilter)
 
     // Automatically keep dashboard updated without needing manual refresh button
     const pollInterval = setInterval(() => {
-      loadDashboardData(range)
+      loadDashboardData(range, metricFilter)
     }, 25_000)
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
-        loadDashboardData(range)
+        loadDashboardData(range, metricFilter)
       }
     }
     document.addEventListener("visibilitychange", handleVisibility)
@@ -213,17 +180,23 @@ export default function AdminDashboard() {
       clearInterval(pollInterval)
       document.removeEventListener("visibilitychange", handleVisibility)
     }
-  }, [loadDashboardData, range])
+  }, [loadDashboardData, range, metricFilter])
 
   const handleRefresh = () => {
     setIsRefreshing(true)
-    loadDashboardData(range, { isManualRefresh: true })
+    loadDashboardData(range, metricFilter, { isManualRefresh: true })
   }
 
   const handleRangeChange = (nextRange: DashboardDateRange) => {
     if (nextRange === range) return
     setRange(nextRange)
-    loadDashboardData(nextRange, { isRangeChange: true })
+    loadDashboardData(nextRange, metricFilter, { isRangeChange: true })
+  }
+
+  const handleMetricFilterChange = (nextFilter: DashboardMetricFilter) => {
+    if (nextFilter === metricFilter) return
+    setMetricFilter(nextFilter)
+    loadDashboardData(range, nextFilter, { isRangeChange: true })
   }
 
   const metrics = overview?.metrics ?? null
@@ -234,6 +207,7 @@ export default function AdminDashboard() {
 
   const [activeDropdownCard, setActiveDropdownCard] = useState<1 | 2 | 3 | 4 | null>(null)
   const { selections, setSelection } = useDashboardMetricPreferences(overview?.admin.email)
+  const { selections: chartSelections, setChartSelection } = useDashboardChartPreferences(overview?.admin.email)
 
   const card1Metric =
     CARD_1_METRICS.find((m) => m.id === selections.card1) || CARD_1_METRICS[0]
@@ -396,82 +370,103 @@ export default function AdminDashboard() {
         />
       </div>
 
-      {/* Section 3 — Quick Actions */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2
-            className="text-[12px] font-medium uppercase tracking-[0.06em]"
-            style={{ color: "#77736D" }}
+      {/* Section 3 — Configurable Two-Chart Analytics System (65% Activity & Trends / 35% Distribution & Performance) */}
+      <div className="space-y-3.5">
+        {/* Shared Date Range Filter Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-0.5">
+          <div className="flex items-center gap-2">
+            <span className="text-[13px] font-semibold text-[#171717]">
+              Analytics Overview
+            </span>
+            {overview && (
+              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-[#F4F3EE] text-[#77736D] border border-[#EAE8E2]">
+                {overview.totalInRange} quotation{overview.totalInRange === 1 ? "" : "s"} in period
+              </span>
+            )}
+          </div>
+
+          <div
+            role="group"
+            aria-label="Shared analytics date range selection"
+            className="cedar-admin-range-group"
           >
-            Quick Actions
-          </h2>
+            {RANGE_OPTIONS.map((option) => {
+              const active = range === option.value
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => handleRangeChange(option.value)}
+                  disabled={isLoading || isRangeUpdating}
+                  className={cn(
+                    "cedar-admin-range-btn",
+                    active && "cedar-admin-range-btn-active"
+                  )}
+                >
+                  {option.label}
+                </button>
+              )
+            })}
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center">
-          {quickActions.map((action) => (
-            <Link
-              key={action.title}
-              href={action.href}
-              className={
-                action.primary
-                  ? "cedar-admin-btn-primary"
-                  : "cedar-admin-btn-neutral"
-              }
-            >
-              <action.icon
-                className="h-4 w-4 shrink-0"
-                style={{ color: action.primary ? "#FFFFFF" : "#77736D" }}
-              />
-              <span className="truncate">{action.title}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
 
-      {/* Section 4 — Analytics (Recharts) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-7 xl:col-span-8 min-w-0">
-          <QuotationActivityChart
-            data={overview?.activitySeries ?? []}
-            range={range}
-            onRangeChange={handleRangeChange}
-            isLoading={isLoading}
-            isUpdating={isRangeUpdating}
-            error={loadError && !overview ? loadError : null}
-          />
-        </div>
-        <div className="lg:col-span-5 xl:col-span-4 min-w-0">
-          <QuotationStatusChart
-            data={overview?.statusDistribution ?? []}
-            isLoading={isLoading}
-            error={loadError && !overview ? loadError : null}
-          />
+        {/* Side-by-side Configurable Chart Cards: ~65% Card 01 / ~35% Card 02 */}
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-stretch">
+          <div className="lg:col-span-8 min-w-0">
+            <ChartCard01
+              selectedChartId={chartSelections.chart1}
+              onSelectChart={(id) => setChartSelection("chart1", id)}
+              range={range}
+              activityData={overview?.activitySeries ?? []}
+              comparativeTrendData={overview?.comparativeTrendSeries ?? []}
+              periodComparison={overview?.periodComparison}
+              dailyHeatData={overview?.dailyHeatSeries ?? []}
+              statusStackedData={overview?.statusStackedSeries ?? []}
+              monthlyTrendData={overview?.monthlyTrend ?? []}
+              isLoading={isLoading || isRangeUpdating}
+              totalCount={overview?.totalInRange}
+            />
+          </div>
+
+          <div className="lg:col-span-4 min-w-0">
+            <ChartCard02
+              selectedChartId={chartSelections.chart2}
+              onSelectChart={(id) => setChartSelection("chart2", id)}
+              range={range}
+              statusDistribution={overview?.statusDistribution ?? []}
+              categoryDistribution={overview?.categoryDistribution ?? []}
+              elevatorTypeDistribution={overview?.elevatorTypeDistribution ?? []}
+              quotationValueData={overview?.quotationValueSeries ?? []}
+              quotationResponseTimeData={overview?.quotationResponseTimeSeries ?? []}
+              isLoading={isLoading || isRangeUpdating}
+            />
+          </div>
         </div>
       </div>
 
-      {/* Section 4b — Monthly Trend + Catalog Summary */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-7 min-w-0">
-          <MonthlyQuotationTrendChart
-            data={overview?.monthlyTrend ?? []}
+      {/* Section 4 & 5 — Needs Your Attention & Recent Quotations (Side-by-Side) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
+        <div className="lg:col-span-6 min-w-0">
+          <NeedsYourAttentionSection
+            items={overview?.attentionItems ?? []}
             isLoading={isLoading}
-            error={loadError && !overview ? loadError : null}
           />
         </div>
-        <div className="lg:col-span-5 min-w-0">
-          <CatalogOverviewPanel metrics={metrics} isLoading={isLoading} />
-        </div>
-      </div>
-
-      {/* Section 5 & 6 — Recent Quotations & Recent Activity */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-7 min-w-0">
+        <div className="lg:col-span-6 min-w-0">
           <RecentQuotationsList
             quotations={overview?.recentQuotations ?? []}
             isLoading={isLoading}
             error={loadError && !overview ? loadError : null}
           />
         </div>
-        <div className="lg:col-span-5 min-w-0">
+      </div>
+
+      {/* Section 6 & 7 — Catalogue Overview & Recent Activity (Side-by-Side) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
+        <div className="lg:col-span-6 min-w-0">
+          <CatalogOverviewPanel metrics={metrics} isLoading={isLoading} />
+        </div>
+        <div className="lg:col-span-6 min-w-0">
           <RecentActivities activities={activities} isLoading={isLoading} />
         </div>
       </div>

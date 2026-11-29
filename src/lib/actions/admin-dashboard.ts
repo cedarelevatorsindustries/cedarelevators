@@ -16,7 +16,8 @@ export interface QuoteChartData {
     count: number
 }
 
-export type DashboardDateRange = '7d' | '30d' | '90d' | 'year'
+export type DashboardDateRange = '7d' | '30d' | '90d' | '12m' | 'year' | 'all'
+export type DashboardMetricFilter = 'all' | 'submitted' | 'reviewing' | 'quoted' | 'rejected' | 'expired'
 
 export interface DashboardActivityPoint {
     label: string
@@ -28,7 +29,22 @@ export interface DashboardStatusItem {
     key: string
     label: string
     count: number
+    percentage: number
     color: string
+}
+
+export interface DashboardAttentionItem {
+    id: string
+    quoteNumber: string
+    customerName: string
+    companyName: string | null
+    type: 'new_submission' | 'under_review' | 'expiring_soon' | 'failed_email'
+    title: string
+    description: string
+    badgeText: string
+    badgeVariant: 'warning' | 'info' | 'critical'
+    href: string
+    createdAt: string
 }
 
 export interface DashboardMonthlyTrendPoint {
@@ -85,14 +101,90 @@ export interface AdminDashboardMetrics {
     totalCustomers: number
 }
 
+export interface DashboardStatusStackedPoint {
+    label: string
+    fullDate: string
+    submitted: number
+    reviewing: number
+    quoted: number
+    rejected: number
+    expired: number
+}
+
+export interface DashboardResponseTimePoint {
+    label: string
+    quoteNumber: string
+    hours: number
+    issuedDate: string
+}
+
+export interface DashboardQuotationValuePoint {
+    label: string
+    fullDate: string
+    value: number
+    quoteNumber: string
+}
+
+export interface DashboardComparativeTrendPoint {
+    label: string
+    fullDate: string
+    current: number
+    previous: number | null
+}
+
+export interface DashboardPeriodComparison {
+    currentTotal: number
+    previousTotal: number | null
+    percentageChange: number | null
+    diffText: string
+    isPositive: boolean | null
+}
+
+export interface DashboardDailyHeatPoint {
+    date: string
+    dayOfWeek: number
+    dayLabel: string
+    fullDate: string
+    count: number
+    intensity: 0 | 1 | 2 | 3
+}
+
+export interface DashboardProductMilestone {
+    date: string
+    fullDate: string
+    count: number
+    productNames: string[]
+    description: string
+}
+
+export interface DashboardGenericDistributionItem {
+    name: string
+    value: number
+    color: string
+    [key: string]: any
+}
+
 export interface AdminDashboardOverview {
     admin: DashboardAdminIdentity
     metrics: AdminDashboardMetrics
     activitySeries: DashboardActivityPoint[]
+    comparativeTrendSeries: DashboardComparativeTrendPoint[]
+    periodComparison: DashboardPeriodComparison
     statusDistribution: DashboardStatusItem[]
+    statusStackedSeries: DashboardStatusStackedPoint[]
     monthlyTrend: DashboardMonthlyTrendPoint[]
     recentQuotations: DashboardRecentQuote[]
+    attentionItems: DashboardAttentionItem[]
+    productCreationSeries: DashboardActivityPoint[]
+    productMilestones: DashboardProductMilestone[]
+    dailyHeatSeries: DashboardDailyHeatPoint[]
+    categoryDistribution: DashboardGenericDistributionItem[]
+    elevatorTypeDistribution: DashboardGenericDistributionItem[]
+    quotationValueSeries: DashboardQuotationValuePoint[]
+    quotationResponseTimeSeries: DashboardResponseTimePoint[]
     range: DashboardDateRange
+    metricFilter: DashboardMetricFilter
+    totalInRange: number
     generatedAt: string
 }
 
@@ -188,7 +280,8 @@ export async function getQuoteChartData(view: 'daily' | 'weekly' | 'monthly'): P
  * Preserves RBAC (`requireAdmin('staff')`) and returns real Supabase data with explicit error reporting.
  */
 export async function getAdminDashboardOverview(
-    range: DashboardDateRange = '30d'
+    range: DashboardDateRange = '30d',
+    metricFilter: DashboardMetricFilter = 'all'
 ): Promise<AdminDashboardOverviewResult> {
     try {
         const authCheck = await requireAdmin('staff')
@@ -199,16 +292,33 @@ export async function getAdminDashboardOverview(
         const supabase = createAdminClient()
         const now = new Date()
 
-        // 12-month horizon covers 'year', '90d', '30d', '7d', plus month-over-month deltas
+        // Timeline query start depending on date range
+        let timelineQueryStart: Date | null = null
+        if (range === '7d') {
+            timelineQueryStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+        } else if (range === '30d') {
+            timelineQueryStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+        } else if (range === '90d') {
+            timelineQueryStart = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000)
+        } else if (range === '12m') {
+            timelineQueryStart = new Date(now.getFullYear(), now.getMonth() - 11, 1)
+        } else if (range === 'year') {
+            timelineQueryStart = new Date(now.getFullYear(), 0, 1)
+        } else {
+            // 'all': fetch from the beginning of timestamps
+            timelineQueryStart = new Date('2020-01-01T00:00:00Z')
+        }
+
         const twelveMonthsAgoStart = new Date(now.getFullYear(), now.getMonth() - 11, 1)
         const currentYearStart = new Date(now.getFullYear(), 0, 1)
-        const timelineQueryStart = new Date(Math.min(twelveMonthsAgoStart.getTime(), currentYearStart.getTime()))
+        const minDateForMonthly = new Date(Math.min(twelveMonthsAgoStart.getTime(), currentYearStart.getTime()))
         const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
 
+        // Parallel database requests
         const [
-            quoteStatusesRes,
-            quoteTimelineRes,
+            allQuotesRes,
             recentQuotesRes,
+            attentionQuotesRes,
             productsRes,
             categoriesTotalRes,
             categoriesActiveRes,
@@ -217,12 +327,12 @@ export async function getAdminDashboardOverview(
             applicationsTotalRes,
             elevatorTypesTotalRes,
             collectionsTotalRes,
+            categoriesDataRes,
+            elevatorTypesDataRes,
         ] = await Promise.all([
-            supabase.from('quotes').select('status'),
             supabase
                 .from('quotes')
-                .select('created_at')
-                .gte('created_at', timelineQueryStart.toISOString())
+                .select('id, quote_number, status, created_at, valid_until, issued_at, estimated_total')
                 .order('created_at', { ascending: true }),
             supabase
                 .from('quotes')
@@ -240,7 +350,22 @@ export async function getAdminDashboardOverview(
                 `)
                 .order('created_at', { ascending: false })
                 .limit(6),
-            supabase.from('products').select('status, created_at'),
+            supabase
+                .from('quotes')
+                .select(`
+                    id,
+                    quote_number,
+                    guest_name,
+                    requester_name,
+                    company_name,
+                    status,
+                    valid_until,
+                    created_at
+                `)
+                .in('status', ['submitted', 'pending', 'reviewing'])
+                .order('created_at', { ascending: false })
+                .limit(8),
+            supabase.from('products').select('name, status, created_at, category'),
             supabase.from('categories').select('*', { count: 'exact', head: true }),
             supabase.from('categories').select('*', { count: 'exact', head: true }).eq('is_active', true),
             supabase.from('orders').select('*', { count: 'exact', head: true }),
@@ -248,13 +373,12 @@ export async function getAdminDashboardOverview(
             supabase.from('applications').select('*', { count: 'exact', head: true }),
             supabase.from('elevator_types').select('*', { count: 'exact', head: true }),
             supabase.from('collections').select('*', { count: 'exact', head: true }),
+            supabase.from('categories').select('id, title, is_active'),
+            supabase.from('elevator_types').select('id, title, status, visibility'),
         ])
 
-        if (quoteStatusesRes.error) {
-            return { success: false, error: `Failed to load quotation metrics: ${quoteStatusesRes.error.message}` }
-        }
-        if (quoteTimelineRes.error) {
-            return { success: false, error: `Failed to load quotation timeline: ${quoteTimelineRes.error.message}` }
+        if (allQuotesRes.error) {
+            return { success: false, error: `Failed to load quotes: ${allQuotesRes.error.message}` }
         }
         if (recentQuotesRes.error) {
             return { success: false, error: `Failed to load recent quotations: ${recentQuotesRes.error.message}` }
@@ -262,15 +386,11 @@ export async function getAdminDashboardOverview(
         if (productsRes.error) {
             return { success: false, error: `Failed to load product metrics: ${productsRes.error.message}` }
         }
-        if (categoriesTotalRes.error) {
-            return { success: false, error: `Failed to load category metrics: ${categoriesTotalRes.error.message}` }
-        }
 
-        const quoteStatusRows = quoteStatusesRes.data || []
-        const quoteTimelineRows = quoteTimelineRes.data || []
+        const allQuoteRows = allQuotesRes.data || []
         const productRows = productsRes.data || []
 
-        // Status counts mapped cleanly without double-counting
+        // Total status counts across all time
         let submittedQuotations = 0
         let reviewingQuotations = 0
         let quotedQuotations = 0
@@ -278,7 +398,7 @@ export async function getAdminDashboardOverview(
         let expiredQuotations = 0
         let convertedQuotations = 0
 
-        for (const row of quoteStatusRows) {
+        for (const row of allQuoteRows) {
             const status = row.status
             if (status === 'submitted' || status === 'pending') {
                 submittedQuotations++
@@ -295,10 +415,10 @@ export async function getAdminDashboardOverview(
             }
         }
 
-        const totalQuotations = quoteStatusRows.length
+        const totalQuotations = allQuoteRows.length
         const pendingReviewQuotations = submittedQuotations + reviewingQuotations
 
-        // Current date boundaries for quotation metrics
+        // Date boundaries for KPI cards
         const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
         const dayOfWeek = now.getDay()
         const diffToMonday = (dayOfWeek + 6) % 7
@@ -313,22 +433,13 @@ export async function getAdminDashboardOverview(
         let lastMonthQuotations = 0
         let quotationsThisYear = 0
 
-        for (const row of quoteTimelineRows) {
+        for (const row of allQuoteRows) {
             const created = new Date(row.created_at)
-            if (created >= todayStart) {
-                quotationsToday++
-            }
-            if (created >= thisWeekStart) {
-                quotationsThisWeek++
-            }
-            if (created >= currentMonthStart) {
-                thisMonthQuotations++
-            } else if (created >= lastMonthStart && created <= lastMonthEnd) {
-                lastMonthQuotations++
-            }
-            if (created >= currentYearStart) {
-                quotationsThisYear++
-            }
+            if (created >= todayStart) quotationsToday++
+            if (created >= thisWeekStart) quotationsThisWeek++
+            if (created >= currentMonthStart) thisMonthQuotations++
+            else if (created >= lastMonthStart && created <= lastMonthEnd) lastMonthQuotations++
+            if (created >= currentYearStart) quotationsThisYear++
         }
 
         // Product metrics
@@ -343,30 +454,135 @@ export async function getAdminDashboardOverview(
             (p) => p.created_at && new Date(p.created_at) >= thirtyDaysAgo
         ).length
 
-        // Activity series for selected date range
-        const activitySeries = buildActivitySeries(quoteTimelineRows, range, now)
+        // FILTER quotes for Unified Analytics (both Trend & Breakdown) by selected Date Range
+        const quotesInRange = allQuoteRows.filter((q) => {
+            const d = new Date(q.created_at)
+            return timelineQueryStart ? d >= timelineQueryStart : true
+        })
 
-        // Status distribution for bar chart
+        // Filter quotes for Trend chart by selected metricFilter
+        const quotesForTrend = metricFilter === 'all'
+            ? quotesInRange
+            : quotesInRange.filter((q) => {
+                if (metricFilter === 'submitted') return q.status === 'submitted' || q.status === 'pending'
+                if (metricFilter === 'reviewing') return q.status === 'reviewing'
+                if (metricFilter === 'quoted') return q.status === 'quoted' || q.status === 'approved'
+                if (metricFilter === 'rejected') return q.status === 'rejected'
+                if (metricFilter === 'expired') return q.status === 'expired'
+                return false
+            })
+
+        // Build Activity Series for the selected date range & metric
+        const activitySeries = buildActivitySeries(quotesForTrend, range, now, timelineQueryStart)
+
+        // Status breakdown inside the selected Date Range
+        let inRangeSubmitted = 0
+        let inRangeReviewing = 0
+        let inRangeQuoted = 0
+        let inRangeRejected = 0
+        let inRangeExpired = 0
+        let inRangeConverted = 0
+
+        for (const q of quotesInRange) {
+            const st = q.status
+            if (st === 'submitted' || st === 'pending') inRangeSubmitted++
+            else if (st === 'reviewing') inRangeReviewing++
+            else if (st === 'quoted' || st === 'approved') inRangeQuoted++
+            else if (st === 'rejected') inRangeRejected++
+            else if (st === 'expired') inRangeExpired++
+            else if (st === 'converted') inRangeConverted++
+        }
+
+        const totalInRange = quotesInRange.length
+        const calcPct = (cnt: number) => (totalInRange > 0 ? Math.round((cnt / totalInRange) * 100) : 0)
+
         const statusDistribution: DashboardStatusItem[] = [
-            { key: 'submitted', label: 'Submitted', count: submittedQuotations, color: '#77736D' },
-            { key: 'reviewing', label: 'Under Review', count: reviewingQuotations, color: '#4D6F8F' },
-            { key: 'quoted', label: 'Quoted', count: quotedQuotations, color: '#E85A24' },
-            { key: 'rejected', label: 'Rejected', count: rejectedQuotations, color: '#C84B42' },
-            { key: 'expired', label: 'Expired', count: expiredQuotations, color: '#B5AFA6' },
+            { key: 'submitted', label: 'Submitted', count: inRangeSubmitted, percentage: calcPct(inRangeSubmitted), color: '#E85D2A' },
+            { key: 'reviewing', label: 'Under Review', count: inRangeReviewing, percentage: calcPct(inRangeReviewing), color: '#D98A20' },
+            { key: 'quoted', label: 'Quoted', count: inRangeQuoted, percentage: calcPct(inRangeQuoted), color: '#27865A' },
+            { key: 'rejected', label: 'Rejected', count: inRangeRejected, percentage: calcPct(inRangeRejected), color: '#D84B45' },
+            { key: 'expired', label: 'Expired', count: inRangeExpired, percentage: calcPct(inRangeExpired), color: '#8A817A' },
         ]
-        if (convertedQuotations > 0) {
+        if (inRangeConverted > 0) {
             statusDistribution.push({
                 key: 'converted',
                 label: 'Converted',
-                count: convertedQuotations,
-                color: '#238A62',
+                count: inRangeConverted,
+                percentage: calcPct(inRangeConverted),
+                color: '#2563EB',
             })
         }
 
-        // Trailing 12-month trend
-        const monthlyTrend = buildMonthlyTrendSeries(quoteTimelineRows, now)
+        // Needs Your Attention queue
+        const attentionItems: DashboardAttentionItem[] = []
+        for (const q of (attentionQuotesRes.data || [])) {
+            const isSubmitted = q.status === 'submitted' || q.status === 'pending'
+            const isReviewing = q.status === 'reviewing'
+            const cName = q.guest_name || q.requester_name || 'Customer'
+            const coName = q.company_name || null
 
-        // Recent quotations formatted cleanly
+            if (isSubmitted) {
+                attentionItems.push({
+                    id: q.id,
+                    quoteNumber: q.quote_number,
+                    customerName: cName,
+                    companyName: coName,
+                    type: 'new_submission',
+                    title: 'New Quotation Submission',
+                    description: `Awaiting initial review and scope validation`,
+                    badgeText: 'New Submission',
+                    badgeVariant: 'warning',
+                    href: `/admin/quotes/${q.id}`,
+                    createdAt: q.created_at,
+                })
+            } else if (isReviewing) {
+                attentionItems.push({
+                    id: q.id,
+                    quoteNumber: q.quote_number,
+                    customerName: cName,
+                    companyName: coName,
+                    type: 'under_review',
+                    title: 'Pricing & Proposal Required',
+                    description: `Quote opened in review; pricing draft needs completion`,
+                    badgeText: 'Under Review',
+                    badgeVariant: 'info',
+                    href: `/admin/quotes/${q.id}`,
+                    createdAt: q.created_at,
+                })
+            }
+        }
+
+        // Trailing 12-month trend for historical reference
+        const monthlyTrend = buildMonthlyTrendSeries(allQuoteRows, now)
+
+        // Comparative Trend Series (Current vs Previous Period Shadow Growth Curve)
+        const comparativeTrendData = buildComparativeTrendSeries(allQuoteRows, range, now, timelineQueryStart)
+
+        // Daily Activity Heat Dots series for the selected date range
+        const dailyHeatSeries = buildDailyHeatSeries(quotesForTrend, range, now)
+
+        // Status Stacked series for the selected date range
+        const statusStackedSeries = buildStatusStackedSeries(quotesInRange, range, now, timelineQueryStart)
+
+        // Product creation activity series for the selected date range
+        const productCreationSeries = buildProductCreationSeries(productRows, range, now, timelineQueryStart)
+
+        // Product milestone release timeline
+        const productMilestones = buildProductMilestones(productRows, range, now)
+
+        // Category distribution for Catalogue
+        const categoryDistribution = buildCategoryDistribution(categoriesDataRes.data || [], productRows)
+
+        // Elevator type distribution for Catalogue
+        const elevatorTypeDistribution = buildElevatorTypeDistribution(elevatorTypesDataRes.data || [])
+
+        // Quotation Value series (issued quotes with value)
+        const quotationValueSeries = buildQuotationValueSeries(allQuoteRows)
+
+        // Quotation Response Time series (quotes with both created_at & issued_at)
+        const quotationResponseTimeSeries = buildQuotationResponseTimeSeries(allQuoteRows)
+
+        // Recent quotations formatted cleanly (latest 6)
         const recentQuotations: DashboardRecentQuote[] = (recentQuotesRes.data || []).map((q: any) => ({
             id: q.id,
             quoteNumber: q.quote_number,
@@ -419,10 +635,23 @@ export async function getAdminDashboardOverview(
                     totalCustomers: customersTotalRes.count || 0,
                 },
                 activitySeries,
+                comparativeTrendSeries: comparativeTrendData.series,
+                periodComparison: comparativeTrendData.comparison,
                 statusDistribution,
+                statusStackedSeries,
                 monthlyTrend,
                 recentQuotations,
+                attentionItems,
+                productCreationSeries,
+                productMilestones,
+                dailyHeatSeries,
+                categoryDistribution,
+                elevatorTypeDistribution,
+                quotationValueSeries,
+                quotationResponseTimeSeries,
                 range,
+                metricFilter,
+                totalInRange,
                 generatedAt: now.toISOString(),
             },
         }
@@ -438,7 +667,8 @@ export async function getAdminDashboardOverview(
 function buildActivitySeries(
     quotes: Array<{ created_at: string }>,
     range: DashboardDateRange,
-    now: Date
+    now: Date,
+    timelineStart: Date | null
 ): DashboardActivityPoint[] {
     if (range === '7d' || range === '30d') {
         const daysCount = range === '7d' ? 7 : 30
@@ -496,6 +726,68 @@ function buildActivitySeries(
                     buckets[weekIdx].count++
                 }
             }
+        }
+
+        return buckets
+    }
+
+    if (range === '12m') {
+        // Trailing 12 months
+        const buckets: DashboardActivityPoint[] = []
+        const bucketMap = new Map<string, { label: string; fullDate: string; count: number }>()
+
+        for (let i = 11; i >= 0; i--) {
+            const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+            const key = `${d.getFullYear()}-${d.getMonth()}`
+            const item = {
+                label: d.toLocaleDateString('en-US', { month: 'short' }),
+                fullDate: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+                count: 0,
+            }
+            buckets.push(item)
+            bucketMap.set(key, item)
+        }
+
+        for (const q of quotes) {
+            const d = new Date(q.created_at)
+            const key = `${d.getFullYear()}-${d.getMonth()}`
+            const item = bucketMap.get(key)
+            if (item) item.count++
+        }
+
+        return buckets
+    }
+
+    if (range === 'all') {
+        // Group by month from earliest quote to now (at least 6 months)
+        const earliestTime = quotes.length > 0
+            ? new Date(quotes[0].created_at).getTime()
+            : now.getTime() - 180 * 24 * 60 * 60 * 1000
+        const startDate = new Date(earliestTime)
+        const startMonth = new Date(startDate.getFullYear(), startDate.getMonth(), 1)
+        const currentMonthEnd = new Date(now.getFullYear(), now.getMonth(), 1)
+
+        const buckets: DashboardActivityPoint[] = []
+        const bucketMap = new Map<string, { label: string; fullDate: string; count: number }>()
+
+        let cur = new Date(startMonth)
+        while (cur <= currentMonthEnd) {
+            const key = `${cur.getFullYear()}-${cur.getMonth()}`
+            const item = {
+                label: `${cur.toLocaleDateString('en-US', { month: 'short' })} '${String(cur.getFullYear()).slice(-2)}`,
+                fullDate: cur.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+                count: 0,
+            }
+            buckets.push(item)
+            bucketMap.set(key, item)
+            cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1)
+        }
+
+        for (const q of quotes) {
+            const d = new Date(q.created_at)
+            const key = `${d.getFullYear()}-${d.getMonth()}`
+            const item = bucketMap.get(key)
+            if (item) item.count++
         }
 
         return buckets
@@ -664,4 +956,617 @@ function getEmptyChartData(view: 'daily' | 'weekly' | 'monthly'): QuoteChartData
             { name: 'Dec', count: 0 },
         ]
     }
+}
+
+function buildStatusStackedSeries(
+    quotes: Array<{ created_at: string; status: string }>,
+    range: DashboardDateRange,
+    now: Date,
+    timelineStart: Date | null
+): DashboardStatusStackedPoint[] {
+    const emptyStatus = () => ({ submitted: 0, reviewing: 0, quoted: 0, rejected: 0, expired: 0 })
+
+    if (range === '7d' || range === '30d') {
+        const daysCount = range === '7d' ? 7 : 30
+        const buckets = new Map<string, DashboardStatusStackedPoint>()
+
+        for (let i = daysCount - 1; i >= 0; i--) {
+            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
+            const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+            buckets.set(key, {
+                label: range === '7d'
+                    ? d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })
+                    : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                fullDate: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
+                ...emptyStatus(),
+            })
+        }
+
+        for (const q of quotes) {
+            const d = new Date(q.created_at)
+            const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+            const bucket = buckets.get(key)
+            if (bucket) {
+                incrementBucketStatus(bucket, q.status)
+            }
+        }
+
+        return Array.from(buckets.values())
+    }
+
+    if (range === '90d') {
+        const totalWeeks = 13
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+        const rangeStart = new Date(todayStart.getTime() - (totalWeeks * 7 - 1) * 24 * 60 * 60 * 1000)
+
+        const buckets: DashboardStatusStackedPoint[] = []
+        for (let w = 0; w < totalWeeks; w++) {
+            const weekStart = new Date(rangeStart.getTime() + w * 7 * 24 * 60 * 60 * 1000)
+            const weekEnd = new Date(weekStart.getTime() + 6 * 24 * 60 * 60 * 1000)
+            const startLabel = weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+            const endLabel = weekEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+            buckets.push({
+                label: startLabel,
+                fullDate: `${startLabel} – ${endLabel}`,
+                ...emptyStatus(),
+            })
+        }
+
+        for (const q of quotes) {
+            const qDate = new Date(q.created_at)
+            const diffDays = Math.floor((qDate.getTime() - rangeStart.getTime()) / (24 * 60 * 60 * 1000))
+            if (diffDays >= 0) {
+                const weekIdx = Math.floor(diffDays / 7)
+                if (weekIdx >= 0 && weekIdx < totalWeeks) {
+                    incrementBucketStatus(buckets[weekIdx], q.status)
+                }
+            }
+        }
+
+        return buckets
+    }
+
+    if (range === '12m') {
+        const buckets: DashboardStatusStackedPoint[] = []
+        const bucketMap = new Map<string, DashboardStatusStackedPoint>()
+
+        for (let i = 11; i >= 0; i--) {
+            const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+            const key = `${d.getFullYear()}-${d.getMonth()}`
+            const item: DashboardStatusStackedPoint = {
+                label: d.toLocaleDateString('en-US', { month: 'short' }),
+                fullDate: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+                ...emptyStatus(),
+            }
+            buckets.push(item)
+            bucketMap.set(key, item)
+        }
+
+        for (const q of quotes) {
+            const d = new Date(q.created_at)
+            const key = `${d.getFullYear()}-${d.getMonth()}`
+            const item = bucketMap.get(key)
+            if (item) {
+                incrementBucketStatus(item, q.status)
+            }
+        }
+
+        return buckets
+    }
+
+    if (range === 'all') {
+        const earliestTime = quotes.length > 0
+            ? new Date(quotes[0].created_at).getTime()
+            : now.getTime() - 180 * 24 * 60 * 60 * 1000
+        const startDate = new Date(earliestTime)
+        const startMonth = new Date(startDate.getFullYear(), startDate.getMonth(), 1)
+        const currentMonthEnd = new Date(now.getFullYear(), now.getMonth(), 1)
+
+        const buckets: DashboardStatusStackedPoint[] = []
+        const bucketMap = new Map<string, DashboardStatusStackedPoint>()
+
+        let cur = new Date(startMonth)
+        while (cur <= currentMonthEnd) {
+            const key = `${cur.getFullYear()}-${cur.getMonth()}`
+            const item: DashboardStatusStackedPoint = {
+                label: `${cur.toLocaleDateString('en-US', { month: 'short' })} '${String(cur.getFullYear()).slice(-2)}`,
+                fullDate: cur.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+                ...emptyStatus(),
+            }
+            buckets.push(item)
+            bucketMap.set(key, item)
+            cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1)
+        }
+
+        for (const q of quotes) {
+            const d = new Date(q.created_at)
+            const key = `${d.getFullYear()}-${d.getMonth()}`
+            const item = bucketMap.get(key)
+            if (item) {
+                incrementBucketStatus(item, q.status)
+            }
+        }
+
+        return buckets
+    }
+
+    // 'year'
+    const currentYear = now.getFullYear()
+    const currentMonth = now.getMonth()
+    const buckets: DashboardStatusStackedPoint[] = []
+
+    for (let m = 0; m <= currentMonth; m++) {
+        const d = new Date(currentYear, m, 1)
+        buckets.push({
+            label: d.toLocaleDateString('en-US', { month: 'short' }),
+            fullDate: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+            ...emptyStatus(),
+        })
+    }
+
+    for (const q of quotes) {
+        const d = new Date(q.created_at)
+        if (d.getFullYear() === currentYear && d.getMonth() <= currentMonth) {
+            incrementBucketStatus(buckets[d.getMonth()], q.status)
+        }
+    }
+
+    return buckets
+}
+
+function incrementBucketStatus(bucket: DashboardStatusStackedPoint, status: string) {
+    if (status === 'submitted' || status === 'pending') bucket.submitted++
+    else if (status === 'reviewing') bucket.reviewing++
+    else if (status === 'quoted' || status === 'approved') bucket.quoted++
+    else if (status === 'rejected') bucket.rejected++
+    else if (status === 'expired') bucket.expired++
+}
+
+function buildProductCreationSeries(
+    products: Array<{ created_at?: string | null }>,
+    range: DashboardDateRange,
+    now: Date,
+    timelineStart: Date | null
+): DashboardActivityPoint[] {
+    const validProducts = products.filter((p): p is { created_at: string } => !!p.created_at)
+    return buildActivitySeries(validProducts, range, now, timelineStart)
+}
+
+function buildCategoryDistribution(
+    categories: Array<{ id: string; title: string; is_active: boolean }>,
+    products: Array<{ category?: string | null }>
+): DashboardGenericDistributionItem[] {
+    const palette = ['#E85A24', '#1E7E55', '#2563EB', '#D97706', '#8B5CF6', '#EC4899', '#78716C']
+    const counts = new Map<string, number>()
+
+    for (const cat of categories) {
+        counts.set(cat.title, 0)
+    }
+
+    let uncategorizedCount = 0
+    for (const p of products) {
+        const catName = p.category?.trim()
+        if (catName && counts.has(catName)) {
+            counts.set(catName, (counts.get(catName) || 0) + 1)
+        } else if (catName && catName !== 'Uncategorized') {
+            counts.set(catName, (counts.get(catName) || 0) + 1)
+        } else {
+            uncategorizedCount++
+        }
+    }
+
+    if (uncategorizedCount > 0) {
+        counts.set('Uncategorized', uncategorizedCount)
+    }
+
+    const result: DashboardGenericDistributionItem[] = []
+    let idx = 0
+    for (const [name, value] of counts.entries()) {
+        result.push({
+            name,
+            value,
+            color: palette[idx % palette.length],
+        })
+        idx++
+    }
+
+    return result.length > 0 ? result : [
+        { name: 'Electrical Components', value: 0, color: '#E85A24' },
+        { name: 'Safety Components', value: 0, color: '#1E7E55' },
+        { name: 'Mechanical Components', value: 0, color: '#2563EB' },
+    ]
+}
+
+function buildElevatorTypeDistribution(
+    elevatorTypes: Array<{ id: string; title: string; status: string; visibility: string }>
+): DashboardGenericDistributionItem[] {
+    const palette = ['#E85A24', '#D97706', '#1E7E55', '#0284C7', '#6366F1', '#8B5CF6', '#EC4899']
+
+    return elevatorTypes.map((et, idx) => ({
+        name: et.title,
+        value: 1,
+        color: palette[idx % palette.length],
+    }))
+}
+
+function buildQuotationValueSeries(
+    quotes: Array<{ created_at: string; quote_number: string; estimated_total?: number | string | null; status: string }>
+): DashboardQuotationValuePoint[] {
+    const valuedQuotes = quotes
+        .filter(q => q.estimated_total !== null && q.estimated_total !== undefined && Number(q.estimated_total) > 0)
+        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+
+    return valuedQuotes.map(q => {
+        const d = new Date(q.created_at)
+        return {
+            label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            fullDate: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            value: Number(q.estimated_total) || 0,
+            quoteNumber: q.quote_number,
+        }
+    })
+}
+
+function buildQuotationResponseTimeSeries(
+    quotes: Array<{ created_at: string; quote_number: string; issued_at?: string | null }>
+): DashboardResponseTimePoint[] {
+    const issuedQuotes = quotes
+        .filter(q => !!q.issued_at)
+        .sort((a, b) => new Date(a.issued_at!).getTime() - new Date(b.issued_at!).getTime())
+
+    return issuedQuotes.map(q => {
+        const issued = new Date(q.issued_at!)
+        const created = new Date(q.created_at)
+        const diffMs = Math.max(0, issued.getTime() - created.getTime())
+        const hours = Math.round((diffMs / (1000 * 60 * 60)) * 100) / 100
+
+        return {
+            label: issued.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            quoteNumber: q.quote_number,
+            hours,
+            issuedDate: issued.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        }
+    })
+}
+
+function buildComparativeTrendSeries(
+    quotes: Array<{ created_at: string }>,
+    range: DashboardDateRange,
+    now: Date,
+    timelineStart: Date | null
+): {
+    series: DashboardComparativeTrendPoint[]
+    comparison: DashboardPeriodComparison
+} {
+    if (range === 'all') {
+        const activity = buildActivitySeries(quotes, range, now, timelineStart)
+        const currentTotal = activity.reduce((sum, p) => sum + p.count, 0)
+        return {
+            series: activity.map((p) => ({
+                label: p.label,
+                fullDate: p.fullDate,
+                current: p.count,
+                previous: null,
+            })),
+            comparison: {
+                currentTotal,
+                previousTotal: null,
+                percentageChange: null,
+                diffText: `${currentTotal} total quotations recorded`,
+                isPositive: null,
+            },
+        }
+    }
+
+    if (range === '7d' || range === '30d') {
+        const daysCount = range === '7d' ? 7 : 30
+        const series: DashboardComparativeTrendPoint[] = []
+
+        for (let i = daysCount - 1; i >= 0; i--) {
+            const currentDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
+            series.push({
+                label: range === '7d'
+                    ? currentDay.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })
+                    : currentDay.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                fullDate: currentDay.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
+                current: 0,
+                previous: 0,
+            })
+        }
+
+        const currentStartMs = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (daysCount - 1)).getTime()
+        const previousStartMs = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (2 * daysCount - 1)).getTime()
+
+        for (const q of quotes) {
+            const qTime = new Date(q.created_at).getTime()
+            const diffFromCurrent = Math.floor((qTime - currentStartMs) / (24 * 60 * 60 * 1000))
+            if (diffFromCurrent >= 0 && diffFromCurrent < daysCount) {
+                series[diffFromCurrent].current++
+            } else {
+                const diffFromPrev = Math.floor((qTime - previousStartMs) / (24 * 60 * 60 * 1000))
+                if (diffFromPrev >= 0 && diffFromPrev < daysCount) {
+                    series[diffFromPrev].previous = (series[diffFromPrev].previous || 0) + 1
+                }
+            }
+        }
+
+        const currentTotal = series.reduce((sum, p) => sum + p.current, 0)
+        const previousTotal = series.reduce((sum, p) => sum + (p.previous || 0), 0)
+
+        let percentageChange: number | null = null
+        let isPositive: boolean | null = null
+        let diffText = ''
+
+        if (previousTotal > 0) {
+            percentageChange = Math.round(((currentTotal - previousTotal) / previousTotal) * 100)
+            isPositive = percentageChange >= 0
+            diffText = `${percentageChange >= 0 ? '+' : ''}${percentageChange}% vs prior ${daysCount}d`
+        } else if (currentTotal > 0) {
+            isPositive = true
+            diffText = `+${currentTotal} vs prior ${daysCount}d (0)`
+        } else {
+            diffText = `0 vs prior ${daysCount}d`
+        }
+
+        return {
+            series,
+            comparison: {
+                currentTotal,
+                previousTotal,
+                percentageChange,
+                diffText,
+                isPositive,
+            },
+        }
+    }
+
+    if (range === '90d') {
+        const totalWeeks = 13
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+        const curRangeStart = new Date(todayStart.getTime() - (totalWeeks * 7 - 1) * 24 * 60 * 60 * 1000)
+        const prevRangeStart = new Date(curRangeStart.getTime() - totalWeeks * 7 * 24 * 60 * 60 * 1000)
+
+        const series: DashboardComparativeTrendPoint[] = []
+        for (let w = 0; w < totalWeeks; w++) {
+            const weekStart = new Date(curRangeStart.getTime() + w * 7 * 24 * 60 * 60 * 1000)
+            const weekEnd = new Date(weekStart.getTime() + 6 * 24 * 60 * 60 * 1000)
+            const startLabel = weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+            const endLabel = weekEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+            series.push({
+                label: startLabel,
+                fullDate: `${startLabel} – ${endLabel}`,
+                current: 0,
+                previous: 0,
+            })
+        }
+
+        for (const q of quotes) {
+            const qTime = new Date(q.created_at).getTime()
+            const curDiffDays = Math.floor((qTime - curRangeStart.getTime()) / (24 * 60 * 60 * 1000))
+            if (curDiffDays >= 0) {
+                const wIdx = Math.floor(curDiffDays / 7)
+                if (wIdx >= 0 && wIdx < totalWeeks) {
+                    series[wIdx].current++
+                }
+            } else {
+                const prevDiffDays = Math.floor((qTime - prevRangeStart.getTime()) / (24 * 60 * 60 * 1000))
+                if (prevDiffDays >= 0) {
+                    const wIdx = Math.floor(prevDiffDays / 7)
+                    if (wIdx >= 0 && wIdx < totalWeeks) {
+                        series[wIdx].previous = (series[wIdx].previous || 0) + 1
+                    }
+                }
+            }
+        }
+
+        const currentTotal = series.reduce((sum, p) => sum + p.current, 0)
+        const previousTotal = series.reduce((sum, p) => sum + (p.previous || 0), 0)
+
+        let percentageChange: number | null = null
+        let isPositive: boolean | null = null
+        let diffText = ''
+
+        if (previousTotal > 0) {
+            percentageChange = Math.round(((currentTotal - previousTotal) / previousTotal) * 100)
+            isPositive = percentageChange >= 0
+            diffText = `${percentageChange >= 0 ? '+' : ''}${percentageChange}% vs prior 90d`
+        } else if (currentTotal > 0) {
+            isPositive = true
+            diffText = `+${currentTotal} vs prior 90d (0)`
+        } else {
+            diffText = `0 vs prior 90d`
+        }
+
+        return {
+            series,
+            comparison: {
+                currentTotal,
+                previousTotal,
+                percentageChange,
+                diffText,
+                isPositive,
+            },
+        }
+    }
+
+    if (range === '12m') {
+        const series: DashboardComparativeTrendPoint[] = []
+        for (let i = 11; i >= 0; i--) {
+            const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+            series.push({
+                label: d.toLocaleDateString('en-US', { month: 'short' }),
+                fullDate: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+                current: 0,
+                previous: 0,
+            })
+        }
+
+        for (const q of quotes) {
+            const d = new Date(q.created_at)
+            const monthDiff = (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth())
+            if (monthDiff >= 0 && monthDiff < 12) {
+                const idx = 11 - monthDiff
+                series[idx].current++
+            } else if (monthDiff >= 12 && monthDiff < 24) {
+                const idx = 11 - (monthDiff - 12)
+                series[idx].previous = (series[idx].previous || 0) + 1
+            }
+        }
+
+        const currentTotal = series.reduce((sum, p) => sum + p.current, 0)
+        const previousTotal = series.reduce((sum, p) => sum + (p.previous || 0), 0)
+
+        let percentageChange: number | null = null
+        let isPositive: boolean | null = null
+        let diffText = ''
+
+        if (previousTotal > 0) {
+            percentageChange = Math.round(((currentTotal - previousTotal) / previousTotal) * 100)
+            isPositive = percentageChange >= 0
+            diffText = `${percentageChange >= 0 ? '+' : ''}${percentageChange}% vs prior 12m`
+        } else if (currentTotal > 0) {
+            isPositive = true
+            diffText = `+${currentTotal} vs prior 12m (0)`
+        } else {
+            diffText = `0 vs prior 12m`
+        }
+
+        return {
+            series,
+            comparison: {
+                currentTotal,
+                previousTotal,
+                percentageChange,
+                diffText,
+                isPositive,
+            },
+        }
+    }
+
+    // 'year'
+    const currentYear = now.getFullYear()
+    const currentMonth = now.getMonth()
+    const series: DashboardComparativeTrendPoint[] = []
+
+    for (let m = 0; m <= currentMonth; m++) {
+        const d = new Date(currentYear, m, 1)
+        series.push({
+            label: d.toLocaleDateString('en-US', { month: 'short' }),
+            fullDate: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+            current: 0,
+            previous: 0,
+        })
+    }
+
+    for (const q of quotes) {
+        const d = new Date(q.created_at)
+        const qYear = d.getFullYear()
+        const qMonth = d.getMonth()
+        if (qYear === currentYear && qMonth <= currentMonth) {
+            series[qMonth].current++
+        } else if (qYear === currentYear - 1 && qMonth <= currentMonth) {
+            series[qMonth].previous = (series[qMonth].previous || 0) + 1
+        }
+    }
+
+    const currentTotal = series.reduce((sum, p) => sum + p.current, 0)
+    const previousTotal = series.reduce((sum, p) => sum + (p.previous || 0), 0)
+
+    let percentageChange: number | null = null
+    let isPositive: boolean | null = null
+    let diffText = ''
+
+    if (previousTotal > 0) {
+        percentageChange = Math.round(((currentTotal - previousTotal) / previousTotal) * 100)
+        isPositive = percentageChange >= 0
+        diffText = `${percentageChange >= 0 ? '+' : ''}${percentageChange}% vs previous year`
+    } else if (currentTotal > 0) {
+        isPositive = true
+        diffText = `+${currentTotal} vs previous year (0)`
+    } else {
+        diffText = `0 vs previous year`
+    }
+
+    return {
+        series,
+        comparison: {
+            currentTotal,
+            previousTotal,
+            percentageChange,
+            diffText,
+            isPositive,
+        },
+    }
+}
+
+function buildDailyHeatSeries(
+    quotes: Array<{ created_at: string }>,
+    range: DashboardDateRange,
+    now: Date
+): DashboardDailyHeatPoint[] {
+    const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    const daysCount = range === '7d' ? 7 : range === '30d' ? 30 : range === '90d' ? 90 : 120
+    const countMap = new Map<string, number>()
+
+    for (const q of quotes) {
+        const d = new Date(q.created_at)
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        countMap.set(key, (countMap.get(key) || 0) + 1)
+    }
+
+    const series: DashboardDailyHeatPoint[] = []
+    for (let i = daysCount - 1; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        const count = countMap.get(key) || 0
+
+        let intensity: 0 | 1 | 2 | 3 = 0
+        if (count >= 4) intensity = 3
+        else if (count >= 2) intensity = 2
+        else if (count >= 1) intensity = 1
+
+        series.push({
+            date: key,
+            dayOfWeek: d.getDay(),
+            dayLabel: dayLabels[d.getDay()],
+            fullDate: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
+            count,
+            intensity,
+        })
+    }
+
+    return series
+}
+
+function buildProductMilestones(
+    products: Array<{ name?: string | null; created_at?: string | null }>,
+    range: DashboardDateRange,
+    now: Date
+): DashboardProductMilestone[] {
+    const valid = products.filter((p): p is { name: string; created_at: string } => !!p.created_at && !!p.name)
+    const grouped = new Map<string, { dateObj: Date; names: string[] }>()
+
+    for (const p of valid) {
+        const d = new Date(p.created_at)
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        if (!grouped.has(key)) {
+            grouped.set(key, { dateObj: d, names: [] })
+        }
+        grouped.get(key)!.names.push(p.name)
+    }
+
+    const sortedEntries = Array.from(grouped.entries()).sort(
+        (a, b) => a[1].dateObj.getTime() - b[1].dateObj.getTime()
+    )
+
+    return sortedEntries.map(([_, val]) => {
+        const count = val.names.length
+        return {
+            date: val.dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            fullDate: val.dateObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+            count,
+            productNames: val.names.slice(0, 4),
+            description: `${count} product${count === 1 ? '' : 's'} added to catalogue`,
+        }
+    })
 }

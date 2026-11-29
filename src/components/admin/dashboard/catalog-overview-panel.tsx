@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowRight, FolderTree, Package, Clock, Sparkles } from "lucide-react"
+import { ArrowRight, FolderTree, Package, Layers, Tag, Store } from "lucide-react"
 import type { AdminDashboardMetrics } from "@/lib/actions/admin-dashboard"
 
 interface CatalogOverviewPanelProps {
@@ -15,60 +15,68 @@ export function CatalogOverviewPanel({
 }: CatalogOverviewPanelProps) {
   const rows = [
     {
-      label: "Active catalog products",
+      label: "Active Products",
       value: metrics?.activeProducts ?? 0,
-      hint: "Live on storefront",
+      hint: `${metrics?.totalProducts ?? 0} total catalog items`,
       icon: Package,
       href: "/admin/products",
-      dotColor: "#238A62",
+      dotColor: "#16A34A",
     },
     {
-      label: "Inactive or draft products",
-      value: metrics?.inactiveProducts ?? 0,
-      hint: "Draft & archived",
-      icon: Clock,
-      href: "/admin/products",
-      dotColor: "#A09B94",
-    },
-    {
-      label: "Total categories",
+      label: "Categories",
       value: metrics?.totalCategories ?? 0,
-      hint: metrics ? `${metrics.activeCategories} active` : "Organized catalog",
+      hint: `${metrics?.activeCategories ?? 0} active storefront categories`,
       icon: FolderTree,
       href: "/admin/categories",
-      dotColor: "#4D6F8F",
+      dotColor: "#2563EB",
     },
     {
-      label: "Added in last 30 days",
-      value: metrics?.recentlyAddedProducts ?? 0,
-      hint: "New catalog items",
-      icon: Sparkles,
-      href: "/admin/products",
+      label: "Applications",
+      value: metrics?.totalApplications ?? 0,
+      hint: "Building & project applications",
+      icon: Layers,
+      href: "/admin/applications",
       dotColor: "#E85A24",
+    },
+    {
+      label: "Elevator Types",
+      value: metrics?.totalElevatorTypes ?? 0,
+      hint: "Traction, hydraulic, and custom models",
+      icon: Tag,
+      href: "/admin/elevator-types",
+      dotColor: "#D97706",
+    },
+    {
+      label: "Curated Collections",
+      value: metrics?.totalCollections ?? 0,
+      hint: "Featured commercial suites",
+      icon: Store,
+      href: "/admin/collections",
+      dotColor: "#78716C",
     },
   ]
 
   return (
     <section className="cedar-admin-card flex h-full flex-col justify-between p-5 sm:p-6">
       <div>
-        <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="mb-4 flex items-center justify-between gap-2 border-b border-[#EAE8E2] pb-3">
           <div>
             <h3
               className="text-[17px] font-semibold tracking-tight"
               style={{ color: "#171717" }}
             >
-              Catalog Overview
+              Catalogue Overview
             </h3>
-            <p className="mt-0.5 text-[13px]" style={{ color: "#77736D" }}>
-              Current product availability and category coverage.
+            <p className="mt-0.5 text-[12.5px]" style={{ color: "#77736D" }}>
+              Active products, categories, applications, and elevator types.
             </p>
           </div>
           <Link
             href="/admin/products"
-            className="inline-flex items-center gap-1 text-xs font-medium transition-colors shrink-0 hover:opacity-80"
+            className="inline-flex items-center gap-1 text-xs font-medium transition-colors shrink-0 hover:text-[#171717]"
             style={{ color: "#77736D" }}
           >
-            <span>Catalog</span>
+            <span>Catalogue</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
@@ -78,64 +86,59 @@ export function CatalogOverviewPanel({
             <Link
               key={row.label}
               href={row.href}
-              className="group flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1 hover:bg-[#F9F8F5] -mx-2 px-2 rounded-lg transition-colors"
+              className="flex items-center justify-between gap-3 py-3 transition-colors hover:bg-[#FAF9F5] -mx-2 px-2 rounded-lg group"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <div className="cedar-admin-icon-well" style={{ width: 32, height: 32 }}>
-                  <row.icon className="h-4 w-4" />
+                <div
+                  className="flex h-7 w-7 items-center justify-center rounded-lg border shrink-0 transition-colors group-hover:border-[#D0CCC2]"
+                  style={{
+                    backgroundColor: "#F9F8F5",
+                    borderColor: "#EAE8E2",
+                  }}
+                >
+                  <row.icon
+                    className="h-3.5 w-3.5"
+                    style={{ color: "#77736D" }}
+                  />
                 </div>
                 <div className="min-w-0">
-                  <p
-                    className="truncate text-[13.5px] font-medium transition-colors"
-                    style={{ color: "#171717" }}
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: row.dotColor }}
+                    />
+                    <span
+                      className="text-[13px] font-medium truncate"
+                      style={{ color: "#171717" }}
+                    >
+                      {row.label}
+                    </span>
+                  </div>
+                  <span
+                    className="text-[11.5px] truncate block mt-0.5"
+                    style={{ color: "#8E8B85" }}
                   >
-                    {row.label}
-                  </p>
-                  <p className="truncate text-[12px]" style={{ color: "#77736D" }}>
                     {row.hint}
-                  </p>
+                  </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: row.dotColor }}
+              {isLoading ? (
+                <div
+                  className="h-5 w-8 animate-pulse rounded"
+                  style={{ backgroundColor: "#F3F2EE" }}
                 />
-                {isLoading ? (
-                  <div
-                    className="h-5 w-8 animate-pulse rounded"
-                    style={{ backgroundColor: "#F3F2EE" }}
-                  />
-                ) : (
-                  <span
-                    className="text-sm font-semibold tabular-nums"
-                    style={{ color: "#171717" }}
-                  >
-                    {row.value.toLocaleString("en-IN")}
-                  </span>
-                )}
-              </div>
+              ) : (
+                <span
+                  className="text-sm font-semibold tabular-nums"
+                  style={{ color: "#171717" }}
+                >
+                  {row.value}
+                </span>
+              )}
             </Link>
           ))}
         </div>
-      </div>
-
-      <div
-        className="cedar-admin-card-footer mt-4 flex items-center justify-between pt-3.5 text-xs"
-        style={{ color: "#77736D" }}
-      >
-        <span>This month&apos;s quotations</span>
-        {isLoading ? (
-          <div
-            className="h-4 w-10 animate-pulse rounded"
-            style={{ backgroundColor: "#F3F2EE" }}
-          />
-        ) : (
-          <span className="font-semibold tabular-nums" style={{ color: "#171717" }}>
-            {(metrics?.thisMonthQuotations ?? 0).toLocaleString("en-IN")}
-          </span>
-        )}
       </div>
     </section>
   )
