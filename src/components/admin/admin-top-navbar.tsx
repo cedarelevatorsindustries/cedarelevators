@@ -1,0 +1,461 @@
+"use client"
+
+import { useState, useEffect, useRef } from "react"
+import Link from "next/link"
+import NextImage from "next/image"
+import { usePathname } from "next/navigation"
+import {
+  Search,
+  Bell,
+  Settings,
+  LayoutDashboard,
+  FileText,
+  Package,
+  Layers,
+  FolderTree,
+  Tag,
+  Store,
+  Image as ImageIcon,
+  Command,
+  Menu,
+} from "lucide-react"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { GlobalSearch } from "@/components/common/global-search"
+import { getAdminNewQuotesCount } from "@/lib/actions/admin-quotes/quote-queries"
+import { getCurrentAdminAction } from "@/lib/actions/admin-auth"
+import type { AdminProfile } from "@/lib/admin-auth-client"
+import { cn } from "@/lib/utils"
+
+interface NavItemConfig {
+  title: string
+  href: string
+  icon?: any
+  badge?: boolean
+}
+
+// Navigation items (Settings removed from tabs as it is in top-right icons)
+const navItems: NavItemConfig[] = [
+  { title: "Dashboard", href: "/admin", icon: LayoutDashboard },
+  { title: "Quotes", href: "/admin/quotes", icon: FileText, badge: true },
+  { title: "Products", href: "/admin/products", icon: Package },
+  { title: "Applications", href: "/admin/applications", icon: Layers },
+  { title: "Categories", href: "/admin/categories", icon: FolderTree },
+  { title: "Elevator Types", href: "/admin/elevator-types", icon: Tag },
+  { title: "Collections", href: "/admin/collections", icon: Store },
+  { title: "Banners", href: "/admin/banners", icon: ImageIcon },
+]
+
+function getLocalGreetingPhrase(hour: number): string {
+  if (hour < 12) return "Good Morning"
+  if (hour < 17) return "Good Afternoon"
+  return "Good Evening"
+}
+
+interface AdminTopNavbarProps {
+  onOpenMobileMenu?: () => void
+}
+
+export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
+  const pathname = usePathname()
+  const heroRef = useRef<HTMLDivElement>(null)
+  const [profile, setProfile] = useState<AdminProfile | null>(null)
+  const [user, setUser] = useState<any>(null)
+  const [newQuotesCount, setNewQuotesCount] = useState<number>(0)
+  const [greetingPhrase, setGreetingPhrase] = useState<string>("Good Afternoon")
+  const [scrollY, setScrollY] = useState(0)
+  const [heroHeight, setHeroHeight] = useState(125)
+  const [isScrolled, setIsScrolled] = useState(false)
+
+  // Track window scroll: navbar sticks and transitions EXACTLY when it touches the top of viewport
+  useEffect(() => {
+    const handleScroll = () => {
+      const y = window.scrollY || document.documentElement.scrollTop
+      setScrollY(y)
+
+      if (heroRef.current) {
+        const rect = heroRef.current.getBoundingClientRect()
+        const h = heroRef.current.offsetHeight
+        if (h > 0 && h !== heroHeight) {
+          setHeroHeight(h)
+        }
+        // Transitions precisely at the instant the hero scrolls completely out of view (touches top)
+        setIsScrolled(rect.bottom <= 1)
+      } else {
+        setIsScrolled(y >= 125)
+      }
+    }
+
+    handleScroll()
+    window.addEventListener("scroll", handleScroll, { passive: true })
+    window.addEventListener("resize", handleScroll, { passive: true })
+    return () => {
+      window.removeEventListener("scroll", handleScroll)
+      window.removeEventListener("resize", handleScroll)
+    }
+  }, [heroHeight])
+
+  // Auto-refresh greeting based on current time
+  useEffect(() => {
+    const updateTime = () => {
+      setGreetingPhrase(getLocalGreetingPhrase(new Date().getHours()))
+    }
+    updateTime()
+    const timer = setInterval(updateTime, 60_000)
+    return () => clearInterval(timer)
+  }, [])
+
+  // Auto-refresh quotes count periodically in the background (no manual refresh needed)
+  useEffect(() => {
+    let active = true
+    const fetchQuotes = () => {
+      getAdminNewQuotesCount().then((res) => {
+        if (active && res.success) {
+          setNewQuotesCount(res.count)
+        }
+      })
+    }
+    fetchQuotes()
+    const interval = setInterval(fetchQuotes, 20_000)
+    const handleVis = () => {
+      if (document.visibilityState === "visible") fetchQuotes()
+    }
+    document.addEventListener("visibilitychange", handleVis)
+    return () => {
+      active = false
+      clearInterval(interval)
+      document.removeEventListener("visibilitychange", handleVis)
+    }
+  }, [pathname])
+
+  // Load admin profile
+  useEffect(() => {
+    let active = true
+    getCurrentAdminAction().then((res) => {
+      if (active && res.success) {
+        setProfile(res.profile || null)
+        setUser(res.user)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const triggerGlobalSearch = () => {
+    const event = new KeyboardEvent("keydown", {
+      key: "j",
+      ctrlKey: true,
+      bubbles: true,
+    })
+    document.dispatchEvent(event)
+  }
+
+  const isRouteActive = (href: string) =>
+    pathname === href || (href !== "/admin" && pathname.startsWith(href))
+
+  const displayName = profile?.display_name || user?.email?.split("@")[0] || "Admin"
+  const roleLabel = profile?.role ? profile.role.replace("_", " ") : "Administrator"
+  const getInitial = (name: string) => name?.trim()?.charAt(0)?.toUpperCase() || "A"
+
+  // One-time typing reveal animation for greeting
+  const prefix = `${greetingPhrase}, `
+  const fullGreeting = `${prefix}${displayName}`
+  const [typedCount, setTypedCount] = useState<number>(() => {
+    if (typeof window !== "undefined" && window.sessionStorage.getItem("cedar_greeting_animated")) {
+      return fullGreeting.length
+    }
+    return 0
+  })
+  const [hasAnimated, setHasAnimated] = useState<boolean>(() => {
+    if (typeof window !== "undefined" && window.sessionStorage.getItem("cedar_greeting_animated")) {
+      return true
+    }
+    return false
+  })
+
+  useEffect(() => {
+    if (hasAnimated) return
+
+    let current = 0
+    const target = fullGreeting.length
+    const interval = setInterval(() => {
+      current++
+      setTypedCount(current)
+      if (current >= target) {
+        clearInterval(interval)
+        setHasAnimated(true)
+        try {
+          window.sessionStorage.setItem("cedar_greeting_animated", "1")
+        } catch {}
+      }
+    }, 28)
+
+    return () => clearInterval(interval)
+  }, [fullGreeting, hasAnimated])
+
+  const prefixVisible = hasAnimated
+    ? prefix
+    : prefix.slice(0, Math.min(typedCount, prefix.length))
+  const nameVisible = hasAnimated
+    ? displayName
+    : typedCount > prefix.length
+    ? displayName.slice(0, typedCount - prefix.length)
+    : ""
+
+  return (
+    <>
+      {/* 1. Stationary Hero Background Image (Fixed in place at top, does not move while scrolling) */}
+      <div
+        className="fixed top-0 left-0 w-full pointer-events-none z-0 overflow-hidden"
+        style={{
+          height: `${heroHeight + 50}px`,
+        }}
+        aria-hidden="true"
+      >
+        <div
+          className="absolute inset-0 bg-cover bg-center"
+          style={{
+            backgroundImage: `url('/image.png')`,
+          }}
+        />
+        {/* Dark gradient overlay for contrast */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-black/45 to-black/80" />
+      </div>
+
+      {/* 2. Hero Content Container (Sits over the fixed background image, scrolls away naturally) */}
+      <div
+        ref={heroRef}
+        className="relative z-10 w-full overflow-hidden bg-transparent min-h-[160px] sm:min-h-[170px] lg:min-h-[180px] flex flex-col justify-between px-6 sm:px-8 lg:px-10 xl:px-12 pt-4 sm:pt-5 pb-2 transition-opacity duration-150"
+        style={{
+          opacity: Math.max(0, 1 - scrollY / Math.max(heroHeight - 30, 80)),
+        }}
+      >
+        {/* Top Row: Logo (Left) and 3 Icons (Right) — straight across on the exact same horizontal baseline */}
+        <div className="w-full flex items-center justify-between gap-4">
+          {/* Left: Cedar Elevators Logo */}
+          <div className="flex items-center gap-2">
+            {onOpenMobileMenu && (
+              <button
+                type="button"
+                onClick={onOpenMobileMenu}
+                aria-label="Open mobile navigation"
+                className="lg:hidden p-1.5 rounded-lg bg-black/40 text-white border border-white/20 hover:bg-black/60 transition-colors cursor-pointer mr-1"
+              >
+                <Menu className="h-4 w-4" />
+              </button>
+            )}
+            <div className="relative h-5 w-5 flex-shrink-0">
+              <NextImage
+                src="/logo/CEIicon.png"
+                alt="Cedar Elevators"
+                fill
+                className="object-contain"
+              />
+            </div>
+            <span className="text-[12px] font-semibold tracking-wider text-white/90 uppercase">
+              Cedar Elevators
+            </span>
+          </div>
+
+          {/* Right: The 3 Icons (Bell, Settings, Profile) — straight across from the Logo */}
+          <div className="flex items-center gap-3">
+            {/* Notifications / Bell */}
+            <Link
+              href="/admin/quotes"
+              title={newQuotesCount > 0 ? `${newQuotesCount} new quotes` : "Notifications"}
+              aria-label="Notifications"
+              className="cedar-admin-glass-btn relative"
+            >
+              <Bell className="h-4 w-4" />
+              {newQuotesCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#E03A2A] ring-2 ring-black/40" />
+              )}
+            </Link>
+
+            {/* Settings icon */}
+            <Link
+              href="/admin/settings"
+              title="System Settings"
+              aria-label="System Settings"
+              className="cedar-admin-glass-btn"
+            >
+              <Settings className="h-4 w-4" />
+            </Link>
+
+            {/* Polished Minimal Profile Avatar (clean pure white bg, subtle ring, NO green dot) */}
+            <Link
+              href="/admin/settings/profile"
+              title={`${displayName} (${roleLabel}) — View Profile`}
+              aria-label="View Admin Profile"
+              className="relative group rounded-full ring-1 ring-white/30 hover:ring-white transition-all shadow-sm cursor-pointer block"
+            >
+              <div className="h-8 w-8 rounded-full bg-white flex items-center justify-center overflow-hidden border border-white/60 shadow-sm transition-transform group-hover:scale-105">
+                <Avatar className="h-full w-full bg-white">
+                  <AvatarImage
+                    src={profile?.avatar_url || "/avatars/admin.png"}
+                    alt={displayName}
+                    className="object-contain p-0.5 bg-white"
+                  />
+                  <AvatarFallback className="bg-white text-[#171717] font-semibold text-xs">
+                    {getInitial(displayName)}
+                  </AvatarFallback>
+                </Avatar>
+              </div>
+            </Link>
+          </div>
+        </div>
+
+        {/* Greetings on the Left — centered equally between top logo and bottom nav tabs */}
+        <div className="flex-1 flex items-center py-2 sm:py-2.5">
+          <h1 className="font-cedar-serif text-2xl sm:text-3xl lg:text-[34px] font-normal text-white tracking-tight leading-tight drop-shadow-sm min-h-[1.25em] flex items-center flex-wrap">
+            <span>{prefixVisible}</span>
+            {nameVisible && (
+              <span className="cedar-admin-greeting-name ml-1">
+                {nameVisible}
+              </span>
+            )}
+            {!hasAnimated && (
+              <span
+                aria-hidden="true"
+                className="inline-block w-[2px] h-[0.75em] bg-[#F97316] ml-1 animate-pulse align-middle"
+              />
+            )}
+          </h1>
+        </div>
+      </div>
+
+      {/* 3. Sticky Navigation Bar (Moves above the stationary background image with the card, sticks at top: 0, NO divider line) */}
+      <header
+        className={cn(
+          "sticky top-0 z-40 w-full transition-colors duration-150 px-6 sm:px-8 lg:px-10 xl:px-12",
+          isScrolled
+            ? "bg-white/95 backdrop-blur-md border-b border-[#EAE8E2] shadow-sm py-2.5"
+            : "bg-transparent pt-1.5 pb-0"
+        )}
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 40,
+        }}
+      >
+        <div className="w-full flex items-end justify-between gap-4">
+          {/* Left: Nav Tabs */}
+          <div className="flex items-end gap-3 min-w-0">
+            {isScrolled && (
+              <Link
+                href="/admin"
+                className="flex items-center gap-2 mr-2 mb-1.5 flex-shrink-0 transition-opacity"
+              >
+                <div className="relative h-6 w-6">
+                  <NextImage
+                    src="/logo/CEIicon.png"
+                    alt="Cedar Elevators"
+                    fill
+                    className="object-contain"
+                  />
+                </div>
+                <span className="text-[13px] font-semibold text-[#171717] hidden xl:inline">
+                  Cedar Admin
+                </span>
+              </Link>
+            )}
+
+            <nav
+              aria-label="Admin Navigation"
+              className="flex items-end gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar"
+            >
+              {navItems.map((item) => {
+                const active = isRouteActive(item.href)
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      isScrolled
+                        ? cn(
+                            "cedar-admin-sticky-tab",
+                            active && "cedar-admin-sticky-tab-active"
+                          )
+                        : cn(
+                            active
+                              ? "cedar-admin-hero-tab-merged"
+                              : "cedar-admin-hero-tab mb-1"
+                          )
+                    )}
+                  >
+                    <span>{item.title}</span>
+                    {/* Quotes Notification Badge (Soft Pastel Bubble) */}
+                    {item.badge && newQuotesCount > 0 && (
+                      <span
+                        aria-label={`${newQuotesCount} new quotes`}
+                        className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[10.5px] font-semibold leading-none shadow-sm"
+                        style={{
+                          backgroundColor: active && !isScrolled ? "#FFE4D4" : "#FCE7D6",
+                          color: "#9C4C1D",
+                        }}
+                      >
+                        {newQuotesCount}
+                      </span>
+                    )}
+                  </Link>
+                )
+              })}
+            </nav>
+          </div>
+
+          {/* Right: Search Button (8px corners matching navbar, bottom padding adjusted) */}
+          <div className="flex items-center gap-2.5 flex-shrink-0 mb-2">
+            <button
+              type="button"
+              onClick={triggerGlobalSearch}
+              className={cn(
+                "transition-all duration-200 cursor-pointer rounded-[8px]",
+                isScrolled
+                  ? "inline-flex items-center gap-2 h-[34px] px-3.5 pb-0.5 rounded-[8px] bg-[#F5F4F0] border border-[#E4E1DA] text-[#171717] text-xs font-medium hover:bg-white hover:border-[#D0CCC2] shadow-none"
+                  : "cedar-admin-search-pill"
+              )}
+              title="Search quotations, products, categories (Ctrl+J)"
+              aria-label="Search quotations, products, categories"
+            >
+              <span>Search</span>
+              <Search className="h-3.5 w-3.5" style={{ color: isScrolled ? "#77736D" : "#171717" }} />
+              <kbd
+                className={cn(
+                  "hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium ml-1",
+                  isScrolled ? "bg-white border border-[#EAE8E2] text-[#77736D]" : "bg-[#EAE8E2] text-[#77736D]"
+                )}
+              >
+                <Command className="h-2.5 w-2.5" />J
+              </kbd>
+            </button>
+
+            {/* When scrolled, compact profile shortcut (clean pure white bg, NO green dot) */}
+            {isScrolled && (
+              <Link
+                href="/admin/settings/profile"
+                title={`${displayName} (${roleLabel})`}
+                className="rounded-full ring-1 ring-[#DCD8CE] hover:ring-[#171717] transition-all ml-1 hidden sm:block"
+              >
+                <div className="h-7 w-7 rounded-full bg-white flex items-center justify-center overflow-hidden border border-[#E4E1DA]">
+                  <Avatar className="h-full w-full bg-white">
+                    <AvatarImage
+                      src={profile?.avatar_url || "/avatars/admin.png"}
+                      alt={displayName}
+                      className="object-contain p-0.5 bg-white"
+                    />
+                    <AvatarFallback className="bg-[#171717] text-white font-semibold text-[10px]">
+                      {getInitial(displayName)}
+                    </AvatarFallback>
+                  </Avatar>
+                </div>
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Global Search Dialog instance */}
+      <GlobalSearch />
+    </>
+  )
+}

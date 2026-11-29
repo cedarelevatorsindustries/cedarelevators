@@ -188,8 +188,25 @@ export default function AdminDashboard() {
   )
 
   useEffect(() => {
-    loadDashboardData("30d")
-  }, [loadDashboardData])
+    loadDashboardData(range)
+
+    // Automatically keep dashboard updated without needing manual refresh button
+    const pollInterval = setInterval(() => {
+      loadDashboardData(range)
+    }, 25_000)
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        loadDashboardData(range)
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibility)
+
+    return () => {
+      clearInterval(pollInterval)
+      document.removeEventListener("visibilitychange", handleVisibility)
+    }
+  }, [loadDashboardData, range])
 
   const handleRefresh = () => {
     setIsRefreshing(true)
@@ -210,8 +227,8 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-8" data-testid="admin-dashboard">
-      {/* Section 1 — Personalized Welcome Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      {/* Section 1 — Mobile Welcome Header (Desktop displays header in top banner) */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between lg:hidden">
         <div className="min-w-0">
           <h1
             className="font-cedar-serif text-[32px] sm:text-[38px] lg:text-[42px] font-normal leading-[1.14] tracking-[-0.02em]"

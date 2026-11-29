@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client"
 import { checkAdminSessionAction } from "@/lib/actions/admin-auth"
 import { AdminLoginView } from "@/components/admin/admin-login-view"
 import { AdminAccessDeniedView } from "@/components/admin/admin-access-denied-view"
+import { AdminTopNavbar } from "@/components/admin/admin-top-navbar"
 import { Sidebar } from "@/components/common/sidebar"
 import { Sheet, SheetContent } from "@/components/ui/sheet"
 import { QueryProvider } from "@/components/providers/query-provider"
@@ -13,45 +14,47 @@ import { Menu } from "lucide-react"
 
 function LoadingScreen() {
   return (
-    <div className="cedar-admin-theme cedar-admin-shell flex h-screen animate-pulse">
-      {/* Sidebar Skeleton */}
-      <div className="hidden lg:flex w-64 flex-col p-3.5 space-y-5">
-        <div className="flex items-center gap-2.5 px-1 py-1">
-          <div className="h-7 w-7 rounded-md" style={{ backgroundColor: "#E6E3DC" }} />
-          <div className="space-y-1.5">
-            <div className="h-3.5 w-24 rounded" style={{ backgroundColor: "#E6E3DC" }} />
-            <div className="h-2.5 w-20 rounded" style={{ backgroundColor: "#EAE8E2" }} />
+    <div className="cedar-admin-theme min-h-screen w-full bg-[#FAF9F6] flex flex-col animate-pulse">
+      {/* Banner Skeleton (Edge-to-Edge Full Screen) */}
+      <div className="h-[250px] lg:h-[270px] w-full bg-[#1E2420] px-6 lg:px-12 py-6 lg:py-8 flex flex-col justify-between">
+        <div className="flex justify-between items-start">
+          <div className="space-y-3">
+            <div className="h-3 w-32 rounded bg-white/20" />
+            <div className="h-9 w-64 rounded bg-white/20" />
+            <div className="flex gap-2">
+              <div className="h-6 w-24 rounded-full bg-white/10" />
+              <div className="h-6 w-32 rounded-full bg-white/10" />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <div className="h-9 w-9 rounded-full bg-white/15" />
+            <div className="h-9 w-9 rounded-full bg-white/15" />
+            <div className="h-9 w-9 rounded-full bg-white/15" />
           </div>
         </div>
-        <div className="h-8 w-full rounded-[8px]" style={{ backgroundColor: "#FFFFFF", border: "1px solid #EAE8E2" }} />
-        <div className="space-y-1.5">
-          {[1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <div key={i} className="h-8 w-full rounded-[8px]" style={{ backgroundColor: "#EAE8E2" }} />
-          ))}
+        <div className="flex justify-between items-center pt-4">
+          <div className="flex gap-2">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-8 w-20 rounded-lg bg-white/15" />
+            ))}
+          </div>
+          <div className="h-8 w-28 rounded-full bg-white/20" />
         </div>
       </div>
 
-      {/* Main Content Skeleton */}
-      <div className="flex-1 flex flex-col overflow-hidden p-1 sm:p-1.5 lg:p-1.5 lg:pl-0">
-        <div className="cedar-admin-workspace-surface flex-1 flex flex-col overflow-hidden">
-          <div className="p-6 lg:p-10 space-y-6 max-w-7xl mx-auto w-full">
-            <div className="space-y-2">
-              <div className="h-9 w-72 rounded-lg" style={{ backgroundColor: "#F3F2EE" }} />
-              <div className="h-4 w-80 rounded" style={{ backgroundColor: "#F7F6F3" }} />
+      {/* Content Skeleton */}
+      <div className="flex-1 w-full p-6 lg:p-12 space-y-6 bg-[#FAF9F6]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="cedar-admin-metric-card h-28 space-y-3">
+              <div className="h-3.5 w-24 rounded bg-[#EAE8E2]" />
+              <div className="h-7 w-16 rounded bg-[#DCD8CE]" />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="cedar-admin-metric-card h-28 space-y-3">
-                  <div className="h-3.5 w-24 rounded" style={{ backgroundColor: "#F3F2EE" }} />
-                  <div className="h-7 w-16 rounded" style={{ backgroundColor: "#EAE8E2" }} />
-                </div>
-              ))}
-            </div>
-            <div className="cedar-admin-card h-80 p-6 space-y-4">
-              <div className="h-5 w-40 rounded" style={{ backgroundColor: "#F3F2EE" }} />
-              <div className="h-56 w-full rounded-lg" style={{ backgroundColor: "#F9F8F5" }} />
-            </div>
-          </div>
+          ))}
+        </div>
+        <div className="cedar-admin-card h-80 p-6 space-y-4">
+          <div className="h-5 w-40 rounded bg-[#EAE8E2]" />
+          <div className="h-56 w-full rounded-lg bg-[#F9F8F5]" />
         </div>
       </div>
     </div>
@@ -66,7 +69,6 @@ export default function AdminLayout({
   const router = useRouter()
   const pathname = usePathname()
   const supabase = createClient()
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [authStatus, setAuthStatus] = useState<
     'loading' | 'authenticated' | 'unauthenticated' | 'unauthorized' | 'inactive'
@@ -168,20 +170,11 @@ export default function AdminLayout({
     return <QueryProvider>{children}</QueryProvider>
   }
 
-  // Authenticated active administrator: Headerless workspace inside warm off-white sidebar shell
+  // Authenticated active administrator: Edge-to-Edge Full Screen layout (no card container)
   return (
     <QueryProvider>
-      <div className="cedar-admin-theme cedar-admin-shell flex h-screen">
-        {/* Desktop Sidebar */}
-        <div className="hidden lg:block flex-shrink-0">
-          <Sidebar
-            collapsed={sidebarCollapsed}
-            onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-            showGlobalSearch
-          />
-        </div>
-
-        {/* Mobile Sidebar Sheet */}
+      <div className="cedar-admin-theme min-h-screen w-full bg-[#FAF9F6] text-[#171717] flex flex-col">
+        {/* Mobile Sidebar Sheet Drawer (Mobile Only) */}
         <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
           <SheetContent
             side="left"
@@ -195,32 +188,15 @@ export default function AdminLayout({
           </SheetContent>
         </Sheet>
 
-        {/* Main White Workspace Panel (tight 3-side padding, reduced corner radius, no top header) */}
-        <div className="flex-1 flex flex-col overflow-hidden min-w-0 p-1 sm:p-1.5 lg:p-1.5 lg:pl-0">
-          <div className="cedar-admin-workspace-surface flex-1 flex flex-col overflow-hidden">
-            {/* Main content area */}
-            <main className="flex-1 overflow-y-auto overflow-x-hidden">
-              {/* Mobile-only drawer button (desktop has no header; toggle lives in sidebar) */}
-              <div className="flex items-center justify-between px-4 pt-3 lg:hidden">
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(true)}
-                  aria-label="Open navigation menu"
-                  className="cedar-admin-btn-compact"
-                >
-                  <Menu className="h-4 w-4" style={{ color: "#77736D" }} />
-                  <span>Menu</span>
-                </button>
-              </div>
+        {/* Top Hero Banner & Sticky Navbar (100% Edge-to-Edge Full Width) */}
+        <AdminTopNavbar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
 
-              <div className="p-4 sm:p-6 lg:p-8 xl:p-10 w-full max-w-full">
-                <div className="max-w-7xl mx-auto w-full min-w-0">
-                  {children}
-                </div>
-              </div>
-            </main>
+        {/* Main Content Area (Curtain Scroll, Edge-to-Edge Width) */}
+        <main className="relative z-10 flex-1 w-full px-6 sm:px-8 lg:px-10 xl:px-12 py-8 bg-[#FAF9F6]">
+          <div className="w-full min-w-0">
+            {children}
           </div>
-        </div>
+        </main>
       </div>
     </QueryProvider>
   )
