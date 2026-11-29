@@ -16,6 +16,13 @@ import {
   AlertCircle,
 } from "lucide-react"
 import { DashboardMetricCard } from "@/components/admin/dashboard/dashboard-metric-card"
+import {
+  CARD_1_METRICS,
+  CARD_2_METRICS,
+  CARD_3_METRICS,
+  CARD_4_METRICS,
+} from "@/lib/constants/dashboard-metric-groups"
+import { useDashboardMetricPreferences } from "@/lib/hooks/use-dashboard-metric-preferences"
 import { CatalogOverviewPanel } from "@/components/admin/dashboard/catalog-overview-panel"
 import { RecentQuotationsList } from "@/components/admin/dashboard/recent-quotations-list"
 import { RecentActivities } from "@/modules/admin/dashboard/recent-activities"
@@ -225,6 +232,18 @@ export default function AdminDashboard() {
     ? getMonthComparison(metrics.thisMonthQuotations, metrics.lastMonthQuotations)
     : { trend: undefined, subtitle: undefined }
 
+  const [activeDropdownCard, setActiveDropdownCard] = useState<1 | 2 | 3 | 4 | null>(null)
+  const { selections, setSelection } = useDashboardMetricPreferences(overview?.admin.email)
+
+  const card1Metric =
+    CARD_1_METRICS.find((m) => m.id === selections.card1) || CARD_1_METRICS[0]
+  const card2Metric =
+    CARD_2_METRICS.find((m) => m.id === selections.card2) || CARD_2_METRICS[0]
+  const card3Metric =
+    CARD_3_METRICS.find((m) => m.id === selections.card3) || CARD_3_METRICS[0]
+  const card4Metric =
+    CARD_4_METRICS.find((m) => m.id === selections.card4) || CARD_4_METRICS[0]
+
   return (
     <div className="space-y-8" data-testid="admin-dashboard">
       {/* Section 1 — Mobile Welcome Header (Desktop displays header in top banner) */}
@@ -298,60 +317,82 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* Section 2 — Key Metrics (Matos UI Inset Metric Cards with Spring Count & Sparklines) */}
+      {/* Section 2 — Key Metrics (Configurable Inset Metric Cards with Dropdown Selection) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <DashboardMetricCard
-          label="Total Quotations"
-          value={loadError && !metrics ? "—" : (metrics?.totalQuotations ?? 0)}
-          icon={FileText}
-          href="/admin/quotes"
+          label={card1Metric.label}
+          value={loadError && !metrics ? "—" : (metrics ? card1Metric.getValue(metrics) : 0)}
+          icon={card1Metric.icon}
+          href={card1Metric.href}
+          sentiment={card1Metric.sentiment}
           isLoading={isLoading}
-          trend={totalQuotesComparison.trend}
-          sparkline={[3, 5, 4, 6, 8, 7, metrics?.totalQuotations ?? 7]}
-          subtitle={totalQuotesComparison.subtitle}
+          trend={card1Metric.id === "total_quotations" ? totalQuotesComparison.trend : undefined}
+          sparkline={metrics ? card1Metric.getSparkline(metrics) : [3, 5, 4, 6, 8, 7, 7]}
+          subtitle={
+            card1Metric.id === "total_quotations" && totalQuotesComparison.subtitle
+              ? totalQuotesComparison.subtitle
+              : metrics
+              ? card1Metric.getSubtitle(metrics)
+              : undefined
+          }
+          options={CARD_1_METRICS}
+          selectedOptionId={card1Metric.id}
+          onSelectOption={(id) => setSelection("card1", id)}
+          isDropdownOpen={activeDropdownCard === 1}
+          onToggleDropdown={() => setActiveDropdownCard(activeDropdownCard === 1 ? null : 1)}
+          onCloseDropdown={() => setActiveDropdownCard(null)}
         />
 
         <DashboardMetricCard
-          label="Pending Review"
-          value={loadError && !metrics ? "—" : (metrics?.pendingReviewQuotations ?? 0)}
-          icon={Clock}
-          href="/admin/quotes"
-          accent
+          label={card2Metric.label}
+          value={loadError && !metrics ? "—" : (metrics ? card2Metric.getValue(metrics) : 0)}
+          icon={card2Metric.icon}
+          href={card2Metric.href}
+          accent={card2Metric.accent}
+          sentiment={card2Metric.sentiment}
           isLoading={isLoading}
-          sparkline={[2, 3, 5, 4, 3, 4, metrics?.pendingReviewQuotations ?? 4]}
-          subtitle={
-            metrics
-              ? `${metrics.submittedQuotations} submitted · ${metrics.reviewingQuotations} under review`
-              : undefined
-          }
+          sparkline={metrics ? card2Metric.getSparkline(metrics) : [2, 3, 5, 4, 3, 4, 4]}
+          subtitle={metrics ? card2Metric.getSubtitle(metrics) : undefined}
+          options={CARD_2_METRICS}
+          selectedOptionId={card2Metric.id}
+          onSelectOption={(id) => setSelection("card2", id)}
+          isDropdownOpen={activeDropdownCard === 2}
+          onToggleDropdown={() => setActiveDropdownCard(activeDropdownCard === 2 ? null : 2)}
+          onCloseDropdown={() => setActiveDropdownCard(null)}
         />
 
         <DashboardMetricCard
-          label="Quoted"
-          value={loadError && !metrics ? "—" : (metrics?.quotedQuotations ?? 0)}
-          icon={CheckCircle2}
-          href="/admin/quotes"
+          label={card3Metric.label}
+          value={loadError && !metrics ? "—" : (metrics ? card3Metric.getValue(metrics) : 0)}
+          icon={card3Metric.icon}
+          href={card3Metric.href}
+          sentiment={card3Metric.sentiment}
           isLoading={isLoading}
-          sparkline={[1, 2, 0, 1, 0, 1, metrics?.quotedQuotations ?? 0]}
-          subtitle={
-            metrics
-              ? `${metrics.rejectedQuotations} rejected · ${metrics.expiredQuotations} expired`
-              : undefined
-          }
+          sparkline={metrics ? card3Metric.getSparkline(metrics) : [1, 2, 0, 1, 0, 1, 0]}
+          subtitle={metrics ? card3Metric.getSubtitle(metrics) : undefined}
+          options={CARD_3_METRICS}
+          selectedOptionId={card3Metric.id}
+          onSelectOption={(id) => setSelection("card3", id)}
+          isDropdownOpen={activeDropdownCard === 3}
+          onToggleDropdown={() => setActiveDropdownCard(activeDropdownCard === 3 ? null : 3)}
+          onCloseDropdown={() => setActiveDropdownCard(null)}
         />
 
         <DashboardMetricCard
-          label="Total Products"
-          value={loadError && !metrics ? "—" : (metrics?.totalProducts ?? 0)}
-          icon={Package}
-          href="/admin/products"
+          label={card4Metric.label}
+          value={loadError && !metrics ? "—" : (metrics ? card4Metric.getValue(metrics) : 0)}
+          icon={card4Metric.icon}
+          href={card4Metric.href}
+          sentiment={card4Metric.sentiment}
           isLoading={isLoading}
-          sparkline={[65, 68, 70, 72, 75, 76, metrics?.totalProducts ?? 78]}
-          subtitle={
-            metrics
-              ? `${metrics.activeProducts} active · ${metrics.totalCategories} categories`
-              : undefined
-          }
+          sparkline={metrics ? card4Metric.getSparkline(metrics) : [65, 68, 70, 72, 75, 76, 78]}
+          subtitle={metrics ? card4Metric.getSubtitle(metrics) : undefined}
+          options={CARD_4_METRICS}
+          selectedOptionId={card4Metric.id}
+          onSelectOption={(id) => setSelection("card4", id)}
+          isDropdownOpen={activeDropdownCard === 4}
+          onToggleDropdown={() => setActiveDropdownCard(activeDropdownCard === 4 ? null : 4)}
+          onCloseDropdown={() => setActiveDropdownCard(null)}
         />
       </div>
 

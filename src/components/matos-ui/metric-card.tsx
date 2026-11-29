@@ -9,7 +9,7 @@ import { tv, type VariantProps } from "tailwind-variants";
 
 export const metricCardVariants = tv({
   base: [
-    "not-prose w-full overflow-hidden rounded-2xl border border-[#EAE8E2]",
+    "not-prose w-full rounded-2xl border border-[#EAE8E2]",
     "bg-[#F3F2EE] text-foreground transition-all duration-200 shadow-sm",
   ],
   variants: {
@@ -38,7 +38,7 @@ const fadeUp = (delay = 0) =>
 
 export type MetricCardProps = Omit<ComponentProps<"div">, "value"> &
   VariantProps<typeof metricCardVariants> & {
-    label: string;
+    label: ReactNode;
     value: number | string;
     prefix?: string;
     suffix?: string;
@@ -47,6 +47,7 @@ export type MetricCardProps = Omit<ComponentProps<"div">, "value"> &
       value: number;
       label?: string;
     };
+    sentiment?: "positive" | "negative" | "warning" | "neutral";
     sparkline?: number[];
     footer?: ReactNode;
     icon?: LucideIcon;
@@ -64,6 +65,7 @@ export function MetricCard({
   suffix,
   decimals = 0,
   trend,
+  sentiment,
   sparkline,
   footer,
   icon: Icon,
@@ -75,28 +77,95 @@ export function MetricCard({
   const numericValue = typeof value === "number" ? value : 0;
   const isStringValue = typeof value === "string";
 
-  const cardInner = (
+  // Derive resolved sentiment: explicit prop > trend sign > accent fallback
+  const resolvedSentiment: "positive" | "negative" | "warning" | "neutral" =
+    sentiment ||
+    (trend !== undefined
+      ? trend.value > 0
+        ? "positive"
+        : trend.value < 0
+        ? "negative"
+        : "neutral"
+      : accent
+      ? "warning"
+      : "neutral");
+
+  const innerCardContent = (
+    <div className="mx-1.5 mb-1.5 overflow-hidden rounded-xl bg-white border border-[#EAE8E2]/70 shadow-xs transition-all duration-200 group-hover:border-[#D0CCC2] group-hover:shadow-sm">
+      <div className="space-y-2.5 p-4 pb-2.5">
+        <div className="flex items-baseline justify-between gap-1.5">
+          {isLoading ? (
+            <div className="h-8 w-20 animate-pulse rounded bg-[#F3F2EE]" />
+          ) : isStringValue ? (
+            <motion.span
+              {...fadeUp(0.08)}
+              className="text-2xl font-bold leading-none tracking-tight text-[#171717]"
+            >
+              {prefix}{value}{suffix}
+            </motion.span>
+          ) : (
+            <AnimatedNumber
+              value={numericValue}
+              prefix={prefix}
+              suffix={suffix}
+              decimals={decimals}
+            />
+          )}
+
+          {trend && !isLoading && (
+            <TrendBadge value={trend.value} label={trend.label} />
+          )}
+        </div>
+
+        {footer && (
+          <div className="pt-2 text-[11.5px] text-[#77736D] border-t border-[#F5F4F0]">
+            {footer}
+          </div>
+        )}
+      </div>
+
+      {sparkline && sparkline.length > 1 && !isLoading && (
+        <Sparkline
+          data={sparkline}
+          trend={trend?.value}
+          sentiment={resolvedSentiment}
+        />
+      )}
+    </div>
+  );
+
+  return (
     <div
       data-slot="metric-card"
       className={twMerge(
         metricCardVariants({ size }),
-        href && "group cursor-pointer hover:border-[#D0CCC2] hover:shadow-md",
+        "relative group",
         className
       )}
+      style={{ overflow: "visible" }}
       {...props}
     >
-      <div className="flex items-center justify-between px-4 py-2">
-        <motion.span
-          {...fadeUp(0)}
-          className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#77736D]"
-        >
-          {label}
-        </motion.span>
+      <div className="flex items-center justify-between px-4 py-2 relative z-30">
+        <div className="flex items-center min-w-0">
+          {typeof label === "string" ? (
+            <motion.span
+              {...fadeUp(0)}
+              className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#77736D]"
+            >
+              {label}
+            </motion.span>
+          ) : (
+            label
+          )}
+        </div>
         {Icon && (
           <div
             className={twMerge(
-              "flex h-6 w-6 items-center justify-center rounded-lg bg-white/70 text-[#77736D] shadow-xs transition-colors",
-              accent && "bg-[#FFF0E8] text-[#E85A24]",
+              "flex h-6 w-6 items-center justify-center rounded-lg bg-white/70 text-[#77736D] shadow-xs transition-colors shrink-0",
+              resolvedSentiment === "positive" && "bg-[#EAF6F0] text-[#1E7E55]",
+              resolvedSentiment === "warning" && "bg-[#FFF0E8] text-[#E85A24]",
+              resolvedSentiment === "negative" && "bg-[#FDF2F1] text-[#DC2626]",
+              resolvedSentiment === "neutral" && accent && "bg-[#FFF0E8] text-[#E85A24]",
               href && "group-hover:text-[#171717]"
             )}
           >
@@ -105,55 +174,15 @@ export function MetricCard({
         )}
       </div>
 
-      <div className="mx-1.5 mb-1.5 overflow-hidden rounded-xl bg-white border border-[#EAE8E2]/70 shadow-xs">
-        <div className="space-y-2.5 p-4 pb-2.5">
-          <div className="flex items-baseline justify-between gap-1.5">
-            {isLoading ? (
-              <div className="h-8 w-20 animate-pulse rounded bg-[#F3F2EE]" />
-            ) : isStringValue ? (
-              <motion.span
-                {...fadeUp(0.08)}
-                className="text-2xl font-bold leading-none tracking-tight text-[#171717]"
-              >
-                {prefix}{value}{suffix}
-              </motion.span>
-            ) : (
-              <AnimatedNumber
-                value={numericValue}
-                prefix={prefix}
-                suffix={suffix}
-                decimals={decimals}
-              />
-            )}
-
-            {trend && !isLoading && (
-              <TrendBadge value={trend.value} label={trend.label} />
-            )}
-          </div>
-
-          {footer && (
-            <div className="pt-2 text-[11.5px] text-[#77736D] border-t border-[#F5F4F0]">
-              {footer}
-            </div>
-          )}
-        </div>
-
-        {sparkline && sparkline.length > 1 && !isLoading && (
-          <Sparkline data={sparkline} trend={trend?.value} />
-        )}
-      </div>
+      {href ? (
+        <Link href={href} className="block text-inherit no-underline">
+          {innerCardContent}
+        </Link>
+      ) : (
+        innerCardContent
+      )}
     </div>
   );
-
-  if (href) {
-    return (
-      <Link href={href} className="block w-full text-inherit no-underline">
-        {cardInner}
-      </Link>
-    );
-  }
-
-  return cardInner;
 }
 
 type AnimatedNumberProps = {
@@ -221,9 +250,9 @@ function TrendBadge({ value, label }: TrendBadgeProps) {
       className={twMerge(
         "ml-1 flex items-center gap-0.5 rounded-full px-2 py-0.5",
         "text-[11px] font-medium tabular-nums",
-        isPositive && "bg-[#EAF6F0] text-[#238A62]",
-        !isPositive && !isNeutral && "bg-[#FDF2F1] text-[#C84B42]",
-        isNeutral && "bg-[#F3F2EE] text-[#77736D]"
+        isPositive && "bg-[#EAF6F0] text-[#1E7E55]",
+        !isPositive && !isNeutral && "bg-[#FDF2F1] text-[#DC2626]",
+        isNeutral && "bg-[#FFF0E8] text-[#E85A24]"
       )}
     >
       <Icon className="size-3" strokeWidth={2.5} />
@@ -243,9 +272,10 @@ function TrendBadge({ value, label }: TrendBadgeProps) {
 type SparklineProps = {
   data: number[];
   trend?: number;
+  sentiment?: "positive" | "negative" | "warning" | "neutral";
 };
 
-function Sparkline({ data, trend = 0 }: SparklineProps) {
+function Sparkline({ data, trend = 0, sentiment = "neutral" }: SparklineProps) {
   const width = 320;
   const height = 48;
   const padding = 0;
@@ -272,11 +302,18 @@ function Sparkline({ data, trend = 0 }: SparklineProps) {
 
   const areaD = `${pathD} L ${points[points.length - 1].x} ${height} L ${points[0].x} ${height} Z`;
 
+  // Palette: Green (#1E7E55 / #238A62) for Positive, Red (#DC2626 / #C84B42) for Negative, Orange (#E85A24) for Warning/In-Progress
   const strokeColor =
-    trend > 0
-      ? "#238A62"
+    sentiment === "positive"
+      ? "#1E7E55"
+      : sentiment === "negative"
+      ? "#DC2626"
+      : sentiment === "warning"
+      ? "#E85A24"
+      : trend > 0
+      ? "#1E7E55"
       : trend < 0
-      ? "#C84B42"
+      ? "#DC2626"
       : "#E85A24";
 
   const rawId = useId();

@@ -126,50 +126,6 @@ export default function AdminQuotesPage() {
   const rangeStart = total === 0 ? 0 : (page - 1) * pageSize + 1
   const rangeEnd = Math.min(total, page * pageSize)
 
-  const metricCards: Array<{
-    key: string
-    label: string
-    value: number
-    targetStatus: QuoteStatus | 'all'
-    accentClass: string
-  }> = [
-    {
-      key: 'total',
-      label: 'Total Quotations',
-      value: metrics.total,
-      targetStatus: 'all',
-      accentClass: 'text-gray-900',
-    },
-    {
-      key: 'submitted',
-      label: 'New Submissions',
-      value: metrics.submitted,
-      targetStatus: 'submitted',
-      accentClass: 'text-orange-700',
-    },
-    {
-      key: 'reviewing',
-      label: 'Under Review',
-      value: metrics.reviewing,
-      targetStatus: 'reviewing',
-      accentClass: 'text-amber-700',
-    },
-    {
-      key: 'quoted',
-      label: 'Quoted',
-      value: metrics.quoted,
-      targetStatus: 'quoted',
-      accentClass: 'text-emerald-700',
-    },
-    {
-      key: 'closed',
-      label: 'Rejected / Expired',
-      value: metrics.rejectedOrExpired,
-      targetStatus: 'rejected',
-      accentClass: 'text-gray-600',
-    },
-  ]
-
   return (
     <div className="space-y-6" data-testid="admin-quotes-page">
       {/* Page Header */}
@@ -192,39 +148,6 @@ export default function AdminQuotesPage() {
           <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           Refresh
         </Button>
-      </div>
-
-      {/* Summary Metrics */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {metricCards.map((card) => {
-          const isSelected =
-            card.targetStatus === statusFilter &&
-            !(card.key === 'closed' && statusFilter === 'expired')
-          return (
-            <button
-              key={card.key}
-              type="button"
-              onClick={() => {
-                setPage(1)
-                setStatusFilter((prev) =>
-                  prev === card.targetStatus && card.targetStatus !== 'all'
-                    ? 'all'
-                    : card.targetStatus
-                )
-              }}
-              className={`text-left rounded-xl border p-4 bg-white transition-colors ${
-                isSelected
-                  ? 'border-orange-400 ring-1 ring-orange-200'
-                  : 'border-gray-200 hover:border-gray-300'
-              }`}
-            >
-              <p className="text-xs text-gray-500">{card.label}</p>
-              <p className={`text-2xl font-semibold tabular-nums mt-1 ${card.accentClass}`}>
-                {card.value}
-              </p>
-            </button>
-          )
-        })}
       </div>
 
       {/* Search & Filter Controls */}
