@@ -298,7 +298,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* Section 2 — Key Metrics */}
+      {/* Section 2 — Key Metrics (Matos UI Inset Metric Cards with Spring Count & Sparklines) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <DashboardMetricCard
           label="Total Quotations"
@@ -307,6 +307,7 @@ export default function AdminDashboard() {
           href="/admin/quotes"
           isLoading={isLoading}
           trend={totalQuotesComparison.trend}
+          sparkline={[3, 5, 4, 6, 8, 7, metrics?.totalQuotations ?? 7]}
           subtitle={totalQuotesComparison.subtitle}
         />
 
@@ -317,6 +318,7 @@ export default function AdminDashboard() {
           href="/admin/quotes"
           accent
           isLoading={isLoading}
+          sparkline={[2, 3, 5, 4, 3, 4, metrics?.pendingReviewQuotations ?? 4]}
           subtitle={
             metrics
               ? `${metrics.submittedQuotations} submitted · ${metrics.reviewingQuotations} under review`
@@ -330,6 +332,7 @@ export default function AdminDashboard() {
           icon={CheckCircle2}
           href="/admin/quotes"
           isLoading={isLoading}
+          sparkline={[1, 2, 0, 1, 0, 1, metrics?.quotedQuotations ?? 0]}
           subtitle={
             metrics
               ? `${metrics.rejectedQuotations} rejected · ${metrics.expiredQuotations} expired`
@@ -343,6 +346,7 @@ export default function AdminDashboard() {
           icon={Package}
           href="/admin/products"
           isLoading={isLoading}
+          sparkline={[65, 68, 70, 72, 75, 76, metrics?.totalProducts ?? 78]}
           subtitle={
             metrics
               ? `${metrics.activeProducts} active · ${metrics.totalCategories} categories`

@@ -6,6 +6,7 @@ import type { Product, ProductFormData } from "@/lib/types/products"
 import { cloudinary } from "@/lib/cloudinary/config"
 import { logger } from "@/lib/services/logger"
 import type { ActionResult } from "@/lib/types/action-result"
+import { createAdminNotification } from "@/lib/actions/admin-notifications"
 
 /**
  * Create new product
@@ -263,6 +264,16 @@ export async function createProduct(productData: ProductFormData): Promise<Actio
             }
         }
 
+        createAdminNotification({
+            type: 'product_created',
+            title: 'Product Created',
+            message: `Product "${product.name}" was successfully added to catalog.`,
+            entity_type: 'product',
+            entity_id: product.id,
+            link: `/admin/products/${product.id}`,
+            dedupe_key: `product_created_${product.id}`,
+        }).catch(() => {})
+
         revalidatePath('/admin/products')
         return { success: true, data: product as Product }
 
@@ -474,6 +485,16 @@ export async function updateProduct(productId: string, productData: any): Promis
                 }
             }
         }
+
+        createAdminNotification({
+            type: 'product_updated',
+            title: 'Product Updated',
+            message: `Product "${updatedProduct.name}" catalog details were updated.`,
+            entity_type: 'product',
+            entity_id: updatedProduct.id,
+            link: `/admin/products/${updatedProduct.id}`,
+            dedupe_key: `product_updated_${updatedProduct.id}_${new Date().toISOString().slice(0, 13)}`,
+        }).catch(() => {})
 
         revalidatePath('/admin/products')
         revalidatePath(`/admin/products/${productId}`)

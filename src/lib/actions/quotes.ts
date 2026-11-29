@@ -4,6 +4,7 @@ import { createClerkSupabaseClient, createServerSupabaseClient } from '@/lib/sup
 import { auth } from '@clerk/nextjs/server'
 import { revalidatePath } from 'next/cache'
 import { generateQuoteNumber } from '@/lib/utils/quote-number-generator'
+import { createAdminNotification } from '@/lib/actions/admin-notifications'
 
 // Helper function to determine quote priority based on user tier
 function getQuotePriority(accountType: 'guest' | 'individual' | 'business', verificationStatus?: string | null): 'low' | 'normal' | 'high' | 'urgent' {
@@ -149,6 +150,17 @@ export async function createQuote(data: CreateQuoteInput) {
         throw new Error("Failed to save attachments");
       }
     }
+
+    // Trigger admin notification asynchronously
+    createAdminNotification({
+      type: (!data.items || data.items.length === 0) ? 'general_enquiry' : 'quote_request',
+      title: (!data.items || data.items.length === 0) ? 'New General Enquiry' : 'New Quotation Request',
+      message: `${data.name || 'A customer'} submitted request #${quote.quote_number || quoteNumber}.`,
+      entity_type: 'quote',
+      entity_id: quote.id,
+      link: `/admin/quotes/${quote.id}`,
+      dedupe_key: `new_quote_${quote.id}`,
+    }).catch(() => {})
 
     revalidatePath('/quotes');
     return {

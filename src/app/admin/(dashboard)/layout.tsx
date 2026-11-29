@@ -157,7 +157,14 @@ export default function AdminLayout({
 
   // Unauthenticated visitor on root admin path -> render Supabase login UI directly
   if (authStatus === 'unauthenticated') {
-    return <AdminLoginView onLoginSuccess={verifySession} />
+    return (
+      <AdminLoginView
+        onLoginSuccess={() => {
+          verifySession()
+          router.push('/admin')
+        }}
+      />
+    )
   }
 
   // Unauthorized visitor (e.g. ordinary customer) or inactive admin -> render access denied view

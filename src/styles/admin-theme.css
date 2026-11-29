@@ -29,6 +29,11 @@
   --border: #EAE8E2;
   --input: #EAE8E2;
   --ring: rgba(232, 90, 36, 0.25);
+  --chart-1: #E85A24;
+  --chart-2: #238A62;
+  --chart-3: #4D6F8F;
+  --chart-4: #C48A32;
+  --chart-5: #8B5CF6;
 
   /* Cedar Admin semantic tokens */
   --cedar-admin-bg: #F5F4F2;

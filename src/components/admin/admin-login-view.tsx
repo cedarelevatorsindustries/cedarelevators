@@ -67,6 +67,7 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
       }
 
       setIsSuccess(true)
+      router.push('/admin')
       if (onLoginSuccess) {
         onLoginSuccess()
       } else {

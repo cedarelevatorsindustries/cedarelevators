@@ -17,6 +17,7 @@ import {
 import { sendQuoteIssuedEmail, sendQuoteRejectedEmail } from '@/lib/services/email'
 import { getAppBaseUrl, issueAccessTokenForQuote } from '@/lib/auth/guest-quote-auth'
 import { logQuoteAction } from './quote-audit'
+import { createAdminNotification } from '@/lib/actions/admin-notifications'
 
 /**
  * Update quote review status (Manager+ only).
@@ -83,6 +84,16 @@ export async function updateQuoteStatus(
         metadata: { quote_number: currentQuote.quote_number },
       }
     )
+
+    createAdminNotification({
+      type: 'quote_status_updated',
+      title: 'Quotation Status Updated',
+      message: `Quote #${currentQuote.quote_number || ''} status was updated to ${status}.`,
+      entity_type: 'quote',
+      entity_id: quoteId,
+      link: `/admin/quotes/${quoteId}`,
+      dedupe_key: `quote_status_${quoteId}_${status}_${now.slice(0, 16)}`,
+    }).catch(() => {})
 
     revalidatePath('/admin/quotes')
     revalidatePath(`/admin/quotes/${quoteId}`)
@@ -455,6 +466,16 @@ export async function issueQuotation(
         grand_total: totals.grand_total,
       },
     })
+
+    createAdminNotification({
+      type: 'quote_issued',
+      title: 'Quotation Issued to Customer',
+      message: `Quotation #${quote.quote_number} (Rev ${nextRevision}) was officially issued to ${customerSnapshot.name}.`,
+      entity_type: 'quote',
+      entity_id: quoteId,
+      link: `/admin/quotes/${quoteId}`,
+      dedupe_key: `quote_issued_${quoteId}_rev_${nextRevision}`,
+    }).catch(() => {})
 
     // 8. Notify customer via outbox with fresh secure token & PDF download link
     if (recipientEmail && options.notifyCustomer !== false) {

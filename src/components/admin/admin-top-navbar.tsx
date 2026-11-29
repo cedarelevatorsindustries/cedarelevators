@@ -22,6 +22,8 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { GlobalSearch } from "@/components/common/global-search"
 import { getAdminNewQuotesCount } from "@/lib/actions/admin-quotes/quote-queries"
+import { getUnreadNotificationCountAction } from "@/lib/actions/admin-notifications"
+import { AdminNotificationDrawer } from "./admin-notification-drawer"
 import { getCurrentAdminAction } from "@/lib/actions/admin-auth"
 import type { AdminProfile } from "@/lib/admin-auth-client"
 import { cn } from "@/lib/utils"
@@ -58,9 +60,13 @@ interface AdminTopNavbarProps {
 export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
   const pathname = usePathname()
   const heroRef = useRef<HTMLDivElement>(null)
+  const heroBellRef = useRef<HTMLButtonElement>(null)
+  const scrolledBellRef = useRef<HTMLButtonElement>(null)
   const [profile, setProfile] = useState<AdminProfile | null>(null)
   const [user, setUser] = useState<any>(null)
   const [newQuotesCount, setNewQuotesCount] = useState<number>(0)
+  const [unreadNotifCount, setUnreadNotifCount] = useState<number>(0)
+  const [isNotificationOpen, setIsNotificationOpen] = useState<boolean>(false)
   const [greetingPhrase, setGreetingPhrase] = useState<string>("Good Afternoon")
   const [scrollY, setScrollY] = useState(0)
   const [heroHeight, setHeroHeight] = useState(125)
@@ -104,20 +110,25 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
     return () => clearInterval(timer)
   }, [])
 
-  // Auto-refresh quotes count periodically in the background (no manual refresh needed)
+  // Auto-refresh quotes & notifications count periodically in the background
   useEffect(() => {
     let active = true
-    const fetchQuotes = () => {
+    const fetchCounts = () => {
       getAdminNewQuotesCount().then((res) => {
         if (active && res.success) {
           setNewQuotesCount(res.count)
         }
       })
+      getUnreadNotificationCountAction().then((res) => {
+        if (active && res.success) {
+          setUnreadNotifCount(res.count)
+        }
+      })
     }
-    fetchQuotes()
-    const interval = setInterval(fetchQuotes, 20_000)
+    fetchCounts()
+    const interval = setInterval(fetchCounts, 20_000)
     const handleVis = () => {
-      if (document.visibilityState === "visible") fetchQuotes()
+      if (document.visibilityState === "visible") fetchCounts()
     }
     document.addEventListener("visibilitychange", handleVis)
     return () => {
@@ -150,57 +161,17 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
     document.dispatchEvent(event)
   }
 
-  const isRouteActive = (href: string) =>
-    pathname === href || (href !== "/admin" && pathname.startsWith(href))
+  const isRouteActive = (href: string) => {
+    const norm = pathname ? pathname.replace(/\/$/, "") : "/admin"
+    if (href === "/admin") {
+      return norm === "/admin" || norm === "" || norm === "/admin/login"
+    }
+    return norm === href || norm.startsWith(`${href}/`)
+  }
 
   const displayName = profile?.display_name || user?.email?.split("@")[0] || "Admin"
   const roleLabel = profile?.role ? profile.role.replace("_", " ") : "Administrator"
   const getInitial = (name: string) => name?.trim()?.charAt(0)?.toUpperCase() || "A"
-
-  // One-time typing reveal animation for greeting
-  const prefix = `${greetingPhrase}, `
-  const fullGreeting = `${prefix}${displayName}`
-  const [typedCount, setTypedCount] = useState<number>(() => {
-    if (typeof window !== "undefined" && window.sessionStorage.getItem("cedar_greeting_animated")) {
-      return fullGreeting.length
-    }
-    return 0
-  })
-  const [hasAnimated, setHasAnimated] = useState<boolean>(() => {
-    if (typeof window !== "undefined" && window.sessionStorage.getItem("cedar_greeting_animated")) {
-      return true
-    }
-    return false
-  })
-
-  useEffect(() => {
-    if (hasAnimated) return
-
-    let current = 0
-    const target = fullGreeting.length
-    const interval = setInterval(() => {
-      current++
-      setTypedCount(current)
-      if (current >= target) {
-        clearInterval(interval)
-        setHasAnimated(true)
-        try {
-          window.sessionStorage.setItem("cedar_greeting_animated", "1")
-        } catch {}
-      }
-    }, 28)
-
-    return () => clearInterval(interval)
-  }, [fullGreeting, hasAnimated])
-
-  const prefixVisible = hasAnimated
-    ? prefix
-    : prefix.slice(0, Math.min(typedCount, prefix.length))
-  const nameVisible = hasAnimated
-    ? displayName
-    : typedCount > prefix.length
-    ? displayName.slice(0, typedCount - prefix.length)
-    : ""
 
   return (
     <>
@@ -259,18 +230,24 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
 
           {/* Right: The 3 Icons (Bell, Settings, Profile) — straight across from the Logo */}
           <div className="flex items-center gap-3">
-            {/* Notifications / Bell */}
-            <Link
-              href="/admin/quotes"
-              title={newQuotesCount > 0 ? `${newQuotesCount} new quotes` : "Notifications"}
+            {/* Notifications / Bell Trigger */}
+            <button
+              ref={heroBellRef}
+              type="button"
+              onClick={() => setIsNotificationOpen((prev) => !prev)}
+              title={unreadNotifCount > 0 ? `${unreadNotifCount} unread notifications` : "Notifications"}
               aria-label="Notifications"
-              className="cedar-admin-glass-btn relative"
+              aria-expanded={isNotificationOpen}
+              className={cn(
+                "cedar-admin-glass-btn relative cursor-pointer transition-colors",
+                isNotificationOpen && "bg-white/30 text-white"
+              )}
             >
               <Bell className="h-4 w-4" />
-              {newQuotesCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#E03A2A] ring-2 ring-black/40" />
+              {unreadNotifCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#E85A24] ring-2 ring-black/40" />
               )}
-            </Link>
+            </button>
 
             {/* Settings icon */}
             <Link
@@ -308,18 +285,10 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
         {/* Greetings on the Left — centered equally between top logo and bottom nav tabs */}
         <div className="flex-1 flex items-center py-2 sm:py-2.5">
           <h1 className="font-cedar-serif text-2xl sm:text-3xl lg:text-[34px] font-normal text-white tracking-tight leading-tight drop-shadow-sm min-h-[1.25em] flex items-center flex-wrap">
-            <span>{prefixVisible}</span>
-            {nameVisible && (
-              <span className="cedar-admin-greeting-name ml-1">
-                {nameVisible}
-              </span>
-            )}
-            {!hasAnimated && (
-              <span
-                aria-hidden="true"
-                className="inline-block w-[2px] h-[0.75em] bg-[#F97316] ml-1 animate-pulse align-middle"
-              />
-            )}
+            <span>{greetingPhrase},&nbsp;</span>
+            <span className="cedar-admin-greeting-name">
+              {displayName}
+            </span>
           </h1>
         </div>
       </div>
@@ -429,26 +398,46 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
               </kbd>
             </button>
 
-            {/* When scrolled, compact profile shortcut (clean pure white bg, NO green dot) */}
+            {/* When scrolled, notification bell & profile shortcuts */}
             {isScrolled && (
-              <Link
-                href="/admin/settings/profile"
-                title={`${displayName} (${roleLabel})`}
-                className="rounded-full ring-1 ring-[#DCD8CE] hover:ring-[#171717] transition-all ml-1 hidden sm:block"
-              >
-                <div className="h-7 w-7 rounded-full bg-white flex items-center justify-center overflow-hidden border border-[#E4E1DA]">
-                  <Avatar className="h-full w-full bg-white">
-                    <AvatarImage
-                      src={profile?.avatar_url || "/avatars/admin.png"}
-                      alt={displayName}
-                      className="object-contain p-0.5 bg-white"
-                    />
-                    <AvatarFallback className="bg-[#171717] text-white font-semibold text-[10px]">
-                      {getInitial(displayName)}
-                    </AvatarFallback>
-                  </Avatar>
-                </div>
-              </Link>
+              <>
+                <button
+                  ref={scrolledBellRef}
+                  type="button"
+                  onClick={() => setIsNotificationOpen((prev) => !prev)}
+                  title={unreadNotifCount > 0 ? `${unreadNotifCount} unread notifications` : "Notifications"}
+                  aria-label="Notifications"
+                  aria-expanded={isNotificationOpen}
+                  className={cn(
+                    "relative inline-flex items-center justify-center h-[34px] w-[34px] rounded-[8px] bg-[#F5F4F0] border border-[#E4E1DA] text-[#171717] hover:bg-white hover:border-[#D0CCC2] transition-colors cursor-pointer",
+                    isNotificationOpen && "bg-white border-[#D0CCC2]"
+                  )}
+                >
+                  <Bell className="h-3.5 w-3.5 text-[#77736D]" />
+                  {unreadNotifCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#E85A24] ring-2 ring-white" />
+                  )}
+                </button>
+
+                <Link
+                  href="/admin/settings/profile"
+                  title={`${displayName} (${roleLabel})`}
+                  className="rounded-full ring-1 ring-[#DCD8CE] hover:ring-[#171717] transition-all ml-0.5 hidden sm:block"
+                >
+                  <div className="h-7 w-7 rounded-full bg-white flex items-center justify-center overflow-hidden border border-[#E4E1DA]">
+                    <Avatar className="h-full w-full bg-white">
+                      <AvatarImage
+                        src={profile?.avatar_url || "/avatars/admin.png"}
+                        alt={displayName}
+                        className="object-contain p-0.5 bg-white"
+                      />
+                      <AvatarFallback className="bg-[#171717] text-white font-semibold text-[10px]">
+                        {getInitial(displayName)}
+                      </AvatarFallback>
+                    </Avatar>
+                  </div>
+                </Link>
+              </>
             )}
           </div>
         </div>
@@ -456,6 +445,14 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
 
       {/* Global Search Dialog instance */}
       <GlobalSearch />
+
+      {/* Admin Notification Floating Drawer */}
+      <AdminNotificationDrawer
+        isOpen={isNotificationOpen}
+        onClose={() => setIsNotificationOpen(false)}
+        onUnreadCountChange={(count) => setUnreadNotifCount(count)}
+        triggerRef={isScrolled ? scrolledBellRef : heroBellRef}
+      />
     </>
   )
 }

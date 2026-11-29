@@ -228,8 +228,13 @@ export function Sidebar({
         document.dispatchEvent(event)
     }
 
-    const isRouteActive = (href: string) =>
-        pathname === href || (href !== "/admin" && pathname.startsWith(href))
+    const isRouteActive = (href: string) => {
+        const norm = pathname ? pathname.replace(/\/$/, "") : "/admin"
+        if (href === "/admin") {
+            return norm === "/admin" || norm === "" || norm === "/admin/login"
+        }
+        return norm === href || norm.startsWith(`${href}/`)
+    }
 
     const getInitial = (nameOrEmail: string) => {
         return nameOrEmail?.trim()?.charAt(0)?.toUpperCase() || "A"

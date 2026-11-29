@@ -65,14 +65,22 @@ export interface AdminDashboardMetrics {
     rejectedQuotations: number
     expiredQuotations: number
     convertedQuotations: number
+    quotationsToday: number
+    quotationsThisWeek: number
     thisMonthQuotations: number
     lastMonthQuotations: number
+    quotationsThisYear: number
     totalProducts: number
     activeProducts: number
     inactiveProducts: number
+    draftProducts: number
+    productsAddedThisMonth: number
     recentlyAddedProducts: number
     totalCategories: number
     activeCategories: number
+    totalApplications: number
+    totalElevatorTypes: number
+    totalCollections: number
     totalOrders: number
     totalCustomers: number
 }
@@ -193,6 +201,8 @@ export async function getAdminDashboardOverview(
 
         // 12-month horizon covers 'year', '90d', '30d', '7d', plus month-over-month deltas
         const twelveMonthsAgoStart = new Date(now.getFullYear(), now.getMonth() - 11, 1)
+        const currentYearStart = new Date(now.getFullYear(), 0, 1)
+        const timelineQueryStart = new Date(Math.min(twelveMonthsAgoStart.getTime(), currentYearStart.getTime()))
         const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
 
         const [
@@ -204,12 +214,15 @@ export async function getAdminDashboardOverview(
             categoriesActiveRes,
             ordersTotalRes,
             customersTotalRes,
+            applicationsTotalRes,
+            elevatorTypesTotalRes,
+            collectionsTotalRes,
         ] = await Promise.all([
             supabase.from('quotes').select('status'),
             supabase
                 .from('quotes')
                 .select('created_at')
-                .gte('created_at', twelveMonthsAgoStart.toISOString())
+                .gte('created_at', timelineQueryStart.toISOString())
                 .order('created_at', { ascending: true }),
             supabase
                 .from('quotes')
@@ -232,6 +245,9 @@ export async function getAdminDashboardOverview(
             supabase.from('categories').select('*', { count: 'exact', head: true }).eq('is_active', true),
             supabase.from('orders').select('*', { count: 'exact', head: true }),
             supabase.from('customer_meta').select('*', { count: 'exact', head: true }),
+            supabase.from('applications').select('*', { count: 'exact', head: true }),
+            supabase.from('elevator_types').select('*', { count: 'exact', head: true }),
+            supabase.from('collections').select('*', { count: 'exact', head: true }),
         ])
 
         if (quoteStatusesRes.error) {
@@ -282,26 +298,47 @@ export async function getAdminDashboardOverview(
         const totalQuotations = quoteStatusRows.length
         const pendingReviewQuotations = submittedQuotations + reviewingQuotations
 
-        // Current month vs previous month boundaries
+        // Current date boundaries for quotation metrics
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+        const dayOfWeek = now.getDay()
+        const diffToMonday = (dayOfWeek + 6) % 7
+        const thisWeekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - diffToMonday)
         const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1)
         const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
         const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999)
 
+        let quotationsToday = 0
+        let quotationsThisWeek = 0
         let thisMonthQuotations = 0
         let lastMonthQuotations = 0
+        let quotationsThisYear = 0
+
         for (const row of quoteTimelineRows) {
             const created = new Date(row.created_at)
+            if (created >= todayStart) {
+                quotationsToday++
+            }
+            if (created >= thisWeekStart) {
+                quotationsThisWeek++
+            }
             if (created >= currentMonthStart) {
                 thisMonthQuotations++
             } else if (created >= lastMonthStart && created <= lastMonthEnd) {
                 lastMonthQuotations++
+            }
+            if (created >= currentYearStart) {
+                quotationsThisYear++
             }
         }
 
         // Product metrics
         const totalProducts = productRows.length
         const activeProducts = productRows.filter((p) => p.status === 'active').length
-        const inactiveProducts = totalProducts - activeProducts
+        const draftProducts = productRows.filter((p) => p.status === 'draft').length
+        const inactiveProducts = productRows.filter((p) => p.status === 'archived' || p.status === 'inactive').length
+        const productsAddedThisMonth = productRows.filter(
+            (p) => p.created_at && new Date(p.created_at) >= currentMonthStart
+        ).length
         const recentlyAddedProducts = productRows.filter(
             (p) => p.created_at && new Date(p.created_at) >= thirtyDaysAgo
         ).length
@@ -362,14 +399,22 @@ export async function getAdminDashboardOverview(
                     rejectedQuotations,
                     expiredQuotations,
                     convertedQuotations,
+                    quotationsToday,
+                    quotationsThisWeek,
                     thisMonthQuotations,
                     lastMonthQuotations,
+                    quotationsThisYear,
                     totalProducts,
                     activeProducts,
                     inactiveProducts,
+                    draftProducts,
+                    productsAddedThisMonth,
                     recentlyAddedProducts,
                     totalCategories: categoriesTotalRes.count || 0,
                     activeCategories: categoriesActiveRes.count || 0,
+                    totalApplications: applicationsTotalRes?.count || 0,
+                    totalElevatorTypes: elevatorTypesTotalRes?.count || 0,
+                    totalCollections: collectionsTotalRes?.count || 0,
                     totalOrders: ordersTotalRes.count || 0,
                     totalCustomers: customersTotalRes.count || 0,
                 },
