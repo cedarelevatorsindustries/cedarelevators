@@ -28,6 +28,7 @@ import { getCurrentAdminAction } from '@/lib/actions/admin-auth'
 import { AdminProfile } from '@/lib/admin-auth-client'
 import { createClient } from '@/lib/supabase/client'
 import { performAdminLogout } from '@/lib/auth/admin-logout'
+import { LogoutConfirmDialog } from '@/components/admin/logout-confirm-dialog'
 import {
   SETTINGS_MODULES,
   SETTINGS_GROUPS,
@@ -59,6 +60,7 @@ export function SettingsSidebar({ collapsed = false }: SettingsSidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const [profile, setProfile] = useState<AdminProfile | null>(null)
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false)
   const [expandedGroups, setExpandedGroups] = useState<Record<SettingsGroup, boolean>>({
     store: true,
     commerce: true,
@@ -275,7 +277,7 @@ export function SettingsSidebar({ collapsed = false }: SettingsSidebarProps) {
         {/* Logout Button */}
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={() => setConfirmLogoutOpen(true)}
           className={cn(
             "cedar-admin-nav-item cedar-admin-nav-logout cursor-pointer",
             collapsed ? "justify-center px-2" : "justify-start px-3"
@@ -285,6 +287,11 @@ export function SettingsSidebar({ collapsed = false }: SettingsSidebarProps) {
           {!collapsed && <span className="text-[13.5px] font-medium">Logout</span>}
         </button>
       </div>
+      <LogoutConfirmDialog
+        open={confirmLogoutOpen}
+        onOpenChange={setConfirmLogoutOpen}
+        onConfirmLogout={handleLogout}
+      />
     </div>
   )
 }

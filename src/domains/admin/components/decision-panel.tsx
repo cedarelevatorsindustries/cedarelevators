@@ -2,11 +2,8 @@
 
 import { useState } from 'react'
 import { AdminInternalResponse } from '@/types/b2b/quote'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
-  Send,
   XCircle,
-  FileText,
   Lock,
   AlertTriangle,
   MessageSquareText,
@@ -18,8 +15,6 @@ import { format } from 'date-fns'
 
 interface DecisionPanelProps {
   canEditPricing: boolean
-  isReissue: boolean
-  hasUnsavedChanges: boolean
   isSaving: boolean
   validUntilDays: number
   adminResponseMessage: string
@@ -30,15 +25,11 @@ interface DecisionPanelProps {
   onResponseMessageChange: (value: string) => void
   onInternalNotesChange: (value: string) => void
   onAddTimestampedInternalNote: (note: string) => Promise<void>
-  onPreviewPdf: () => void
-  onIssueClick: () => void
   onReject: () => void
 }
 
 export function DecisionPanel({
   canEditPricing,
-  isReissue,
-  hasUnsavedChanges,
   isSaving,
   validUntilDays,
   adminResponseMessage,
@@ -49,8 +40,6 @@ export function DecisionPanel({
   onResponseMessageChange,
   onInternalNotesChange,
   onAddTimestampedInternalNote,
-  onPreviewPdf,
-  onIssueClick,
   onReject,
 }: DecisionPanelProps) {
   const [newLogNote, setNewLogNote] = useState('')
@@ -69,32 +58,49 @@ export function DecisionPanel({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Customer Response Card (Public / Customer-Visible) */}
-      <Card className="border-gray-200 shadow-none">
-        <CardHeader className="border-b border-gray-100 bg-gray-50/60 py-4">
-          <CardTitle className="text-base font-semibold text-gray-900 flex items-center gap-2">
-            <MessageSquareText className="w-4 h-4 text-orange-600" />
-            <span>Customer Response</span>
-          </CardTitle>
-          <p className="text-xs text-gray-500 mt-0.5">
-            This message may be shared with the customer in emails and quotation PDFs.
-          </p>
-        </CardHeader>
-        <CardContent className="pt-4 space-y-4">
+    <section className="bg-white border border-[#EAE8E2] rounded-xl overflow-hidden">
+      <div className="px-4 sm:px-5 py-3.5 border-b border-[#F0EDE6] bg-[#FAF9F6]/60 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <MessageSquareText className="w-4 h-4 text-[#E85A24]" />
+          <h2 className="text-sm font-medium text-[#171717]">Communication Centre</h2>
+        </div>
+      </div>
+
+      <div className="p-4 sm:p-5 space-y-5">
+        {configWarnings.length > 0 && canEditPricing && (
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1 text-xs text-amber-800">
+            {configWarnings.map((w, idx) => (
+              <div key={idx} className="flex items-start gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
+                <span>{w}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* A. Customer Response (Shared in emails & PDFs) */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-xs font-medium text-[#171717]">
+              Customer Response
+            </label>
+            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-orange-50 text-[#C2410C] border border-orange-200/80">
+              Shared in Email &amp; PDF
+            </span>
+          </div>
           <textarea
             value={adminResponseMessage}
             disabled={!canEditPricing}
             onChange={(e) => onResponseMessageChange(e.target.value)}
             placeholder="Delivery schedule, technical clarifications, payment/dispatch notes..."
             rows={3}
-            className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 resize-y text-sm outline-none disabled:bg-gray-50"
+            className="w-full px-3 py-2 bg-white border border-[#EAE8E2] rounded-lg focus:ring-2 focus:ring-[#E85A24]/15 focus:border-[#E85A24] resize-y text-xs sm:text-[13px] outline-none disabled:bg-[#FAF9F6]"
           />
 
           {canEditPricing && (
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1.5">
-                Quotation Validity (Days from Issue)
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <label className="text-xs text-[#6B6760]">
+                Validity (Days from Issue)
               </label>
               <input
                 type="number"
@@ -106,140 +112,82 @@ export function DecisionPanel({
                     Math.min(365, Math.max(1, Number(e.target.value) || 30))
                   )
                 }
-                className="w-full px-3 py-2 bg-white border border-gray-300 rounded-lg text-sm tabular-nums"
+                className="w-24 h-8 px-2.5 text-right bg-white border border-[#EAE8E2] rounded-lg text-xs tabular-nums focus:outline-none focus:border-[#E85A24]"
               />
             </div>
           )}
+        </div>
 
-          {configWarnings.length > 0 && canEditPricing && (
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1 text-xs text-amber-800">
-              {configWarnings.map((w, idx) => (
-                <div key={idx} className="flex items-start gap-2">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
-                  <span>{w}</span>
-                </div>
-              ))}
-            </div>
-          )}
+        {/* B. Private Internal Notes */}
+        <div className="pt-4 border-t border-[#F0EDE6] space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[#171717] inline-flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-[#6B6760]" />
+              Internal Notes
+            </span>
+            <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-[#FAF9F6] text-[#6B6760] border border-[#EAE8E2]">
+              Private · Admin Only
+            </span>
+          </div>
 
-          {canEditPricing && (
-            <div className="space-y-2 pt-2 border-t border-gray-100">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onPreviewPdf}
-                disabled={isSaving}
-                className="w-full border-gray-300 bg-white"
-              >
-                <FileText className="w-4 h-4 mr-2" />
-                Preview Draft PDF
-              </Button>
-
-              <Button
-                type="button"
-                onClick={onIssueClick}
-                disabled={isSaving || hasUnsavedChanges}
-                className="w-full bg-orange-600 hover:bg-orange-700 text-white"
-              >
-                <Send className="w-4 h-4 mr-2" />
-                {isReissue ? 'Reissue Quotation & Send' : 'Issue & Send Quotation'}
-              </Button>
-
-              {hasUnsavedChanges && (
-                <p className="text-xs text-orange-700 text-center">
-                  Save draft pricing before issuing this quotation.
-                </p>
-              )}
-
-              <Button
-                type="button"
-                onClick={onReject}
-                variant="outline"
-                disabled={isSaving}
-                className="w-full border-red-200 text-red-700 hover:bg-red-50"
-              >
-                <XCircle className="w-4 h-4 mr-2" />
-                Reject Request
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Private Internal Notes Card */}
-      <Card className="border-gray-200 bg-slate-50/50 shadow-none">
-        <CardHeader className="border-b border-gray-200/80 py-4">
-          <CardTitle className="text-base font-semibold text-gray-900 flex items-center gap-2">
-            <Lock className="w-4 h-4 text-gray-600" />
-            <span>Internal Notes</span>
-          </CardTitle>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Visible only to authorized Cedar administrators. Never sent to customers or PDFs.
-          </p>
-        </CardHeader>
-        <CardContent className="pt-4 space-y-4">
           {canEditPricing && (
             <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">
-                Working Note (Saved with Draft Pricing)
+              <label className="block text-[11px] text-[#77736D] mb-1">
+                Working Note (Saved with Draft)
               </label>
               <textarea
                 value={adminInternalNotes}
                 onChange={(e) => onInternalNotesChange(e.target.value)}
                 placeholder="Margin notes, procurement remarks, internal costing context..."
                 rows={2}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 resize-y text-sm bg-white outline-none"
+                className="w-full px-3 py-2 border border-[#EAE8E2] rounded-lg focus:ring-2 focus:ring-[#E85A24]/15 focus:border-[#E85A24] resize-y text-xs bg-[#FAF9F6]/60 outline-none"
               />
             </div>
           )}
 
-          {/* Timestamped Note Log Entry */}
-          <div className="space-y-2 pt-2 border-t border-gray-200/70">
-            <label className="block text-xs font-medium text-gray-700">
-              Log New Timestamped Note
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={newLogNote}
-                onChange={(e) => setNewLogNote(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    handleLogInternalNote()
-                  }
-                }}
-                placeholder="Add internal note with author & timestamp..."
-                className="flex-1 px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs text-gray-900 outline-none focus:border-orange-500"
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!newLogNote.trim() || isAddingNote}
-                onClick={handleLogInternalNote}
-                className="border-gray-300 bg-white shrink-0"
-              >
-                {isAddingNote ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Plus className="w-3.5 h-3.5 mr-1" />
-                )}
-                Add
-              </Button>
-            </div>
+          {/* Timestamped Note Entry */}
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newLogNote}
+              onChange={(e) => setNewLogNote(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  handleLogInternalNote()
+                }
+              }}
+              placeholder="Add timestamped internal note..."
+              className="flex-1 h-8 px-2.5 bg-white border border-[#EAE8E2] rounded-lg text-xs text-[#171717] outline-none focus:border-[#E85A24]"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!newLogNote.trim() || isAddingNote}
+              onClick={handleLogInternalNote}
+              className="h-8 px-2.5 border-[#EAE8E2] bg-[#FAF9F6] hover:bg-[#F0EDE6] text-xs shrink-0"
+            >
+              {isAddingNote ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Plus className="w-3.5 h-3.5 mr-1" />
+              )}
+              Add
+            </Button>
           </div>
 
-          {/* Previous Timestamped Notes */}
           {adminResponses.length > 0 && (
-            <div className="space-y-2 max-h-48 overflow-y-auto pt-1">
+            <div className="space-y-2 max-h-44 overflow-y-auto pt-0.5">
               {adminResponses.map((entry) => (
                 <div
                   key={entry.id}
-                  className="rounded-lg bg-white border border-gray-200 px-3 py-2 text-xs space-y-1"
+                  className="rounded-lg bg-[#FAF9F6] border border-[#EAE8E2] px-3 py-2 text-xs space-y-0.5"
                 >
-                  <p className="text-gray-800 whitespace-pre-wrap">{entry.response_note}</p>
-                  <p className="text-[11px] text-gray-500">
+                  <p className="text-[#171717] whitespace-pre-wrap leading-relaxed">
+                    {entry.response_note}
+                  </p>
+                  <p className="text-[11px] text-[#77736D]">
                     {entry.responded_by || 'Administrator'} ·{' '}
                     {format(new Date(entry.responded_at), 'dd MMM yyyy, hh:mm a')}
                   </p>
@@ -247,8 +195,25 @@ export function DecisionPanel({
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+
+        {/* Restrained Reject Action */}
+        {canEditPricing && (
+          <div className="pt-3 border-t border-[#F0EDE6]">
+            <Button
+              type="button"
+              onClick={onReject}
+              variant="outline"
+              size="sm"
+              disabled={isSaving}
+              className="w-full h-8 border-red-200 text-red-700 hover:bg-red-50 text-xs"
+            >
+              <XCircle className="w-3.5 h-3.5 mr-1.5" />
+              Reject Request
+            </Button>
+          </div>
+        )}
+      </div>
+    </section>
   )
 }

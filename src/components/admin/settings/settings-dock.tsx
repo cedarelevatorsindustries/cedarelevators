@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import {
   LayoutDashboard,
@@ -12,13 +12,14 @@ import {
   LogOut,
 } from "lucide-react"
 import Dock, { type DockItemData } from "./dock"
-import { performAdminLogout } from "@/lib/auth/admin-logout"
+import { LogoutConfirmDialog } from "@/components/admin/logout-confirm-dialog"
 import { useSettings } from "@/modules/admin/settings/settings-context"
 
 export function SettingsDock() {
   const pathname = usePathname()
   const router = useRouter()
   const { requestNavigation } = useSettings()
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false)
 
   const navigateTo = (href: string) => {
     if (pathname === href) return
@@ -116,7 +117,7 @@ export function SettingsDock() {
         label: "Logout",
         onClick: () => {
           requestNavigation("/admin", () => {
-            void performAdminLogout()
+            setConfirmLogoutOpen(true)
           })
         },
       },
@@ -124,24 +125,31 @@ export function SettingsDock() {
   }, [pathname, router, requestNavigation])
 
   return (
-    <div
-      className="fixed inset-x-0 bottom-0 z-40 h-20 pointer-events-none"
-      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
-    >
-      <Dock
-        items={dockItems}
-        position="bottom"
-        theme="light"
-        baseItemSize={42}
-        magnification={56}
-        distance={130}
-        panelHeight={56}
-        gap={8}
-        roundness={0.55}
-        accentColor="#E85A24"
-        badgeColor="#E85A24"
-        className="pointer-events-auto"
+    <>
+      <div
+        className="fixed inset-x-0 bottom-0 z-40 h-20 pointer-events-none"
+        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      >
+        <Dock
+          items={dockItems}
+          position="bottom"
+          theme="light"
+          baseItemSize={42}
+          magnification={56}
+          distance={130}
+          panelHeight={56}
+          gap={8}
+          roundness={0.55}
+          accentColor="#E85A24"
+          badgeColor="#E85A24"
+          className="pointer-events-auto"
+        />
+      </div>
+
+      <LogoutConfirmDialog
+        open={confirmLogoutOpen}
+        onOpenChange={setConfirmLogoutOpen}
       />
-    </div>
+    </>
   )
 }

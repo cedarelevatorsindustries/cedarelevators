@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { performAdminLogout } from "@/lib/auth/admin-logout"
+import { LogoutConfirmDialog } from "@/components/admin/logout-confirm-dialog"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -73,6 +74,7 @@ export function Sidebar({ collapsed = false }: SidebarProps) {
   const router = useRouter()
   const supabase = createClient()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false)
 
   const handleLogout = async () => {
     setIsLoggingOut(true)
@@ -183,7 +185,7 @@ export function Sidebar({ collapsed = false }: SidebarProps) {
                 "w-full h-8 lg:h-9 xl:h-10 rounded-lg font-medium transition-all duration-200 text-xs lg:text-sm xl:text-base text-orange-600 hover:bg-orange-50 hover:text-orange-700",
                 collapsed ? "justify-center px-2" : "justify-start px-2 lg:px-3"
               )}
-              onClick={handleLogout}
+              onClick={() => setConfirmLogoutOpen(true)}
               disabled={isLoggingOut}
               title={collapsed ? "Log out" : undefined}
               data-testid="admin-sidebar-logout-button"
@@ -197,6 +199,11 @@ export function Sidebar({ collapsed = false }: SidebarProps) {
           </div>
         </div>
       </div>
+      <LogoutConfirmDialog
+        open={confirmLogoutOpen}
+        onOpenChange={setConfirmLogoutOpen}
+        onConfirmLogout={handleLogout}
+      />
     </div>
   )
 }

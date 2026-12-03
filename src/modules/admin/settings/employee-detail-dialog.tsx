@@ -308,6 +308,12 @@ export function ChangeRoleDialog({
             </Select>
           </div>
 
+          {selectedRole === "super_admin" && employee.roleSlug !== "super_admin" && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <strong>High-Privilege Promotion:</strong> Promoting this employee to Super Admin grants unrestricted access to Team &amp; Access, custom roles, and all system settings.
+            </div>
+          )}
+
           <div className="flex gap-2.5 pt-2 justify-end border-t border-[#EAE8E2]">
             <button
               type="button"

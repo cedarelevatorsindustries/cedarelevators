@@ -17,6 +17,7 @@ import {
   Store,
   Image as ImageIcon,
   Command,
+  RefreshCw,
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { GlobalSearch } from "@/components/common/global-search"
@@ -25,6 +26,7 @@ import { getUnreadNotificationCountAction } from "@/lib/actions/admin-notificati
 import { AdminNotificationDrawer } from "./admin-notification-drawer"
 import { getCurrentAdminAction } from "@/lib/actions/admin-auth"
 import type { AdminProfile } from "@/lib/admin-auth-client"
+import { AdminMobileCatalogueTabs, isCataloguePathname } from "@/components/admin/admin-mobile-catalogue-tabs"
 import { cn } from "@/lib/utils"
 
 interface NavItemConfig {
@@ -70,6 +72,7 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
   const [scrollY, setScrollY] = useState(0)
   const [heroHeight, setHeroHeight] = useState(125)
   const [isScrolled, setIsScrolled] = useState(false)
+  const [isRefreshingDashboard, setIsRefreshingDashboard] = useState(false)
 
   // Track window scroll: navbar sticks and transitions EXACTLY when it touches the top of viewport
   useEffect(() => {
@@ -195,7 +198,7 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
       {/* 2. Hero Content Container (Sits over the fixed background image, scrolls away naturally) */}
       <div
         ref={heroRef}
-        className="relative z-10 w-full overflow-hidden bg-transparent min-h-[160px] sm:min-h-[170px] lg:min-h-[180px] flex flex-col justify-between px-6 sm:px-8 lg:px-10 xl:px-12 pt-4 sm:pt-5 pb-2 transition-opacity duration-150"
+        className="relative z-10 w-full overflow-hidden bg-transparent min-h-[124px] sm:min-h-[148px] lg:min-h-[180px] flex flex-col justify-between px-4 sm:px-8 lg:px-10 xl:px-12 pt-3.5 sm:pt-5 pb-1.5 sm:pb-2 transition-opacity duration-150"
         style={{
           opacity: Math.max(0, 1 - scrollY / Math.max(heroHeight - 30, 80)),
         }}
@@ -285,7 +288,7 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
       {/* 3. Sticky Navigation Bar (Moves above the stationary background image with the card, sticks at top: 0, NO divider line) */}
       <header
         className={cn(
-          "sticky top-0 z-40 w-full transition-colors duration-150 px-6 sm:px-8 lg:px-10 xl:px-12",
+          "sticky top-0 z-40 w-full transition-colors duration-150 px-4 sm:px-8 lg:px-10 xl:px-12",
           isScrolled
             ? "bg-white/95 backdrop-blur-md border-b border-[#EAE8E2] shadow-sm py-2.5"
             : "bg-transparent pt-1.5 pb-0"
@@ -296,15 +299,15 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
           zIndex: 40,
         }}
       >
-        <div className="w-full flex items-end justify-between gap-4">
+        <div className="w-full flex items-end justify-between gap-2.5 sm:gap-4">
           {/* Left: Nav Tabs */}
-          <div className="flex items-end gap-3 min-w-0">
+          <div className="flex items-end gap-3 min-w-0 flex-1">
             {isScrolled && (
               <Link
                 href="/admin"
-                className="flex items-center gap-2 mr-2 mb-1.5 flex-shrink-0 transition-opacity"
+                className="flex items-center gap-2 mr-1 sm:mr-2 mb-1.5 min-w-0 transition-opacity"
               >
-                <div className="relative h-6 w-6">
+                <div className="relative h-6 w-6 flex-shrink-0">
                   <NextImage
                     src="/logo/CEIicon.png"
                     alt="Cedar Elevators"
@@ -312,8 +315,13 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
                     className="object-contain"
                   />
                 </div>
-                <span className="text-[13px] font-semibold text-[#171717] hidden xl:inline">
-                  Cedar Admin
+                <span
+                  className={cn(
+                    "text-[11px] sm:text-[13px] font-semibold text-[#171717] truncate",
+                    isCataloguePathname(pathname) && "hidden xl:inline"
+                  )}
+                >
+                  Cedar Elevators Industries
                 </span>
               </Link>
             )}
@@ -359,24 +367,60 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
                 )
               })}
             </nav>
+
+            <AdminMobileCatalogueTabs isScrolled={isScrolled} />
+
+            {!isScrolled && isRouteActive("/admin") && (
+              <p className="block lg:!hidden text-[11.5px] sm:text-xs text-white/80 leading-snug mb-2 truncate">
+                Here&apos;s what&apos;s happening today.
+              </p>
+            )}
           </div>
 
           {/* Right: Search Button (8px corners matching navbar, bottom padding adjusted) */}
-          <div className="flex items-center gap-2.5 flex-shrink-0 mb-2">
+          <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0 mb-2">
+            {isRouteActive("/admin") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsRefreshingDashboard(true)
+                  window.dispatchEvent(new CustomEvent("cedar-admin-dashboard-refresh"))
+                  setTimeout(() => setIsRefreshingDashboard(false), 700)
+                }}
+                title="Refresh dashboard"
+                aria-label="Refresh dashboard"
+                className={cn(
+                  "lg:hidden inline-flex items-center justify-center h-[34px] w-[34px] rounded-[8px] transition-colors cursor-pointer",
+                  isScrolled
+                    ? "bg-[#F5F4F0] border border-[#E4E1DA] text-[#77736D] hover:text-[#171717] hover:bg-white hover:border-[#D0CCC2]"
+                    : "bg-white/15 backdrop-blur-md border border-white/25 text-white hover:bg-white/25"
+                )}
+              >
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", isRefreshingDashboard && "animate-spin")}
+                />
+              </button>
+            )}
             <button
               type="button"
               onClick={triggerGlobalSearch}
               className={cn(
-                "transition-all duration-200 cursor-pointer rounded-[8px]",
+                "transition-all duration-200 cursor-pointer rounded-[8px] max-lg:h-[34px] max-lg:w-[34px] max-lg:!px-0 max-lg:justify-center",
                 isScrolled
                   ? "inline-flex items-center gap-2 h-[34px] px-3.5 pb-0.5 rounded-[8px] bg-[#F5F4F0] border border-[#E4E1DA] text-[#171717] text-xs font-medium hover:bg-white hover:border-[#D0CCC2] shadow-none"
-                  : "cedar-admin-search-pill"
+                  : "cedar-admin-search-pill max-lg:!bg-white/15 max-lg:backdrop-blur-md max-lg:!border max-lg:!border-white/25 max-lg:!text-white max-lg:hover:!bg-white/25 max-lg:!shadow-none"
               )}
               title="Search quotations, products, categories (Ctrl+J)"
               aria-label="Search quotations, products, categories"
             >
-              <span>Search</span>
-              <Search className="h-3.5 w-3.5" style={{ color: isScrolled ? "#77736D" : "#171717" }} />
+              <span className="hidden lg:inline">Search</span>
+              <Search
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0",
+                  !isScrolled && "max-lg:!text-white"
+                )}
+                style={{ color: isScrolled ? "#77736D" : "#171717" }}
+              />
               <kbd
                 className={cn(
                   "hidden lg:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium ml-1",
@@ -409,9 +453,19 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
                 </button>
 
                 <Link
+                  href="/admin/settings"
+                  title="System Settings"
+                  aria-label="System Settings"
+                  className="inline-flex items-center justify-center h-[34px] w-[34px] rounded-[8px] bg-[#F5F4F0] border border-[#E4E1DA] text-[#77736D] hover:text-[#171717] hover:bg-white hover:border-[#D0CCC2] transition-colors cursor-pointer"
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                </Link>
+
+                <Link
                   href="/admin/settings/profile"
                   title={`${displayName} (${roleLabel})`}
-                  className="rounded-full ring-1 ring-[#DCD8CE] hover:ring-[#171717] transition-all ml-0.5 hidden sm:block"
+                  aria-label="View Admin Profile"
+                  className="rounded-full ring-1 ring-[#DCD8CE] hover:ring-[#171717] transition-all ml-0.5 block"
                 >
                   <div className="h-7 w-7 rounded-full bg-white flex items-center justify-center overflow-hidden border border-[#E4E1DA]">
                     <Avatar className="h-full w-full bg-white">

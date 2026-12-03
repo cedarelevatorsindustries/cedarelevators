@@ -32,6 +32,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 interface ManageRolesPanelProps {
   roles: RoleRecord[]
@@ -55,8 +65,10 @@ export function ManageRolesPanel({
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
   const [isSaving, setIsSaving] = useState(false)
 
-  // Reassignment state for deleting a role that still has employees
+  // Reassignment & Confirmation state for deleting a custom role
   const [deleteTarget, setDeleteTarget] = useState<RoleRecord | null>(null)
+  const [confirmDeleteRole, setConfirmDeleteRole] = useState<RoleRecord | null>(null)
+  const [confirmSaveBuiltIn, setConfirmSaveBuiltIn] = useState(false)
   const [reassignSlug, setReassignSlug] = useState<string>("manager")
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -108,8 +120,7 @@ export function ManageRolesPanel({
     )
   }
 
-  const handleSaveRole = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const executeSaveRole = async () => {
     if (isSaving) return
     setIsSaving(true)
 
@@ -146,7 +157,18 @@ export function ManageRolesPanel({
       }
     } finally {
       setIsSaving(false)
+      setConfirmSaveBuiltIn(false)
     }
+  }
+
+  const handleSaveRole = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (isSaving) return
+    if (editingRole?.is_system || selectedPermissions.includes("team.invite")) {
+      setConfirmSaveBuiltIn(true)
+      return
+    }
+    await executeSaveRole()
   }
 
   const handleDeleteRole = async (role: RoleRecord, replacementSlug?: string) => {
@@ -592,7 +614,7 @@ export function ManageRolesPanel({
                         {!role.is_system && (
                           <button
                             type="button"
-                            onClick={() => handleDeleteRole(role)}
+                            onClick={() => setConfirmDeleteRole(role)}
                             className="p-1.5 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-600 cursor-pointer"
                             title="Delete Custom Role"
                           >
@@ -635,6 +657,67 @@ export function ManageRolesPanel({
           </div>
         </div>
       )}
+
+      {/* Confirmation Dialog: Delete Custom Role */}
+      <AlertDialog
+        open={Boolean(confirmDeleteRole)}
+        onOpenChange={(open) => !isDeleting && !open && setConfirmDeleteRole(null)}
+      >
+        <AlertDialogContent className="bg-white border-[#EAE8E2]">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Custom Role</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete the custom role{" "}
+              <strong>{confirmDeleteRole?.name}</strong>?{" "}
+              {confirmDeleteRole && confirmDeleteRole.assigned_count > 0
+                ? `${confirmDeleteRole.assigned_count} assigned employee(s) will need to be reassigned first.`
+                : "This action cannot be undone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isDeleting}
+              onClick={async () => {
+                if (!confirmDeleteRole) return
+                const target = confirmDeleteRole
+                setConfirmDeleteRole(null)
+                await handleDeleteRole(target)
+              }}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {isDeleting ? "Deleting..." : "Delete Role"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Confirmation Dialog: Built-in Role / Delegated Invite Permission Update */}
+      <AlertDialog
+        open={confirmSaveBuiltIn}
+        onOpenChange={(open) => !isSaving && setConfirmSaveBuiltIn(open)}
+      >
+        <AlertDialogContent className="bg-white border-[#EAE8E2]">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Sensitive Role Update</AlertDialogTitle>
+            <AlertDialogDescription>
+              {editingRole?.is_system
+                ? `You are modifying permissions for the built-in "${editingRole.name}" role. All employees assigned to this role will be affected immediately.`
+                : "This role includes delegated employee invitation permissions (team.invite). Verify the selected assignable roles before saving."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSaving}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isSaving}
+              onClick={executeSaveRole}
+              className="bg-[#E85A24] hover:bg-[#D14E1B] text-white"
+            >
+              {isSaving ? "Saving..." : "Confirm & Save"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   )
 }

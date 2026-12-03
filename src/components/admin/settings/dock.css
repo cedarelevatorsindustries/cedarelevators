@@ -45,6 +45,14 @@
   transform: translateX(-50%);
 }
 
+.dock.cedar-mobile-full-dock {
+  left: 10px;
+  right: 10px;
+  width: calc(100% - 20px);
+  transform: none;
+  justify-content: space-evenly;
+}
+
 .dock--left,
 .dock--right {
   top: 50%;

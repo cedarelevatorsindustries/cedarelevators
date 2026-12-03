@@ -12,6 +12,9 @@ export interface SaveCommercialPricingInput {
     quantity?: number
     unit_price: number
     discount_percentage: number
+    product_name?: string
+    unit?: string
+    is_manual?: boolean
   }>
   overallDiscountType?: 'fixed' | 'percentage'
   overallDiscountValue?: number
@@ -33,6 +36,7 @@ export async function saveQuoteCommercialPricing(
 ): Promise<{
   success: boolean
   totals?: ReturnType<typeof calculateQuoteTotals>
+  items?: any[]
   error?: string
 }> {
   try {
@@ -58,7 +62,8 @@ export async function saveQuoteCommercialPricing(
     }
 
     const dbItems = quote.items || []
-    const inputMap = new Map((input.items || []).map((i) => [i.id, i]))
+    const inputItems = input.items || []
+    const inputMap = new Map(inputItems.map((i) => [i.id, i]))
 
     if (input.taxEnabled && (!Number.isFinite(Number(input.taxRate)) || Number(input.taxRate) <= 0)) {
       return {
@@ -67,6 +72,61 @@ export async function saveQuoteCommercialPricing(
       }
     }
 
+    // 1. Handle removal of manual line items (strictly only product_id IS NULL)
+    const manualItemsToDelete = dbItems.filter(
+      (dbItem: any) => dbItem.product_id === null && !inputMap.has(dbItem.id)
+    )
+    if (manualItemsToDelete.length > 0) {
+      await supabase
+        .from('quote_items')
+        .delete()
+        .in(
+          'id',
+          manualItemsToDelete.map((i: any) => i.id)
+        )
+        .eq('quote_id', quoteId)
+        .is('product_id', null)
+    }
+
+    // 2. Insert any newly added manual line items (id starts with 'manual-' or is_manual without DB row)
+    const dbItemIds = new Set(dbItems.map((d: any) => d.id))
+    const newManualInputs = inputItems.filter(
+      (i) => (i.is_manual || i.id.startsWith('manual-')) && !dbItemIds.has(i.id)
+    )
+
+    const insertedManualItems: any[] = []
+    for (const nm of newManualInputs) {
+      const desc = (nm.product_name || '').trim()
+      if (!desc) continue
+      const qty = nm.quantity && nm.quantity >= 1 ? Math.min(10000, Math.floor(nm.quantity)) : 1
+      const unitPrice = Math.max(0, Number(nm.unit_price) || 0)
+      const discPct = Math.min(100, Math.max(0, Number(nm.discount_percentage) || 0))
+      const { data: insertedRow, error: insErr } = await supabase
+        .from('quote_items')
+        .insert({
+          quote_id: quoteId,
+          product_id: null,
+          product_name: desc,
+          quantity: qty,
+          unit_price: unitPrice,
+          discount_percentage: discPct,
+          specifications: { is_manual: true, unit: (nm.unit || 'Unit').trim() || 'Unit' },
+          bulk_pricing_requested: false,
+        })
+        .select('*')
+        .single()
+
+      if (!insErr && insertedRow) {
+        insertedManualItems.push(insertedRow)
+        inputMap.set(insertedRow.id, { ...nm, id: insertedRow.id })
+      }
+    }
+
+    const activeDbItems = [
+      ...dbItems.filter((d: any) => d.product_id !== null || inputMap.has(d.id)),
+      ...insertedManualItems,
+    ]
+
     const qtyChanges: Array<{
       item_id: string
       product_name: string
@@ -74,7 +134,7 @@ export async function saveQuoteCommercialPricing(
       new_quantity: number
     }> = []
 
-    const pricingInputs = dbItems.map((dbItem: any) => {
+    const pricingInputs = activeDbItems.map((dbItem: any) => {
       const edited = inputMap.get(dbItem.id)
       const qty = edited?.quantity && edited.quantity >= 1 ? Math.min(10000, Math.floor(edited.quantity)) : dbItem.quantity
       if (edited && qty !== dbItem.quantity) {
@@ -98,7 +158,7 @@ export async function saveQuoteCommercialPricing(
     })
 
     // General enquiries with 0 product rows can supply a custom consultation/package amount
-    const isGeneralNoItems = dbItems.length === 0
+    const isGeneralNoItems = activeDbItems.length === 0
     const summaryInputs =
       isGeneralNoItems && (input.customAmountForGeneralEnquiry || 0) > 0
         ? [
@@ -122,18 +182,36 @@ export async function saveQuoteCommercialPricing(
     for (let idx = 0; idx < pricingInputs.length; idx++) {
       const pi = pricingInputs[idx]
       const calc = totals.items[idx]
+      const dbItem = activeDbItems[idx]
+      const edited = inputMap.get(pi.id)
       if (!calc) continue
+
+      const itemUpdate: Record<string, any> = {
+        quantity: calc.quantity,
+        unit_price: calc.unit_price,
+        discount_percentage: calc.discount_percentage,
+        discount_amount: calc.discount_amount,
+        total_price: calc.net_amount,
+        line_total: calc.net_amount,
+      }
+
+      // Allow updating description and unit ONLY for manually added items (product_id === null)
+      if (dbItem?.product_id === null && edited) {
+        if (edited.product_name?.trim()) {
+          itemUpdate.product_name = edited.product_name.trim()
+        }
+        if (edited.unit !== undefined) {
+          itemUpdate.specifications = {
+            ...(dbItem.specifications || {}),
+            is_manual: true,
+            unit: edited.unit.trim() || 'Unit',
+          }
+        }
+      }
 
       const { error: itemErr } = await supabase
         .from('quote_items')
-        .update({
-          quantity: calc.quantity,
-          unit_price: calc.unit_price,
-          discount_percentage: calc.discount_percentage,
-          discount_amount: calc.discount_amount,
-          total_price: calc.net_amount,
-          line_total: calc.net_amount,
-        })
+        .update(itemUpdate)
         .eq('id', pi.id)
         .eq('quote_id', quoteId)
 

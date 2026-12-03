@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, use, useMemo, useCallback } from 'react'
+import { useState, useEffect, use, useMemo, useCallback, useRef } from 'react'
 import { Quote, QuoteItem, QuoteAuditLog } from '@/types/b2b/quote'
 import {
   getAdminQuoteById,
@@ -25,11 +25,11 @@ import {
   QuoteHeader,
   BusinessInformation,
   QuoteItemsPricing,
-  CustomerNotesAttachments,
   DecisionPanel,
   QuoteSidebar,
   getStatusConfig,
 } from '../../../../../domains/admin/components'
+import type { DraftSaveStatus } from '../../../../../domains/admin/components/quote-header'
 
 interface AdminQuoteDetailProps {
   params: Promise<{ id: string }>
@@ -62,6 +62,9 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
   const [storeConfig, setStoreConfig] = useState<StoreConfigState | undefined>(undefined)
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
+  const [saveStatus, setSaveStatus] = useState<DraftSaveStatus>('idle')
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null)
+  const [saveErrorMessage, setSaveErrorMessage] = useState<string | null>(null)
   const [isRetryingNotifId, setIsRetryingNotifId] = useState<string | null>(null)
 
   const [editedItems, setEditedItems] = useState<QuoteItem[]>([])
@@ -82,6 +85,8 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
   const [showIssueModal, setShowIssueModal] = useState(false)
   const [showRejectModal, setShowRejectModal] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
+
+  const saveInFlightRef = useRef(false)
 
   const loadQuote = useCallback(async () => {
     try {
@@ -142,7 +147,6 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
     loadQuote()
   }, [loadQuote])
 
-  // Derive original customer-submitted quantities cleanly from earliest qty audit event if adjusted previously
   const submittedQuantities = useMemo(() => {
     const origMap: Record<string, number> = {}
     for (const item of quote?.items || []) {
@@ -154,7 +158,6 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
       if (Array.isArray(changes)) {
         for (const ch of changes) {
           if (ch?.item_id && typeof ch?.previous_quantity === 'number') {
-            // Preserve the very first quantity before any admin adjustment
             if (origMap[ch.item_id] === (quote?.items || []).find((i) => i.id === ch.item_id)?.quantity) {
               origMap[ch.item_id] = ch.previous_quantity
             }
@@ -212,6 +215,101 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
   const isReissue =
     (quote?.current_revision || 0) > 0 || quote?.status === 'quoted' || quote?.status === 'approved'
 
+  const persistDraft = useCallback(
+    async (mode: 'manual' | 'auto') => {
+      if (!quote || saveInFlightRef.current || !canEditPricing) return
+
+      // Avoid autosaving invalid GST or blank newly-added manual item descriptions
+      if (taxEnabled && (!Number.isFinite(taxRate) || taxRate <= 0)) {
+        if (mode === 'manual') {
+          toast.error('GST rate must be greater than 0% when GST is enabled.')
+        }
+        return
+      }
+      const hasBlankManualItem = editedItems.some(
+        (i) => (i.product_id === null || i.id.startsWith('manual-')) && !i.product_name.trim()
+      )
+      if (mode === 'auto' && hasBlankManualItem) {
+        return
+      }
+
+      saveInFlightRef.current = true
+      if (mode === 'manual') setIsSaving(true)
+      setSaveStatus('saving')
+      setSaveErrorMessage(null)
+
+      try {
+        const result = await saveQuoteCommercialPricing(quote.id, {
+          items: editedItems.map((i) => ({
+            id: i.id,
+            quantity: i.quantity,
+            unit_price: Number(i.unit_price) || 0,
+            discount_percentage: Number(i.discount_percentage) || 0,
+            product_name: i.product_name,
+            unit: (i.specifications as any)?.unit,
+            is_manual: i.product_id === null || i.id.startsWith('manual-'),
+          })),
+          overallDiscountType,
+          overallDiscountValue,
+          taxEnabled,
+          taxRate,
+          termsAndConditions,
+          customerMessage: adminResponseMessage,
+          internalNotes: adminInternalNotes,
+          customAmountForGeneralEnquiry: customGeneralAmount,
+        })
+
+        if (result.success) {
+          setHasUnsavedChanges(false)
+          setSaveStatus('saved')
+          setLastSavedAt(new Date())
+          if (mode === 'manual') {
+            toast.success('Draft pricing saved')
+          }
+          await loadQuote()
+        } else {
+          setSaveStatus('error')
+          setSaveErrorMessage(result.error || 'Failed to save draft')
+          if (mode === 'manual') {
+            toast.error(result.error || 'Failed to save pricing')
+          }
+        }
+      } catch {
+        setSaveStatus('error')
+        setSaveErrorMessage('Network error while saving draft')
+        if (mode === 'manual') {
+          toast.error('Failed to save pricing')
+        }
+      } finally {
+        saveInFlightRef.current = false
+        if (mode === 'manual') setIsSaving(false)
+      }
+    },
+    [
+      quote,
+      canEditPricing,
+      taxEnabled,
+      taxRate,
+      editedItems,
+      overallDiscountType,
+      overallDiscountValue,
+      termsAndConditions,
+      adminResponseMessage,
+      adminInternalNotes,
+      customGeneralAmount,
+      loadQuote,
+    ]
+  )
+
+  // Debounced autosave (1.8s after edits settle)
+  useEffect(() => {
+    if (!hasUnsavedChanges || !canEditPricing || isLoading) return
+    const timer = setTimeout(() => {
+      void persistDraft('auto')
+    }, 1800)
+    return () => clearTimeout(timer)
+  }, [hasUnsavedChanges, canEditPricing, isLoading, persistDraft])
+
   const handleStartReview = async () => {
     if (!quote) return
     setIsSaving(true)
@@ -227,46 +325,55 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
 
   const handleItemChange = (
     itemId: string,
-    field: 'unit_price' | 'discount_percentage' | 'quantity',
-    value: number
+    field: 'unit_price' | 'discount_percentage' | 'quantity' | 'product_name' | 'unit',
+    value: number | string
   ) => {
     setHasUnsavedChanges(true)
     setEditedItems((prev) =>
-      prev.map((item) => (item.id === itemId ? { ...item, [field]: value } : item))
+      prev.map((item) => {
+        if (item.id !== itemId) return item
+        if (field === 'unit') {
+          return {
+            ...item,
+            specifications: {
+              ...(item.specifications || {}),
+              is_manual: true,
+              unit: String(value),
+            },
+          }
+        }
+        return { ...item, [field]: value }
+      })
     )
   }
 
-  const handleSavePricing = async () => {
+  const handleAddManualItem = () => {
     if (!quote) return
-    setIsSaving(true)
-    try {
-      const result = await saveQuoteCommercialPricing(quote.id, {
-        items: editedItems.map((i) => ({
-          id: i.id,
-          quantity: i.quantity,
-          unit_price: Number(i.unit_price) || 0,
-          discount_percentage: Number(i.discount_percentage) || 0,
-        })),
-        overallDiscountType,
-        overallDiscountValue,
-        taxEnabled,
-        taxRate,
-        termsAndConditions,
-        customerMessage: adminResponseMessage,
-        internalNotes: adminInternalNotes,
-        customAmountForGeneralEnquiry: customGeneralAmount,
-      })
-
-      if (result.success) {
-        toast.success('Draft pricing saved')
-        setHasUnsavedChanges(false)
-        await loadQuote()
-      } else {
-        toast.error(result.error || 'Failed to save pricing')
-      }
-    } finally {
-      setIsSaving(false)
+    setHasUnsavedChanges(true)
+    const newItem: QuoteItem = {
+      id: `manual-${Date.now()}`,
+      quote_id: quote.id,
+      product_id: null,
+      variant_id: null,
+      product_name: '',
+      product_sku: null,
+      product_thumbnail: null,
+      variant_title: null,
+      variant_sku: null,
+      specifications: { is_manual: true, unit: 'Unit' },
+      quantity: 1,
+      unit_price: 0,
+      discount_percentage: 0,
+      total_price: 0,
+      bulk_pricing_requested: false,
+      created_at: new Date().toISOString(),
     }
+    setEditedItems((prev) => [...prev, newItem])
+  }
+
+  const handleRemoveManualItem = (itemId: string) => {
+    setHasUnsavedChanges(true)
+    setEditedItems((prev) => prev.filter((item) => item.id !== itemId))
   }
 
   const handleAddTimestampedInternalNote = async (noteText: string) => {
@@ -307,13 +414,18 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
       return
     }
     if (editedItems.length > 0) {
+      const missingNameItem = editedItems.find((i) => !i.product_name.trim())
+      if (missingNameItem) {
+        toast.error('Enter a description for every line item before issuing.')
+        return
+      }
       const missingPriceItem = editedItems.find((i) => !i.unit_price || Number(i.unit_price) <= 0)
       if (missingPriceItem) {
-        toast.error(`Enter unit price (> 0) for "${missingPriceItem.product_name}" and save pricing.`)
+        toast.error(`Enter unit price (> 0) for "${missingPriceItem.product_name}" and save draft.`)
         return
       }
     } else if (calculatedTotals.grand_total <= 0) {
-      toast.error('Enter a valid quoted amount (> 0) for this general enquiry and save pricing.')
+      toast.error('Enter a valid quoted amount (> 0) for this general enquiry and save draft.')
       return
     }
     if (configWarnings.length > 0) {
@@ -393,7 +505,7 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
   if (isLoading || !quote) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-7 h-7 animate-spin text-orange-600" />
+        <Loader2 className="w-7 h-7 animate-spin text-[#E85A24]" />
       </div>
     )
   }
@@ -406,32 +518,34 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
   const projectedValidUntil = addDays(new Date(), validUntilDays)
 
   return (
-    <div className="space-y-6 pb-12" data-testid="admin-quote-detail">
+    <div className="space-y-5 pb-12" data-testid="admin-quote-detail">
       <QuoteHeader
         quote={quote}
         statusConfig={statusConfig}
         isSaving={isSaving}
+        saveStatus={saveStatus}
+        lastSavedAt={lastSavedAt}
+        saveErrorMessage={saveErrorMessage}
+        canEditPricing={canEditPricing}
         canReview={canReview}
         canIssue={canIssue}
         isReissue={isReissue}
         hasUnsavedChanges={hasUnsavedChanges}
         onStartReview={handleStartReview}
+        onSaveDraft={() => void persistDraft('manual')}
         onPreviewPdf={handlePreviewPdf}
-        onDownloadLatestPdf={() => handleDownloadRevisionPdf(quote.current_revision)}
         onIssueClick={handleOpenIssueModal}
       />
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* Main Column */}
-        <div className="xl:col-span-8 space-y-6">
+      {/* Balanced 2-Column Workspace (~65% Left / ~35% Right) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div className="xl:col-span-8 space-y-5">
           <BusinessInformation quote={quote} />
 
           <QuoteItemsPricing
             items={editedItems}
             submittedQuantities={submittedQuantities}
             canEditPricing={canEditPricing}
-            hasUnsavedChanges={hasUnsavedChanges}
-            isSaving={isSaving}
             calculatedTotals={calculatedTotals}
             taxConfig={taxConfig}
             taxEnabled={taxEnabled}
@@ -462,18 +576,14 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
               setTermsAndConditions(val)
             }}
             onItemChange={handleItemChange}
-            onSavePricing={handleSavePricing}
+            onAddManualItem={handleAddManualItem}
+            onRemoveManualItem={handleRemoveManualItem}
           />
-
-          <CustomerNotesAttachments quote={quote} />
         </div>
 
-        {/* Secondary Column */}
-        <div className="xl:col-span-4 space-y-6">
+        <div className="xl:col-span-4 space-y-5">
           <DecisionPanel
             canEditPricing={canEditPricing}
-            isReissue={isReissue}
-            hasUnsavedChanges={hasUnsavedChanges}
             isSaving={isSaving}
             validUntilDays={validUntilDays}
             adminResponseMessage={adminResponseMessage}
@@ -490,8 +600,6 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
               setAdminInternalNotes(v)
             }}
             onAddTimestampedInternalNote={handleAddTimestampedInternalNote}
-            onPreviewPdf={handlePreviewPdf}
-            onIssueClick={handleOpenIssueModal}
             onReject={() => setShowRejectModal(true)}
           />
 
@@ -499,6 +607,7 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
             quote={quote}
             auditLogs={auditLogs}
             isRetryingNotificationId={isRetryingNotifId}
+            onPreviewPdf={handlePreviewPdf}
             onDownloadRevisionPdf={handleDownloadRevisionPdf}
             onRetryNotification={handleRetryNotification}
           />
@@ -508,10 +617,10 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
       {/* Confirm Issue Quotation Modal */}
       {showIssueModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-lg bg-white border-gray-200">
+          <Card className="w-full max-w-lg bg-white border-[#EAE8E2]">
             <CardContent className="pt-6 space-y-4">
               <div className="flex justify-between items-center">
-                <h3 className="text-lg font-semibold text-gray-900">
+                <h3 className="text-base font-semibold text-[#171717]">
                   {isReissue
                     ? `Confirm Reissue (Revision ${(quote.current_revision || 1) + 1})`
                     : 'Confirm Issue & Send Quotation'}
@@ -521,37 +630,37 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
                 </Button>
               </div>
 
-              <p className="text-sm text-gray-600 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#57534E] leading-relaxed">
                 This will generate and verify the official quotation PDF, store an immutable revision snapshot, mark the quotation as <strong>Quoted</strong>, and email the customer.
               </p>
 
-              <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-xs sm:text-sm text-gray-700 space-y-2">
+              <div className="bg-[#FAF9F6] border border-[#EAE8E2] rounded-xl p-4 text-xs sm:text-sm text-[#57534E] space-y-2">
                 <div className="flex justify-between gap-2">
-                  <span className="text-gray-500">Quotation Number</span>
-                  <span className="font-mono font-medium text-gray-900">#{quote.quote_number}</span>
+                  <span className="text-[#77736D]">Quotation Number</span>
+                  <span className="font-mono font-medium text-[#171717]">#{quote.quote_number}</span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-gray-500">Customer</span>
-                  <span className="font-medium text-gray-900 text-right">
+                  <span className="text-[#77736D]">Customer</span>
+                  <span className="font-medium text-[#171717] text-right">
                     {customerName}
                     {companyName ? ` (${companyName})` : ''}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-gray-500">Email Destination</span>
-                  <span className="font-medium text-gray-900 text-right break-all">
+                  <span className="text-[#77736D]">Email Destination</span>
+                  <span className="font-medium text-[#171717] text-right break-all">
                     {customerEmail}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <span className="text-gray-500">Valid Until</span>
-                  <span className="font-medium text-gray-900">
+                  <span className="text-[#77736D]">Valid Until</span>
+                  <span className="font-medium text-[#171717]">
                     {format(projectedValidUntil, 'dd MMM yyyy')} ({validUntilDays} days)
                   </span>
                 </div>
-                <div className="pt-2 border-t border-gray-200 flex justify-between gap-2 items-baseline">
-                  <span className="font-medium text-gray-900">Grand Total</span>
-                  <span className="text-base font-semibold text-orange-600 tabular-nums">
+                <div className="pt-2 border-t border-[#EAE8E2] flex justify-between gap-2 items-baseline">
+                  <span className="font-medium text-[#171717]">Grand Total</span>
+                  <span className="text-base font-semibold text-[#E85A24] tabular-nums">
                     {formatINR(calculatedTotals.grand_total)}
                   </span>
                 </div>
@@ -563,7 +672,7 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
                   variant="outline"
                   onClick={handlePreviewPdf}
                   disabled={isSaving}
-                  className="border-gray-300"
+                  className="border-[#D6D3CD]"
                 >
                   <FileText className="w-4 h-4 mr-1.5" />
                   Preview Draft PDF
@@ -573,7 +682,7 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
                   variant="outline"
                   onClick={() => setShowIssueModal(false)}
                   disabled={isSaving}
-                  className="sm:ml-auto"
+                  className="sm:ml-auto border-[#D6D3CD]"
                 >
                   Cancel
                 </Button>
@@ -581,7 +690,7 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
                   type="button"
                   onClick={handleIssueConfirmed}
                   disabled={isSaving}
-                  className="bg-orange-600 hover:bg-orange-700 text-white"
+                  className="bg-[#E85A24] hover:bg-[#D14E1B] text-white"
                 >
                   {isSaving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
                   {isSaving ? 'Issuing Quotation...' : 'Confirm & Issue'}
@@ -595,15 +704,15 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
       {/* Reject Modal */}
       {showRejectModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-md bg-white border-gray-200">
+          <Card className="w-full max-w-md bg-white border-[#EAE8E2]">
             <CardContent className="pt-6 space-y-4">
               <div className="flex justify-between items-center">
-                <h3 className="text-lg font-semibold text-gray-900">Reject Quotation Request</h3>
+                <h3 className="text-base font-semibold text-[#171717]">Reject Quotation Request</h3>
                 <Button variant="ghost" size="sm" onClick={() => setShowRejectModal(false)}>
                   <X className="w-4 h-4" />
                 </Button>
               </div>
-              <p className="text-xs text-gray-600">
+              <p className="text-xs text-[#6B6760]">
                 Provide a clear reason for declining this request. This explanation will be included in the customer update.
               </p>
               <textarea
@@ -611,14 +720,14 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
                 onChange={(e) => setRejectReason(e.target.value)}
                 placeholder="Enter rejection reason..."
                 rows={4}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500/20 focus:border-red-500 resize-none text-sm outline-none"
+                className="w-full px-3 py-2 border border-[#EAE8E2] rounded-lg focus:ring-2 focus:ring-red-500/20 focus:border-red-500 resize-none text-sm outline-none"
               />
               <div className="flex gap-3">
                 <Button
                   variant="outline"
                   onClick={() => setShowRejectModal(false)}
                   disabled={isSaving}
-                  className="flex-1"
+                  className="flex-1 border-[#D6D3CD]"
                 >
                   Cancel
                 </Button>

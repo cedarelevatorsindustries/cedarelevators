@@ -187,6 +187,17 @@ export default function AdminDashboard() {
     loadDashboardData(range, metricFilter, { isManualRefresh: true })
   }
 
+  useEffect(() => {
+    const onDashboardRefresh = () => {
+      setIsRefreshing(true)
+      loadDashboardData(range, metricFilter, { isManualRefresh: true })
+    }
+    window.addEventListener("cedar-admin-dashboard-refresh", onDashboardRefresh)
+    return () => {
+      window.removeEventListener("cedar-admin-dashboard-refresh", onDashboardRefresh)
+    }
+  }, [loadDashboardData, range, metricFilter])
+
   const handleRangeChange = (nextRange: DashboardDateRange) => {
     if (nextRange === range) return
     setRange(nextRange)
@@ -220,51 +231,6 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-8" data-testid="admin-dashboard">
-      {/* Section 1 - Mobile Welcome Header (Desktop displays header in top banner) */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between lg:hidden">
-        <div className="min-w-0">
-          <h1
-            className="font-cedar-serif text-[32px] sm:text-[38px] lg:text-[42px] font-normal leading-[1.14] tracking-[-0.02em]"
-            style={{ color: "#171717" }}
-            suppressHydrationWarning
-          >
-            {greetingPhrase ? (
-              adminName ? (
-                <>
-                  {greetingPhrase},{" "}
-                  <span className="italic">{adminName}.</span>
-                </>
-              ) : (
-                `${greetingPhrase}.`
-              )
-            ) : (
-              "Welcome back."
-            )}
-          </h1>
-          <p className="mt-2 text-sm" style={{ color: "#77736D" }}>
-            Here&apos;s what&apos;s happening across Cedar Elevators Industries today.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 flex-shrink-0">
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={isRefreshing || isLoading}
-            className="cedar-admin-btn-compact"
-          >
-            <RefreshCw
-              className={cn(
-                "h-3.5 w-3.5",
-                isRefreshing && "animate-spin"
-              )}
-              style={{ color: isRefreshing ? "#E85A24" : "#77736D" }}
-            />
-            <span>{isRefreshing ? "Refreshing..." : "Refresh"}</span>
-          </button>
-        </div>
-      </div>
-
       {/* Explicit Query Error Banner (never masquerade failure as 0) */}
       {loadError && !isLoading && (
         <div
@@ -291,8 +257,8 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* Section 2 - Key Metrics (Configurable Inset Metric Cards with Dropdown Selection) */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Section 2 - Key Metrics (2x2 Grid on Mobile, 4 Columns on Desktop) */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <DashboardMetricCard
           label={card1Metric.label}
           value={loadError && !metrics ? "-" : (metrics ? card1Metric.getValue(metrics) : 0)}

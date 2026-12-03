@@ -19,7 +19,12 @@ test('1. Settings bottom dock has 5 navigation items and Logout at extreme right
   assert.ok(dashboardIdx > -1 && generalIdx > dashboardIdx && teamIdx > generalIdx)
   assert.ok(websiteIdx > teamIdx && emailIdx > websiteIdx && accountIdx > emailIdx)
   assert.ok(sepIdx > accountIdx && logoutIdx > sepIdx)
-  assert.ok(content.includes('performAdminLogout'))
+  assert.ok(content.includes('LogoutConfirmDialog'))
+  const dialogContent = fs.readFileSync(
+    path.resolve('src/components/admin/logout-confirm-dialog.tsx'),
+    'utf8'
+  )
+  assert.ok(dialogContent.includes('performAdminLogout'))
 })
 
 test('2. Settings layout removes left sidebar and avoids nested outer card', () => {
