@@ -9,6 +9,7 @@ import {
   MessageSquareText,
   Plus,
   Loader2,
+  ChevronDown,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { format } from 'date-fns'
@@ -44,6 +45,7 @@ export function DecisionPanel({
 }: DecisionPanelProps) {
   const [newLogNote, setNewLogNote] = useState('')
   const [isAddingNote, setIsAddingNote] = useState(false)
+  const [isOpen, setIsOpen] = useState(true)
 
   const handleLogInternalNote = async () => {
     const clean = newLogNote.trim()
@@ -59,14 +61,25 @@ export function DecisionPanel({
 
   return (
     <section className="bg-white border border-[#EAE8E2] rounded-xl overflow-hidden">
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[#F0EDE6] bg-[#FAF9F6]/60 flex items-center justify-between gap-2">
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-expanded={isOpen}
+        className="w-full px-4 sm:px-5 py-3.5 border-b border-[#F0EDE6] bg-[#FAF9F6]/60 hover:bg-[#FAF9F6] transition-colors flex items-center justify-between gap-2 text-left"
+      >
         <div className="flex items-center gap-2">
           <MessageSquareText className="w-4 h-4 text-[#E85A24]" />
           <h2 className="text-sm font-medium text-[#171717]">Communication Centre</h2>
         </div>
-      </div>
+        <ChevronDown
+          className={`w-4 h-4 text-[#6B6760] transition-transform duration-200 ${
+            isOpen ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
 
-      <div className="p-4 sm:p-5 space-y-5">
+      {isOpen && (
+        <div className="p-4 sm:p-5 space-y-5">
         {configWarnings.length > 0 && canEditPricing && (
           <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-1 text-xs text-amber-800">
             {configWarnings.map((w, idx) => (
@@ -213,7 +226,8 @@ export function DecisionPanel({
             </Button>
           </div>
         )}
-      </div>
+        </div>
+      )}
     </section>
   )
 }

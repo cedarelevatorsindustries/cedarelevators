@@ -330,9 +330,9 @@ export function QuoteHeader({
                       className={cn(
                         'w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border transition-all duration-200 relative z-10',
                         isDone
-                          ? 'bg-[#E85A24] border-[#E85A24] text-white'
+                          ? 'bg-gradient-to-br from-[#FB923C] via-[#E85A24] to-[#C2410C] border-transparent text-white shadow-sm'
                           : isCurrent
-                            ? 'bg-[#FFF4EE] border-[#E85A24] text-[#E85A24] ring-4 ring-[#FFF4EE]'
+                            ? 'bg-gradient-to-br from-[#FFF7ED] to-[#FFEDD5] border-[#E85A24] text-[#E85A24] ring-4 ring-[#FFF4EE]'
                             : 'bg-[#F5F4F0] border-[#E5E7EB] text-[#9CA3AF]'
                       )}
                     >

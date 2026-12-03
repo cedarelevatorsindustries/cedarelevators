@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Quote, QuoteAuditLog } from '@/types/b2b/quote'
 import {
   Download,
@@ -15,6 +15,7 @@ import {
   Calculator,
   Eye,
   MessageSquare,
+  ChevronDown,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { format } from 'date-fns'
@@ -84,6 +85,7 @@ export function QuoteSidebar({
   onDownloadRevisionPdf,
   onRetryNotification,
 }: QuoteSidebarProps) {
+  const [isTimelineOpen, setIsTimelineOpen] = useState(false)
   const revisions = quote.revisions || []
   const notifications = quote.notifications || []
 
@@ -182,14 +184,27 @@ export function QuoteSidebar({
 
       {/* Combined Communication & Activity Timeline */}
       <section className="bg-white border border-[#EAE8E2] rounded-xl overflow-hidden">
-        <div className="px-4 sm:px-5 py-3.5 border-b border-[#F0EDE6] bg-[#FAF9F6]/60 flex items-center gap-2">
-          <History className="w-4 h-4 text-[#6B6760]" />
-          <h2 className="text-sm font-medium text-[#171717]">
-            Communication &amp; Activity ({timelineItems.length})
-          </h2>
-        </div>
+        <button
+          type="button"
+          onClick={() => setIsTimelineOpen((prev) => !prev)}
+          aria-expanded={isTimelineOpen}
+          className="w-full px-4 sm:px-5 py-3.5 border-b border-[#F0EDE6] bg-[#FAF9F6]/60 hover:bg-[#FAF9F6] transition-colors flex items-center justify-between gap-2 text-left"
+        >
+          <div className="flex items-center gap-2">
+            <History className="w-4 h-4 text-[#6B6760]" />
+            <h2 className="text-sm font-medium text-[#171717]">
+              Communication &amp; Activity ({timelineItems.length})
+            </h2>
+          </div>
+          <ChevronDown
+            className={`w-4 h-4 text-[#6B6760] transition-transform duration-200 ${
+              isTimelineOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
 
-        <div className="p-4 sm:p-5 space-y-3 max-h-[460px] overflow-y-auto">
+        {isTimelineOpen && (
+          <div className="p-4 sm:p-5 space-y-3 max-h-[460px] overflow-y-auto">
           {timelineItems.length === 0 ? (
             <p className="text-xs text-[#77736D]">No communication or activity recorded yet.</p>
           ) : (
@@ -282,7 +297,8 @@ export function QuoteSidebar({
               )
             })
           )}
-        </div>
+          </div>
+        )}
       </section>
     </div>
   )
