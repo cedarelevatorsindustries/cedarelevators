@@ -1,4 +1,4 @@
-# Cedar Elevators — Database Migrations Log
+# Cedar Elevators - Database Migrations Log
 
 **Database:** Supabase PostgreSQL (`hbkdbrxzqaraarivudej`)  
 **Policy:** Strictly additive, reversible migrations. Zero table drops, zero truncation, zero historical data deletion. All 5 existing `quotes` and 5 `quote_items` preserved intact.

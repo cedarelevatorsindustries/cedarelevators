@@ -259,7 +259,7 @@ export function QuoteItemsInput({
       shouldValidate: true,
     })
     remove(currentIndex)
-    toast.info('Item already in your selection — quantity updated.')
+    toast.info('Item already in your selection - quantity updated.')
     return true
   }
 
@@ -324,8 +324,8 @@ export function QuoteItemsInput({
             const specsEntries =
               productMeta?.specifications && typeof productMeta.specifications === 'object'
                 ? Object.entries(productMeta.specifications)
-                    .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '')
-                    .slice(0, 3)
+                  .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '')
+                  .slice(0, 3)
                 : []
 
             const rowProductError =

@@ -1,4 +1,4 @@
-# Cedar Elevators — Quotation Implementation Audit
+# Cedar Elevators - Quotation Implementation Audit
 
 **Date:** 2026-11-25  
 **Scope:** Complete repository, API, server action, and live Supabase PostgreSQL schema inspection prior to unified Phase 1 implementation.

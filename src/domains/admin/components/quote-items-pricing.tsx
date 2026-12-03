@@ -240,7 +240,7 @@ export function QuoteItemsPricing({
                         </td>
 
                         <td className="px-3 py-3.5 text-right font-medium text-gray-900 tabular-nums whitespace-nowrap">
-                          {calc && calc.net_amount > 0 ? formatINR(calc.net_amount) : '—'}
+                          {calc && calc.net_amount > 0 ? formatINR(calc.net_amount) : '-'}
                         </td>
                       </tr>
                     )
@@ -329,7 +329,7 @@ export function QuoteItemsPricing({
                           />
                         ) : (
                           <p className="font-medium text-gray-900">
-                            {item.unit_price ? formatINR(item.unit_price) : '—'}
+                            {item.unit_price ? formatINR(item.unit_price) : '-'}
                           </p>
                         )}
                       </div>
@@ -361,7 +361,7 @@ export function QuoteItemsPricing({
                     <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-xs">
                       <span className="text-gray-500">Line Total</span>
                       <span className="font-semibold text-gray-900 tabular-nums">
-                        {calc && calc.net_amount > 0 ? formatINR(calc.net_amount) : '—'}
+                        {calc && calc.net_amount > 0 ? formatINR(calc.net_amount) : '-'}
                       </span>
                     </div>
                   </div>

@@ -1,4 +1,4 @@
-# Cedar Elevators — Filter System Fix Report
+# Cedar Elevators - Filter System Fix Report
 
 **Date:** 2026-11-25  
 **Scope:** Independent final verification & gap closure of the site-wide product filtering system (`src/lib/data/products.ts`, `src/lib/catalog/filter-utils.ts`, `src/modules/catalog/*`).
@@ -7,7 +7,7 @@
 
 ## 1. Summary of Verified Fixes & Gap Closures
 
-### 1.1 `src/lib/data/products.ts` — Supabase Query Inconsistency Resolved
+### 1.1 `src/lib/data/products.ts` - Supabase Query Inconsistency Resolved
 - **Finding:** Although `listProducts()` mapped `subcategories` and `applications` from `p.product_subcategories` and `p.product_applications`, both nested selections were missing from the `.select(...)` clauses in the search branch and the main catalog branch, causing `product.subcategories` and `product.applications` to always resolve to `[]`. Additionally, the `application_id` empty-result guard (`else if (productIds === null)`) failed to short-circuit when another taxonomy filter was already active.
 - **Fix Applied:**
   - Added `product_subcategories(subcategory:subcategories(*))` and `product_applications(application:applications(*))` to both `.select(...)` calls in `listProducts()` (`src/lib/data/products.ts`).
@@ -49,6 +49,6 @@
 
 ## 3. Final Verdict
 
-**B. CONDITIONAL — SPECIFIC ISSUES REMAIN**
+**B. CONDITIONAL - SPECIFIC ISSUES REMAIN**
 
 All TypeScript, ESLint, unit tests, production build, and live Supabase RLS/PostgREST query checks **PASS**. However, interactive browser tests and responsive viewport checks (`360px`–`1440px`) are marked **`NOT TESTED`** in automation because `chrome_devtools` MCP interaction tools (`navigate_page`, `click`, `resize_page`, `evaluate_script`, `take_snapshot`) and Playwright are not enabled/installed in this environment. Complete the manual browser checklist in `docs/CEDAR_FILTER_REGRESSION_TEST_REPORT.md` before final production sign-off.

@@ -1,7 +1,7 @@
-# Cedar Elevators — Quotation Database Audit
+# Cedar Elevators - Quotation Database Audit
 
 **Audit Date:** 2026-11-25  
-**Database:** Supabase PostgreSQL (`hbkdbrxzqaraarivudej`) — Verified via read-only Supabase MCP queries.
+**Database:** Supabase PostgreSQL (`hbkdbrxzqaraarivudej`) - Verified via read-only Supabase MCP queries.
 
 ---
 
@@ -46,7 +46,7 @@ Queried directly from `public.quotes`:
 - **Missing Company/Project Columns:** No `company_name`, `gst_number`, `project_name`, or `project_location` columns exist. `POST /api/quotes` prepends `[Company: ...]` to `notes`.
 - **Status & Priority:**
   - DB Check Constraint `quotes_status_check1`: `status IN ('draft', 'submitted', 'reviewing', 'approved', 'rejected')`.
-  - **Mismatch:** `src/lib/quote-state-machine.ts` & `src/types/b2b/quote.ts` expect `'pending'`, `'converted'`, `'expired'` — none of `'pending'`, `'converted'`, or `'expired'` are permitted by `quotes_status_check1`!
+  - **Mismatch:** `src/lib/quote-state-machine.ts` & `src/types/b2b/quote.ts` expect `'pending'`, `'converted'`, `'expired'` - none of `'pending'`, `'converted'`, or `'expired'` are permitted by `quotes_status_check1`!
   - DB Check Constraint `quotes_priority_check`: `priority IN ('low', 'normal', 'high', 'urgent')`.
 - **Pricing & Lifecycle:** `subtotal`, `discount_total`, `tax_total`, `estimated_total`, `approved_by` (uuid), `approved_at`, `valid_until`, `rejected_at`, `rejected_reason`, `converted_at`, `admin_notes`, `admin_internal_notes`, `admin_response_message`, `admin_response_at`, `checkout_enabled`, `approved_pricing` (jsonb).
 
@@ -55,16 +55,16 @@ Queried directly from `public.quotes`:
 - **Gap:** Missing `variant_title` / `specifications` snapshot columns on `quote_items`.
 
 ### Database Functions & Triggers
-1. `increment_quote_counter(p_date date, p_user_type text)` — Locks row and increments `quote_counters(date, user_type)` (`CED-QT-{TYPE}-{YYMMDD}-{SEQ}`). Note: on initial insert, inserts `last_number = 1` then immediately `UPDATE ... SET last_number = last_number + 1`, so first quote of the day starts at `000002` instead of `000001`.
-2. `generate_quote_number()` — Legacy trigger function generating `Q-000001` from `quote_number_seq` when `NEW.quote_number IS NULL`.
-3. `log_quote_status_change()` — Trigger logging `status_changed` and `priority_changed` into `quote_audit_log`.
-4. `create_order_from_quote(...)` — Legacy Phase 2 RPC referencing `business_addresses`, `user_addresses`, `orders`, `order_items`.
+1. `increment_quote_counter(p_date date, p_user_type text)` - Locks row and increments `quote_counters(date, user_type)` (`CED-QT-{TYPE}-{YYMMDD}-{SEQ}`). Note: on initial insert, inserts `last_number = 1` then immediately `UPDATE ... SET last_number = last_number + 1`, so first quote of the day starts at `000002` instead of `000001`.
+2. `generate_quote_number()` - Legacy trigger function generating `Q-000001` from `quote_number_seq` when `NEW.quote_number IS NULL`.
+3. `log_quote_status_change()` - Trigger logging `status_changed` and `priority_changed` into `quote_audit_log`.
+4. `create_order_from_quote(...)` - Legacy Phase 2 RPC referencing `business_addresses`, `user_addresses`, `orders`, `order_items`.
 
 ---
 
 ## 4. Critical Security & RLS Findings
 
-> **CRITICAL SECURITY FINDING (Documented Only — Not Modified):**  
+> **CRITICAL SECURITY FINDING (Documented Only - Not Modified):**  
 > On `public.quotes` and `public.quote_items`, the following RLS policies apply to role `{public}`:
 > - `quotes`: `Users can read own quotes` (`SELECT` where `(user_id = jwt.sub) OR (user_id IS NULL)`)
 > - `quote_items`: `Users can read own quote items` (`SELECT` where `quote_id IN (SELECT id FROM quotes WHERE user_id = jwt.sub OR user_id IS NULL)`)

@@ -1,445 +1,443 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
+import { useEffect, useState, useMemo } from "react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Switch } from "@/components/ui/switch"
 import { toast } from "sonner"
 import { getStoreSettings, updateStoreSettings } from "@/lib/services/settings"
-import { StoreSettings } from "@/lib/types/settings"
-import { LoaderCircle, Save, Sparkles, ArrowRight } from "lucide-react"
-import Link from "next/link"
+import type { StoreSettings } from "@/lib/types/settings"
+import { LoaderCircle, Save } from "lucide-react"
 import { useSettings } from "@/modules/admin/settings/settings-context"
 
-export function GeneralSettingsForm() {
-    const { registerSaveHandler, unregisterSaveHandler } = useSettings()
-    const [isLoading, setIsLoading] = useState(false)
-    const [isFetching, setIsFetching] = useState(true)
-    const [settings, setSettings] = useState<StoreSettings | null>(null)
-    const [formData, setFormData] = useState({
-        store_name: "",
-        support_email: "",
-        support_phone: "",
-        secondary_phone: "",
-        whatsapp_number: "",
-        gst_number: "",
-        invoice_prefix: "CEI",
-        currency: "INR",
-        timezone: "Asia/Kolkata",
-        about_cedar: "",
-        address_line1: "",
-        address_line2: "",
-        city: "",
-        state: "",
-        postal_code: "",
-        country: "India",
-        business_hours_mon_sat: "",
-        business_hours_sun: "",
-        social_instagram: "",
-        social_facebook: ""
-    })
+const DEFAULT_HIDDEN_PRICE_MESSAGE =
+  "Pricing available on request. Submit a quotation enquiry to receive a customized price."
 
-    useEffect(() => {
-        fetchSettings()
-    }, [])
-
-    const fetchSettings = async () => {
-        setIsFetching(true)
-        try {
-            const result = await getStoreSettings()
-            if (result.success && result.data) {
-                setSettings(result.data)
-
-                // Parse business hours safely
-                const hours = result.data.business_hours || {}
-                // Parse social media safely
-                const social = result.data.social_media || {}
-
-                setFormData({
-                    store_name: result.data.store_name || "",
-                    support_email: result.data.support_email || "",
-                    support_phone: result.data.support_phone || "",
-                    secondary_phone: result.data.secondary_phone || "",
-                    whatsapp_number: result.data.whatsapp_number || "",
-                    gst_number: result.data.gst_number || "",
-                    invoice_prefix: result.data.invoice_prefix || "CEI",
-                    currency: result.data.currency || "INR",
-                    timezone: result.data.timezone || "Asia/Kolkata",
-                    about_cedar: result.data.about_cedar || "",
-                    address_line1: result.data.address_line1 || "",
-                    address_line2: result.data.address_line2 || "",
-                    city: result.data.city || "",
-                    state: result.data.state || "",
-                    postal_code: result.data.postal_code || "",
-                    country: result.data.country || "India",
-                    business_hours_mon_sat: hours.mon_sat || "9:30 AM - 7:00 PM",
-                    business_hours_sun: hours.sun || "Closed",
-                    social_instagram: social.instagram || "",
-                    social_facebook: social.facebook || ""
-                })
-            }
-        } catch (error) {
-            console.error('Error fetching settings:', error)
-            toast.error('Failed to load settings')
-        } finally {
-            setIsFetching(false)
-        }
-    }
-
-    const handleChange = (field: string, value: string) => {
-        setFormData(prev => ({ ...prev, [field]: value }))
-    }
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault()
-        if (!settings) {
-            toast.error('Settings not loaded')
-            return
-        }
-
-        setIsLoading(true)
-        try {
-            const payload = {
-                store_name: formData.store_name,
-                support_email: formData.support_email,
-                support_phone: formData.support_phone,
-                secondary_phone: formData.secondary_phone,
-                whatsapp_number: formData.whatsapp_number,
-                gst_number: formData.gst_number,
-                invoice_prefix: formData.invoice_prefix,
-                currency: formData.currency,
-                timezone: formData.timezone,
-                about_cedar: formData.about_cedar,
-                address_line1: formData.address_line1,
-                address_line2: formData.address_line2,
-                city: formData.city,
-                state: formData.state,
-                postal_code: formData.postal_code,
-                country: formData.country,
-                business_hours: {
-                    mon_sat: formData.business_hours_mon_sat,
-                    sun: formData.business_hours_sun
-                },
-                social_media: {
-                    instagram: formData.social_instagram,
-                    facebook: formData.social_facebook
-                }
-            }
-
-            const result = await updateStoreSettings(settings.id, payload)
-            if (result.success) {
-                toast.success('Settings saved successfully')
-                fetchSettings()
-            } else {
-                toast.error(result.error || 'Failed to save settings')
-            }
-        } catch (error) {
-            console.error('Error updating settings:', error)
-            toast.error('Failed to save settings')
-        } finally {
-            setIsLoading(false)
-        }
-    }
-
-    // Register save handler
-    useEffect(() => {
-        registerSaveHandler(async () => {
-            await handleSubmit({ preventDefault: () => { } } as any)
-        })
-        return () => unregisterSaveHandler()
-    }, [settings, formData])
-
-    if (isFetching) {
-        return (
-            <div className="flex items-center justify-center py-12">
-                <LoaderCircle className="h-8 w-8 animate-spin text-orange-600" />
-            </div>
-        )
-    }
-
-    return (
-        <form onSubmit={handleSubmit} className="space-y-10">
-            {/* Store Information */}
-            <div className="space-y-6">
-                <h3 className="text-base font-semibold text-gray-900 border-b border-gray-100 pb-3">
-                    Store Information
-                </h3>
-
-                <div className="space-y-5">
-                    <div className="space-y-3">
-                        <Label htmlFor="storeName" className="text-base font-medium">Store Name</Label>
-                        <Input
-                            id="storeName"
-                            placeholder="Cedar Elevator Industries"
-                            value={formData.store_name}
-                            onChange={(e) => handleChange('store_name', e.target.value)}
-                            className="h-12 text-base"
-                        />
-                    </div>
-
-                    <div className="grid md:grid-cols-2 gap-5">
-                        <div className="space-y-3">
-                            <Label htmlFor="supportEmail" className="text-base font-medium">Support Email</Label>
-                            <Input
-                                id="supportEmail"
-                                type="email"
-                                placeholder="support@cedar.com"
-                                value={formData.support_email}
-                                onChange={(e) => handleChange('support_email', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-
-                        <div className="space-y-3">
-                            <Label htmlFor="supportPhone" className="text-base font-medium">Support Phone</Label>
-                            <Input
-                                id="supportPhone"
-                                placeholder="+91-XXXXXXXXXX"
-                                value={formData.support_phone}
-                                onChange={(e) => handleChange('support_phone', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid md:grid-cols-2 gap-5">
-                        <div className="space-y-3">
-                            <Label htmlFor="secondaryPhone" className="text-base font-medium">Secondary Phone</Label>
-                            <Input
-                                id="secondaryPhone"
-                                placeholder="+91-XXXXXXXXXX"
-                                value={formData.secondary_phone}
-                                onChange={(e) => handleChange('secondary_phone', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-                        <div className="space-y-3">
-                            <Label htmlFor="whatsappNumber" className="text-base font-medium">WhatsApp Number</Label>
-                            <Input
-                                id="whatsappNumber"
-                                placeholder="+91-XXXXXXXXXX"
-                                value={formData.whatsapp_number}
-                                onChange={(e) => handleChange('whatsapp_number', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid md:grid-cols-2 gap-5">
-                        <div className="space-y-3">
-                            <Label htmlFor="gstNumber" className="text-base font-medium">GST Number</Label>
-                            <Input
-                                id="gstNumber"
-                                placeholder="33TZCPS1782R1Z6"
-                                value={formData.gst_number}
-                                onChange={(e) => handleChange('gst_number', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Store Location */}
-            <div className="space-y-6">
-                <h3 className="text-base font-semibold text-gray-900 border-b border-gray-100 pb-3">
-                    Store Location
-                </h3>
-
-                <div className="space-y-5">
-                    <div className="space-y-3">
-                        <Label htmlFor="addressLine1" className="text-base font-medium">Address Line 1</Label>
-                        <Input
-                            id="addressLine1"
-                            placeholder="Plot / Street / Building"
-                            value={formData.address_line1}
-                            onChange={(e) => handleChange('address_line1', e.target.value)}
-                            className="h-12 text-base"
-                        />
-                    </div>
-
-                    <div className="space-y-3">
-                        <Label htmlFor="addressLine2" className="text-base font-medium">Address Line 2</Label>
-                        <Input
-                            id="addressLine2"
-                            placeholder="Area / Landmark"
-                            value={formData.address_line2}
-                            onChange={(e) => handleChange('address_line2', e.target.value)}
-                            className="h-12 text-base"
-                        />
-                    </div>
-
-                    <div className="grid md:grid-cols-2 gap-5">
-                        <div className="space-y-3">
-                            <Label htmlFor="city" className="text-base font-medium">City</Label>
-                            <Input
-                                id="city"
-                                placeholder="Chennai"
-                                value={formData.city}
-                                onChange={(e) => handleChange('city', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-                        <div className="space-y-3">
-                            <Label htmlFor="state" className="text-base font-medium">State</Label>
-                            <Input
-                                id="state"
-                                placeholder="Tamil Nadu"
-                                value={formData.state}
-                                onChange={(e) => handleChange('state', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid md:grid-cols-2 gap-5">
-                        <div className="space-y-3">
-                            <Label htmlFor="postalCode" className="text-base font-medium">Postal Code</Label>
-                            <Input
-                                id="postalcode"
-                                placeholder="600000"
-                                value={formData.postal_code}
-                                onChange={(e) => handleChange('postal_code', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-                        <div className="space-y-3">
-                            <Label htmlFor="country" className="text-base font-medium">Country</Label>
-                            <Input
-                                id="country"
-                                placeholder="India"
-                                value={formData.country}
-                                onChange={(e) => handleChange('country', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Business Hours */}
-            <div className="space-y-6">
-                <h3 className="text-base font-semibold text-gray-900 border-b border-gray-100 pb-3">
-                    Business Hours
-                </h3>
-
-                <div className="space-y-5">
-                    <div className="grid md:grid-cols-2 gap-5">
-                        <div className="space-y-3">
-                            <Label htmlFor="hoursMonSat" className="text-base font-medium">Monday - Saturday</Label>
-                            <Input
-                                id="hoursMonSat"
-                                placeholder="9:30 AM - 7:00 PM"
-                                value={formData.business_hours_mon_sat}
-                                onChange={(e) => handleChange('business_hours_mon_sat', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-                        <div className="space-y-3">
-                            <Label htmlFor="hoursSun" className="text-base font-medium">Sunday</Label>
-                            <Input
-                                id="hoursSun"
-                                placeholder="Closed"
-                                value={formData.business_hours_sun}
-                                onChange={(e) => handleChange('business_hours_sun', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Social Media */}
-            <div className="space-y-6">
-                <h3 className="text-base font-semibold text-gray-900 border-b border-gray-100 pb-3">
-                    Social Media Channels
-                </h3>
-
-                <div className="space-y-5">
-                    <div className="grid md:grid-cols-2 gap-5">
-                        <div className="space-y-3">
-                            <Label htmlFor="socialInstagram" className="text-base font-medium">Instagram</Label>
-                            <Input
-                                id="socialInstagram"
-                                placeholder="https://instagram.com/..."
-                                value={formData.social_instagram}
-                                onChange={(e) => handleChange('social_instagram', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-                        <div className="space-y-3">
-                            <Label htmlFor="socialFacebook" className="text-base font-medium">Facebook</Label>
-                            <Input
-                                id="socialFacebook"
-                                placeholder="https://facebook.com/..."
-                                value={formData.social_facebook}
-                                onChange={(e) => handleChange('social_facebook', e.target.value)}
-                                className="h-12 text-base"
-                            />
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* About Cedar */}
-            <div className="space-y-6">
-                <h3 className="text-base font-semibold text-gray-900 border-b border-gray-100 pb-3">
-                    About Cedar
-                </h3>
-
-                <div className="space-y-3">
-                    <Label htmlFor="aboutCedar" className="text-base font-medium">Company Description</Label>
-                    <Textarea
-                        id="aboutCedar"
-                        placeholder="Tell customers about Cedar Elevator Industries..."
-                        value={formData.about_cedar}
-                        onChange={(e) => handleChange('about_cedar', e.target.value)}
-                        rows={6}
-                        className="text-base"
-                    />
-                    <p className="text-sm text-gray-500">
-                        This description will be displayed on the About Us page
-                    </p>
-                </div>
-            </div>
-
-            {/* Homepage Promotion Section */}
-            <div className="space-y-4 p-5 rounded-xl border border-orange-200 bg-orange-50/40">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <Sparkles className="w-5 h-5 text-orange-600" />
-                            <h3 className="text-base font-semibold text-gray-900">
-                                Homepage Promotional Banner
-                            </h3>
-                        </div>
-                        <p className="text-sm text-gray-600 mt-1">
-                            Configure promotional announcements, active dates, and CTA buttons shown below the permanent hero.
-                        </p>
-                    </div>
-                    <Link
-                        href="/admin/settings/promotion"
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-lg shadow-xs transition-colors whitespace-nowrap"
-                    >
-                        <span>Manage Promotion</span>
-                        <ArrowRight className="w-4 h-4" />
-                    </Link>
-                </div>
-            </div>
-
-            {/* Save Button */}
-            <div className="pt-6 border-t border-gray-100">
-                <Button
-                    type="submit"
-                    disabled={isLoading}
-                    className="bg-orange-600 hover:bg-orange-700 text-white h-12 px-6 text-base"
-                >
-                    <Save className="mr-2 h-5 w-5" />
-                    {isLoading ? "Saving..." : "Save Changes"}
-                </Button>
-            </div>
-        </form>
-    )
+interface GeneralFormState {
+  store_name: string
+  support_email: string
+  support_phone: string
+  secondary_phone: string
+  whatsapp_number: string
+  address_line1: string
+  address_line2: string
+  city: string
+  state: string
+  postal_code: string
+  country: string
+  show_product_prices: boolean
+  hidden_price_message: string
 }
 
+export function GeneralSettingsForm() {
+  const { setIsDirty } = useSettings()
+  const [isSaving, setIsSaving] = useState(false)
+  const [isFetching, setIsFetching] = useState(true)
+  const [settingsId, setSettingsId] = useState<string | null>(null)
+  const [initialState, setInitialState] = useState<GeneralFormState | null>(null)
+  const [formData, setFormData] = useState<GeneralFormState>({
+    store_name: "",
+    support_email: "",
+    support_phone: "",
+    secondary_phone: "",
+    whatsapp_number: "",
+    address_line1: "",
+    address_line2: "",
+    city: "",
+    state: "",
+    postal_code: "",
+    country: "India",
+    show_product_prices: true,
+    hidden_price_message: DEFAULT_HIDDEN_PRICE_MESSAGE,
+  })
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      setIsFetching(true)
+      try {
+        const result = await getStoreSettings()
+        if (active && result.success && result.data) {
+          const d: StoreSettings = result.data
+          setSettingsId(d.id)
+          const loaded: GeneralFormState = {
+            store_name: d.store_name || "",
+            support_email: d.support_email || "",
+            support_phone: d.support_phone || "",
+            secondary_phone: d.secondary_phone || "",
+            whatsapp_number: d.whatsapp_number || "",
+            address_line1: d.address_line1 || "",
+            address_line2: d.address_line2 || "",
+            city: d.city || "",
+            state: d.state || "",
+            postal_code: d.postal_code || "",
+            country: d.country || "India",
+            show_product_prices: d.show_product_prices ?? true,
+            hidden_price_message:
+              d.hidden_price_message?.trim() || DEFAULT_HIDDEN_PRICE_MESSAGE,
+          }
+          setFormData(loaded)
+          setInitialState(loaded)
+        }
+      } catch (error) {
+        console.error("Error fetching settings:", error)
+        toast.error("Failed to load general settings")
+      } finally {
+        if (active) setIsFetching(false)
+      }
+    }
+    load()
+    return () => {
+      active = false
+      setIsDirty(false)
+    }
+  }, [setIsDirty])
+
+  const hasChanges = useMemo(() => {
+    if (!initialState) return false
+    return JSON.stringify(formData) !== JSON.stringify(initialState)
+  }, [formData, initialState])
+
+  useEffect(() => {
+    setIsDirty(hasChanges)
+  }, [hasChanges, setIsDirty])
+
+  const updateField = <K extends keyof GeneralFormState>(
+    field: K,
+    value: GeneralFormState[K]
+  ) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+  }
+
+  const validate = (): string | null => {
+    if (!formData.store_name.trim()) {
+      return "Store name is required."
+    }
+    if (
+      formData.support_email.trim() &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.support_email.trim())
+    ) {
+      return "Please enter a valid support email address."
+    }
+    const phoneRegex = /^[+\d\s()-]{7,20}$/
+    if (
+      formData.support_phone.trim() &&
+      !phoneRegex.test(formData.support_phone.trim())
+    ) {
+      return "Please enter a valid support phone number."
+    }
+    if (
+      formData.secondary_phone.trim() &&
+      !phoneRegex.test(formData.secondary_phone.trim())
+    ) {
+      return "Please enter a valid secondary phone number."
+    }
+    if (
+      formData.whatsapp_number.trim() &&
+      !phoneRegex.test(formData.whatsapp_number.trim())
+    ) {
+      return "Please enter a valid WhatsApp number."
+    }
+    if (!formData.show_product_prices && !formData.hidden_price_message.trim()) {
+      return "Please enter a message to display when product prices are hidden."
+    }
+    return null
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!settingsId || isSaving || !hasChanges) return
+
+    const validationError = validate()
+    if (validationError) {
+      toast.error(validationError)
+      return
+    }
+
+    setIsSaving(true)
+    try {
+      const payload = {
+        store_name: formData.store_name.trim(),
+        support_email: formData.support_email.trim() || null,
+        support_phone: formData.support_phone.trim() || null,
+        secondary_phone: formData.secondary_phone.trim() || null,
+        whatsapp_number: formData.whatsapp_number.trim() || null,
+        address_line1: formData.address_line1.trim() || null,
+        address_line2: formData.address_line2.trim() || null,
+        city: formData.city.trim() || null,
+        state: formData.state.trim() || null,
+        postal_code: formData.postal_code.trim() || null,
+        country: formData.country.trim() || "India",
+        show_product_prices: formData.show_product_prices,
+        hidden_price_message:
+          formData.hidden_price_message.trim() || DEFAULT_HIDDEN_PRICE_MESSAGE,
+      }
+
+      const result = await updateStoreSettings(settingsId, payload)
+      if (result.success) {
+        setInitialState(formData)
+        setIsDirty(false)
+        toast.success("General settings saved")
+      } else {
+        toast.error(result.error || "Failed to save settings")
+      }
+    } catch (error) {
+      console.error("Error saving general settings:", error)
+      toast.error("An error occurred while saving")
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  if (isFetching) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <LoaderCircle className="h-6 w-6 animate-spin text-[#E85A24]" />
+      </div>
+    )
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Main 12-Column Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Row 1 Left (8 cols): Store Information Card */}
+        <section className="lg:col-span-8 cedar-settings-card space-y-5">
+          <div className="border-b border-[#EAE8E2] pb-3.5">
+            <h2 className="text-[15px] font-semibold text-[#171717]">
+              Store Information
+            </h2>
+            <p className="text-xs text-[#77736D] mt-1">
+              Public-facing Cedar Elevators identity and customer contact channels.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            {/* Store Name (Full Width) */}
+            <div className="space-y-1.5">
+              <Label htmlFor="storeName">Store Name</Label>
+              <Input
+                id="storeName"
+                placeholder="Cedar Elevators Industries"
+                value={formData.store_name}
+                onChange={(e) => updateField("store_name", e.target.value)}
+              />
+            </div>
+
+            {/* 2-Column Contact Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="supportEmail">Support Email</Label>
+                <Input
+                  id="supportEmail"
+                  type="email"
+                  placeholder="support@cedarelevators.in"
+                  value={formData.support_email}
+                  onChange={(e) => updateField("support_email", e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="supportPhone">Support Phone</Label>
+                <Input
+                  id="supportPhone"
+                  placeholder="+91 8220202757"
+                  value={formData.support_phone}
+                  onChange={(e) => updateField("support_phone", e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="secondaryPhone">
+                  Secondary Phone{" "}
+                  <span className="text-[#8E8B85] font-normal">(optional)</span>
+                </Label>
+                <Input
+                  id="secondaryPhone"
+                  placeholder="+91 90000 00000"
+                  value={formData.secondary_phone}
+                  onChange={(e) => updateField("secondary_phone", e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="whatsappNumber">WhatsApp Number</Label>
+                <Input
+                  id="whatsappNumber"
+                  placeholder="+91 82202 02757"
+                  value={formData.whatsapp_number}
+                  onChange={(e) => updateField("whatsapp_number", e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Row 1 Right (4 cols): Product Price Visibility Card */}
+        <section className="lg:col-span-4 cedar-settings-card space-y-5">
+          <div className="border-b border-[#EAE8E2] pb-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[15px] font-semibold text-[#171717]">
+                Product Price Visibility
+              </h2>
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                  formData.show_product_prices
+                    ? "bg-[#EAF6ED] text-[#27865A] border-[#CDEED5]"
+                    : "bg-[#FEF6EE] text-[#E85A24] border-[#FCE2CC]"
+                }`}
+              >
+                {formData.show_product_prices ? "Prices Visible" : "Prices Hidden"}
+              </span>
+            </div>
+            <p className="text-xs text-[#77736D] mt-1">
+              Control price display across the public catalogue and product pages.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FAF9F6] border border-[#EAE8E2]">
+            <div className="space-y-0.5">
+              <Label
+                htmlFor="displayPricesSwitch"
+                className="text-[13px] font-medium text-[#171717] cursor-pointer"
+              >
+                Display Product Prices
+              </Label>
+              <p className="text-[11px] text-[#77736D] leading-snug">
+                {formData.show_product_prices
+                  ? "Public visitors can see configured product prices."
+                  : "Public prices are hidden behind your enquiry message."}
+              </p>
+            </div>
+            <Switch
+              id="displayPricesSwitch"
+              checked={formData.show_product_prices}
+              onCheckedChange={(checked) =>
+                updateField("show_product_prices", checked)
+              }
+            />
+          </div>
+
+          {!formData.show_product_prices && (
+            <div className="space-y-1.5">
+              <Label htmlFor="hiddenPriceMessage">Hidden-Price Enquiry Message</Label>
+              <Textarea
+                id="hiddenPriceMessage"
+                rows={3}
+                placeholder={DEFAULT_HIDDEN_PRICE_MESSAGE}
+                value={formData.hidden_price_message}
+                onChange={(e) =>
+                  updateField("hidden_price_message", e.target.value)
+                }
+                className="p-3"
+              />
+              <p className="text-[11px] text-[#8E8B85] leading-relaxed">
+                Displayed in place of prices publicly. Admin pricing and quotations remain unaffected.
+              </p>
+            </div>
+          )}
+        </section>
+
+        {/* Row 2 Full Width (12 cols): Business Address Card */}
+        <section className="lg:col-span-12 cedar-settings-card space-y-5">
+          <div className="border-b border-[#EAE8E2] pb-3.5">
+            <h2 className="text-[15px] font-semibold text-[#171717]">
+              Business Address
+            </h2>
+            <p className="text-xs text-[#77736D] mt-1">
+              Registered office and showroom address shown in the website footer and quotation documents.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            {/* Address Line 1 & 2 */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="addressLine1">Address Line 1</Label>
+                <Input
+                  id="addressLine1"
+                  placeholder="67/37, N Mada St, Padi"
+                  value={formData.address_line1}
+                  onChange={(e) => updateField("address_line1", e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="addressLine2">Address Line 2</Label>
+                <Input
+                  id="addressLine2"
+                  placeholder="D.S. Complex"
+                  value={formData.address_line2}
+                  onChange={(e) => updateField("address_line2", e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* Balanced 2-Column Layout for City / State / Postal Code / Country */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="city">City</Label>
+                <Input
+                  id="city"
+                  placeholder="Chennai"
+                  value={formData.city}
+                  onChange={(e) => updateField("city", e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="state">State</Label>
+                <Input
+                  id="state"
+                  placeholder="Tamil Nadu"
+                  value={formData.state}
+                  onChange={(e) => updateField("state", e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="postalCode">Postal Code</Label>
+                <Input
+                  id="postalCode"
+                  placeholder="600050"
+                  value={formData.postal_code}
+                  onChange={(e) => updateField("postal_code", e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="country">Country</Label>
+                <Input
+                  id="country"
+                  placeholder="India"
+                  value={formData.country}
+                  onChange={(e) => updateField("country", e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Aligned Save Footer */}
+      <div className="flex items-center justify-between gap-4 pt-2">
+        <p className="text-xs text-[#77736D]">
+          {hasChanges ? "You have unsaved changes." : "All general settings are up to date."}
+        </p>
+        <button
+          type="submit"
+          disabled={!hasChanges || isSaving}
+          className="cedar-admin-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+        >
+          {isSaving ? (
+            <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Save className="h-3.5 w-3.5" />
+          )}
+          <span>{isSaving ? "Saving..." : "Save Changes"}</span>
+        </button>
+      </div>
+    </form>
+  )
+}

@@ -1,4 +1,4 @@
-# Cedar Elevators — Admin Quotation Workspace Refinement
+# Cedar Elevators - Admin Quotation Workspace Refinement
 
 ## 1. Account-Type Removal & Business Model Unification
 

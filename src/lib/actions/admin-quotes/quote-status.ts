@@ -93,7 +93,7 @@ export async function updateQuoteStatus(
       entity_id: quoteId,
       link: `/admin/quotes/${quoteId}`,
       dedupe_key: `quote_status_${quoteId}_${status}_${now.slice(0, 16)}`,
-    }).catch(() => {})
+    }).catch(() => { })
 
     revalidatePath('/admin/quotes')
     revalidatePath(`/admin/quotes/${quoteId}`)
@@ -236,18 +236,18 @@ export async function issueQuotation(
     const summaryInputs =
       items.length > 0
         ? items.map((i: any) => ({
-            id: i.id,
-            quantity: Number(i.quantity) || 1,
-            unit_price: Number(i.unit_price) || 0,
-            discount_percentage: Number(i.discount_percentage) || 0,
-          }))
+          id: i.id,
+          quantity: Number(i.quantity) || 1,
+          unit_price: Number(i.unit_price) || 0,
+          discount_percentage: Number(i.discount_percentage) || 0,
+        }))
         : [
-            {
-              quantity: 1,
-              unit_price: Number(options.customAmountForGeneralEnquiry || quote.subtotal || quote.estimated_total || 0),
-              discount_percentage: 0,
-            },
-          ]
+          {
+            quantity: 1,
+            unit_price: Number(options.customAmountForGeneralEnquiry || quote.subtotal || quote.estimated_total || 0),
+            discount_percentage: 0,
+          },
+        ]
 
     const totals = calculateQuoteTotals({
       items: summaryInputs,
@@ -316,34 +316,34 @@ export async function issueQuotation(
     const itemsSnapshot =
       items.length > 0
         ? items.map((item: any, idx: number) => {
-            const calc = totals.items[idx]
-            return {
-              id: item.id,
-              productName: item.product_name,
-              sku: item.variant_sku || item.product_sku || null,
-              variantTitle: item.variant_title || null,
-              specifications: item.specifications || null,
-              quantity: calc?.quantity ?? item.quantity,
-              unitPrice: calc?.unit_price ?? Number(item.unit_price || 0),
-              discountPercentage: calc?.discount_percentage ?? Number(item.discount_percentage || 0),
-              discountAmount: calc?.discount_amount ?? 0,
-              lineTotal: calc?.net_amount ?? Number(item.total_price || 0),
-            }
-          })
+          const calc = totals.items[idx]
+          return {
+            id: item.id,
+            productName: item.product_name,
+            sku: item.variant_sku || item.product_sku || null,
+            variantTitle: item.variant_title || null,
+            specifications: item.specifications || null,
+            quantity: calc?.quantity ?? item.quantity,
+            unitPrice: calc?.unit_price ?? Number(item.unit_price || 0),
+            discountPercentage: calc?.discount_percentage ?? Number(item.discount_percentage || 0),
+            discountAmount: calc?.discount_amount ?? 0,
+            lineTotal: calc?.net_amount ?? Number(item.total_price || 0),
+          }
+        })
         : [
-            {
-              id: null,
-              productName: 'Custom Engineering / General Quotation',
-              sku: null,
-              variantTitle: null,
-              specifications: null,
-              quantity: 1,
-              unitPrice: totals.subtotal,
-              discountPercentage: 0,
-              discountAmount: 0,
-              lineTotal: totals.subtotal,
-            },
-          ]
+          {
+            id: null,
+            productName: 'Custom Engineering / General Quotation',
+            sku: null,
+            variantTitle: null,
+            specifications: null,
+            quantity: 1,
+            unitPrice: totals.subtotal,
+            discountPercentage: 0,
+            discountAmount: 0,
+            lineTotal: totals.subtotal,
+          },
+        ]
 
     // 4. Generate official PDF and verify private storage persistence BEFORE marking 'quoted'
     const pdfBuffer = generateQuotationPdfBuffer({
@@ -475,7 +475,7 @@ export async function issueQuotation(
       entity_id: quoteId,
       link: `/admin/quotes/${quoteId}`,
       dedupe_key: `quote_issued_${quoteId}_rev_${nextRevision}`,
-    }).catch(() => {})
+    }).catch(() => { })
 
     // 8. Notify customer via outbox with fresh secure token & PDF download link
     if (recipientEmail && options.notifyCustomer !== false) {
@@ -487,7 +487,7 @@ export async function issueQuotation(
         revisionNumber: nextRevision,
         eventType: 'customer_quote_issued',
         recipientEmail,
-        subject: `Your Cedar Elevators quotation is ready — ${quote.quote_number}`,
+        subject: `Your Cedar Elevators quotation is ready - ${quote.quote_number}`,
         dedupeKey: `customer_quote_issued:${quoteId}:rev:${nextRevision}`,
         payload: {
           quoteNumber: quote.quote_number,

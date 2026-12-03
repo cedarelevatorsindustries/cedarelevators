@@ -17,7 +17,6 @@ import {
   Store,
   Image as ImageIcon,
   Command,
-  Menu,
 } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { GlobalSearch } from "@/components/common/global-search"
@@ -201,20 +200,10 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
           opacity: Math.max(0, 1 - scrollY / Math.max(heroHeight - 30, 80)),
         }}
       >
-        {/* Top Row: Logo (Left) and 3 Icons (Right) — straight across on the exact same horizontal baseline */}
+        {/* Top Row: Logo (Left) and 3 Icons (Right) - straight across on the exact same horizontal baseline */}
         <div className="w-full flex items-center justify-between gap-4">
           {/* Left: Cedar Elevators Logo */}
           <div className="flex items-center gap-2">
-            {onOpenMobileMenu && (
-              <button
-                type="button"
-                onClick={onOpenMobileMenu}
-                aria-label="Open mobile navigation"
-                className="lg:hidden p-1.5 rounded-lg bg-black/40 text-white border border-white/20 hover:bg-black/60 transition-colors cursor-pointer mr-1"
-              >
-                <Menu className="h-4 w-4" />
-              </button>
-            )}
             <div className="relative h-5 w-5 flex-shrink-0">
               <NextImage
                 src="/logo/CEIicon.png"
@@ -224,11 +213,11 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
               />
             </div>
             <span className="text-[12px] font-semibold tracking-wider text-white/90 uppercase">
-              Cedar Elevators
+              Cedar Elevators Industries
             </span>
           </div>
 
-          {/* Right: The 3 Icons (Bell, Settings, Profile) — straight across from the Logo */}
+          {/* Right: The 3 Icons (Bell, Settings, Profile) - straight across from the Logo */}
           <div className="flex items-center gap-3">
             {/* Notifications / Bell Trigger */}
             <button
@@ -262,7 +251,7 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
             {/* Polished Minimal Profile Avatar (clean pure white bg, subtle ring, NO green dot) */}
             <Link
               href="/admin/settings/profile"
-              title={`${displayName} (${roleLabel}) — View Profile`}
+              title={`${displayName} (${roleLabel}) - View Profile`}
               aria-label="View Admin Profile"
               className="relative group rounded-full ring-1 ring-white/30 hover:ring-white transition-all shadow-sm cursor-pointer block"
             >
@@ -282,7 +271,7 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
           </div>
         </div>
 
-        {/* Greetings on the Left — centered equally between top logo and bottom nav tabs */}
+        {/* Greetings on the Left - centered equally between top logo and bottom nav tabs */}
         <div className="flex-1 flex items-center py-2 sm:py-2.5">
           <h1 className="font-cedar-serif text-2xl sm:text-3xl lg:text-[34px] font-normal text-white tracking-tight leading-tight drop-shadow-sm min-h-[1.25em] flex items-center flex-wrap">
             <span>{greetingPhrase},&nbsp;</span>
@@ -331,7 +320,7 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
 
             <nav
               aria-label="Admin Navigation"
-              className="flex items-end gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar"
+              className="hidden lg:flex items-end gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar"
             >
               {navItems.map((item) => {
                 const active = isRouteActive(item.href)
@@ -342,14 +331,14 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
                     className={cn(
                       isScrolled
                         ? cn(
-                            "cedar-admin-sticky-tab",
-                            active && "cedar-admin-sticky-tab-active"
-                          )
+                          "cedar-admin-sticky-tab",
+                          active && "cedar-admin-sticky-tab-active"
+                        )
                         : cn(
-                            active
-                              ? "cedar-admin-hero-tab-merged"
-                              : "cedar-admin-hero-tab mb-1"
-                          )
+                          active
+                            ? "cedar-admin-hero-tab-merged"
+                            : "cedar-admin-hero-tab mb-1"
+                        )
                     )}
                   >
                     <span>{item.title}</span>

@@ -147,3 +147,6 @@ export async function requireAdmin(minRole: AdminRole = 'staff'): Promise<Requir
     }
   }
 }
+
+export { requirePermission, resolveAdminAccess } from './rbac-server'
+export type { RequirePermissionResult, ResolvedAdminAccess } from './rbac-server'

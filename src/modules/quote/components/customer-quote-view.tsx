@@ -302,13 +302,13 @@ export function CustomerQuoteView({
                         {quote.show_pricing && (
                           <>
                             <td className="px-3 py-3.5 text-right text-gray-900 tabular-nums">
-                              {item.unit_price !== null ? formatINR(item.unit_price) : '—'}
+                              {item.unit_price !== null ? formatINR(item.unit_price) : '-'}
                             </td>
                             <td className="px-3 py-3.5 text-right text-gray-600 tabular-nums">
-                              {item.discount_percentage ? `${item.discount_percentage}%` : '—'}
+                              {item.discount_percentage ? `${item.discount_percentage}%` : '-'}
                             </td>
                             <td className="px-3 py-3.5 text-right text-gray-900 tabular-nums">
-                              {item.line_total !== null ? formatINR(item.line_total) : '—'}
+                              {item.line_total !== null ? formatINR(item.line_total) : '-'}
                             </td>
                           </>
                         )}

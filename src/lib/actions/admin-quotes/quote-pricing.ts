@@ -25,7 +25,7 @@ export interface SaveCommercialPricingInput {
 
 /**
  * Authoritative server-side commercial pricing calculation & save (Manager+ only).
- * Does NOT transition status to 'quoted' — only saves draft pricing and transitions submitted/pending -> reviewing.
+ * Does NOT transition status to 'quoted' - only saves draft pricing and transitions submitted/pending -> reviewing.
  */
 export async function saveQuoteCommercialPricing(
   quoteId: string,
@@ -102,12 +102,12 @@ export async function saveQuoteCommercialPricing(
     const summaryInputs =
       isGeneralNoItems && (input.customAmountForGeneralEnquiry || 0) > 0
         ? [
-            {
-              quantity: 1,
-              unit_price: Number(input.customAmountForGeneralEnquiry),
-              discount_percentage: 0,
-            },
-          ]
+          {
+            quantity: 1,
+            unit_price: Number(input.customAmountForGeneralEnquiry),
+            discount_percentage: 0,
+          },
+        ]
         : pricingInputs
 
     const totals = calculateQuoteTotals({

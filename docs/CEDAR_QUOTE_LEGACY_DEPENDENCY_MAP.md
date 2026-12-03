@@ -1,4 +1,4 @@
-# Cedar Elevators — Quote Legacy Dependency Map
+# Cedar Elevators - Quote Legacy Dependency Map
 
 **Audit Date:** 2026-11-25
 

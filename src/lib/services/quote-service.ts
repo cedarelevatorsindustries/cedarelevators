@@ -16,22 +16,22 @@ import {
 
 export type SubmitQuoteResult =
   | {
-      success: true
-      quoteId: string
-      quoteNumber: string
-      itemsCount: number
-      requestType: 'general' | 'single' | 'bulk'
-      duplicate: boolean
-      emailStatus: 'sent' | 'failed'
-      submittedAt: string
-      message: string
-    }
+    success: true
+    quoteId: string
+    quoteNumber: string
+    itemsCount: number
+    requestType: 'general' | 'single' | 'bulk'
+    duplicate: boolean
+    emailStatus: 'sent' | 'failed'
+    submittedAt: string
+    message: string
+  }
   | {
-      success: false
-      status: number
-      error: string
-      details?: Record<string, string[]>
-    }
+    success: false
+    status: number
+    error: string
+    details?: Record<string, string[]>
+  }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -182,11 +182,11 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
 
       const variantTitle = variantRecord
         ? variantRecord.variant_title ||
-          (variantRecord.options && typeof variantRecord.options === 'object'
-            ? Object.values(variantRecord.options).filter(Boolean).join(' / ')
-            : null) ||
-          variantRecord.name ||
-          null
+        (variantRecord.options && typeof variantRecord.options === 'object'
+          ? Object.values(variantRecord.options).filter(Boolean).join(' / ')
+          : null) ||
+        variantRecord.name ||
+        null
         : null
 
       const specsSnapshot: Record<string, any> | null = (() => {
@@ -290,7 +290,7 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
         quoteId,
         eventType: 'customer_submission_confirmation',
         recipientEmail: emailNorm,
-        subject: `We received your quotation request — ${quoteNumber}`,
+        subject: `We received your quotation request - ${quoteNumber}`,
         dedupeKey: `customer_submission_confirmation:${quoteId}`,
         payload: { quoteNumber, requestType, itemsCount },
         sendFn: () =>
@@ -313,26 +313,26 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
       }),
       adminRecipient
         ? dispatchQuoteNotification({
-            quoteId,
-            eventType: 'admin_new_quote_alert',
-            recipientEmail: adminRecipient,
-            subject: `New Quotation Request — ${quoteNumber}`,
-            dedupeKey: `admin_new_quote_alert:${quoteId}`,
-            payload: { quoteNumber, requestType, itemsCount },
-            sendFn: () =>
-              sendAdminNewQuoteAlertEmail(adminRecipient, {
-                quoteId,
-                quoteNumber,
-                customerName: valid.name.trim(),
-                companyName: valid.company_name?.trim() || null,
-                email: emailNorm,
-                phone: valid.phone.trim(),
-                requestType,
-                itemsCount,
-                submittedDate,
-                adminQuoteUrl: `${adminBaseUrl}/quotes/${quoteId}`,
-              }),
-          })
+          quoteId,
+          eventType: 'admin_new_quote_alert',
+          recipientEmail: adminRecipient,
+          subject: `New Quotation Request - ${quoteNumber}`,
+          dedupeKey: `admin_new_quote_alert:${quoteId}`,
+          payload: { quoteNumber, requestType, itemsCount },
+          sendFn: () =>
+            sendAdminNewQuoteAlertEmail(adminRecipient, {
+              quoteId,
+              quoteNumber,
+              customerName: valid.name.trim(),
+              companyName: valid.company_name?.trim() || null,
+              email: emailNorm,
+              phone: valid.phone.trim(),
+              requestType,
+              itemsCount,
+              submittedDate,
+              adminQuoteUrl: `${adminBaseUrl}/quotes/${quoteId}`,
+            }),
+        })
         : Promise.resolve(),
     ])
 

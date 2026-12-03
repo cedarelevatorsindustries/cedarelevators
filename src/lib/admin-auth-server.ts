@@ -155,14 +155,59 @@ export async function approveAdminUser(
 }
 
 /**
+ * Create a Supabase admin client using the service role key (server-only)
+ */
+function getSupabaseAdmin() {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
+    return createClient(supabaseUrl, serviceRoleKey, {
+        auth: {
+            autoRefreshToken: false,
+            persistSession: false
+        }
+    })
+}
+
+/**
+ * Count active super_admin accounts to protect the last remaining Super Admin
+ */
+async function countActiveSuperAdmins(supabaseAdmin: ReturnType<typeof getSupabaseAdmin>): Promise<number> {
+    const { count, error } = await supabaseAdmin
+        .from('admin_profiles')
+        .select('id', { count: 'exact', head: true })
+        .eq('role', 'super_admin')
+        .eq('is_active', true)
+
+    if (error) {
+        console.error('[countActiveSuperAdmins] Error:', error)
+        return 0
+    }
+    return count ?? 0
+}
+
+/**
  * Revoke admin access (server-only)
  */
 export async function revokeAdminAccess(userId: string): Promise<{ success: boolean; error?: string }> {
     try {
-        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-        const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
+        const supabaseAdmin = getSupabaseAdmin()
 
-        const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
+        const { data: targetProfile, error: fetchError } = await supabaseAdmin
+            .from('admin_profiles')
+            .select('role, is_active')
+            .eq('user_id', userId)
+            .maybeSingle()
+
+        if (fetchError || !targetProfile) {
+            return { success: false, error: 'Administrator profile not found' }
+        }
+
+        if (targetProfile.role === 'super_admin' && targetProfile.is_active) {
+            const superAdminCount = await countActiveSuperAdmins(supabaseAdmin)
+            if (superAdminCount <= 1) {
+                return { success: false, error: 'Cannot deactivate the last remaining active Super Admin.' }
+            }
+        }
 
         const { error } = await supabaseAdmin
             .from('admin_profiles')
@@ -174,6 +219,15 @@ export async function revokeAdminAccess(userId: string): Promise<{ success: bool
             return { success: false, error: error.message }
         }
 
+        // Best-effort session/refresh-token revocation
+        try {
+            if (typeof (supabaseAdmin.auth.admin as any).signOut === 'function') {
+                await (supabaseAdmin.auth.admin as any).signOut(userId)
+            }
+        } catch {
+            // Non-fatal: requireAdmin() enforces is_active on every server request
+        }
+
         return { success: true }
     } catch (error: any) {
         console.error('Error in revokeAdminAccess:', error)
@@ -182,14 +236,78 @@ export async function revokeAdminAccess(userId: string): Promise<{ success: bool
 }
 
 /**
+ * Update an administrator's role (server-only)
+ */
+export async function updateAdminRole(
+    userId: string,
+    newRole: AdminRole
+): Promise<{ success: boolean; previousRole?: AdminRole; error?: string }> {
+    try {
+        const validRoles: AdminRole[] = ['super_admin', 'admin', 'manager', 'staff']
+        if (!validRoles.includes(newRole)) {
+            return { success: false, error: 'Invalid administrator role.' }
+        }
+
+        const supabaseAdmin = getSupabaseAdmin()
+
+        const { data: targetProfile, error: fetchError } = await supabaseAdmin
+            .from('admin_profiles')
+            .select('role, is_active')
+            .eq('user_id', userId)
+            .maybeSingle()
+
+        if (fetchError || !targetProfile) {
+            return { success: false, error: 'Administrator profile not found.' }
+        }
+
+        const previousRole = targetProfile.role as AdminRole
+        if (previousRole === newRole) {
+            return { success: true, previousRole }
+        }
+
+        if (previousRole === 'super_admin' && targetProfile.is_active && newRole !== 'super_admin') {
+            const superAdminCount = await countActiveSuperAdmins(supabaseAdmin)
+            if (superAdminCount <= 1) {
+                return { success: false, error: 'Cannot demote the last remaining active Super Admin.' }
+            }
+        }
+
+        const { error } = await supabaseAdmin
+            .from('admin_profiles')
+            .update({ role: newRole, updated_at: new Date().toISOString() })
+            .eq('user_id', userId)
+
+        if (error) {
+            return { success: false, error: error.message }
+        }
+
+        return { success: true, previousRole }
+    } catch (error: any) {
+        console.error('Error in updateAdminRole:', error)
+        return { success: false, error: error.message }
+    }
+}
+
+/**
  * Delete admin user (server-only)
- * Removes the admin profile entirely
+ * Removes the admin profile (and cascades to auth.users via trigger)
  */
 export async function deleteAdminUser(userId: string): Promise<{ success: boolean; error?: string }> {
     try {
-        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-        const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-        const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
+        const supabaseAdmin = getSupabaseAdmin()
+
+        const { data: targetProfile } = await supabaseAdmin
+            .from('admin_profiles')
+            .select('role, is_active')
+            .eq('user_id', userId)
+            .maybeSingle()
+
+        if (targetProfile?.role === 'super_admin' && targetProfile.is_active) {
+            const superAdminCount = await countActiveSuperAdmins(supabaseAdmin)
+            if (superAdminCount <= 1) {
+                return { success: false, error: 'Cannot remove the last remaining active Super Admin.' }
+            }
+        }
 
         const { error } = await supabaseAdmin
             .from('admin_profiles')
@@ -317,28 +435,53 @@ export async function getAdminUsers(): Promise<{
             return { success: false, error: profilesError.message }
         }
 
-        // 2. Get all auth users
-        // Note: listUsers defaults to 50 users per page. For production, might need pagination.
-        const { data: { users }, error: usersError } = await supabaseAdmin.auth.admin.listUsers()
+        // 2. Fetch custom role mappings if additive RBAC tables exist
+        const roleMap = new Map<string, { slug: string; name: string }>()
+        try {
+            const { data: profileRoles } = await supabaseAdmin
+                .from('admin_profile_roles')
+                .select('admin_profile_id, admin_roles ( slug, name )')
+            for (const row of (profileRoles || []) as any[]) {
+                if (row?.admin_roles?.slug) {
+                    roleMap.set(row.admin_profile_id, {
+                        slug: row.admin_roles.slug,
+                        name: row.admin_roles.name || row.admin_roles.slug
+                    })
+                }
+            }
+        } catch {
+            // Additive RBAC tables may not exist yet
+        }
+
+        // 3. Get all auth users
+        const { data: { users }, error: usersError } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 })
 
         if (usersError) {
             console.error('Error fetching auth users:', usersError)
             // Fallback: return profiles with placeholders
             return {
                 success: true,
-                data: profiles.map(profile => ({
-                    ...profile,
-                    email: 'Unknown',
-                    raw_user_meta_data: {}
-                }))
+                data: profiles.map(profile => {
+                    const mapped = roleMap.get(profile.id)
+                    return {
+                        ...profile,
+                        role_slug: mapped?.slug || profile.role,
+                        role_name: mapped?.name || null,
+                        email: 'Unknown',
+                        raw_user_meta_data: {}
+                    }
+                })
             }
         }
 
-        // 3. Merge data
+        // 4. Merge data
         const mergedUsers = profiles.map(profile => {
             const user = users.find(u => u.id === profile.user_id)
+            const mapped = roleMap.get(profile.id)
             return {
                 ...profile,
+                role_slug: mapped?.slug || profile.role,
+                role_name: mapped?.name || null,
                 email: user?.email || 'Unknown',
                 last_sign_in_at: user?.last_sign_in_at,
                 raw_user_meta_data: user?.user_metadata || {}
@@ -360,9 +503,12 @@ export interface AdminInvite {
     id: string
     email: string
     role: AdminRole
+    target_role_slug?: string | null
     invited_by: string
     expires_at: string
     created_at: string
+    updated_at?: string
+    used_at?: string | null
     token?: string // Only present when just created
     inviter_email?: string
 }
@@ -382,42 +528,86 @@ function hashInviteToken(token: string): string {
 }
 
 /**
+ * Build admin invite URL consistently
+ */
+function buildAdminInviteLink(token: string): string {
+    const isDev = process.env.NODE_ENV === 'development'
+    const adminUrl =
+        process.env.NEXT_PUBLIC_ADMIN_URL ||
+        (process.env.NEXT_PUBLIC_BASE_URL
+            ? `${process.env.NEXT_PUBLIC_BASE_URL.replace(/\/$/, '')}/admin`
+            : isDev
+              ? 'http://localhost:3000/admin'
+              : 'https://admin.cedarelevators.in')
+    return `${adminUrl.replace(/\/$/, '')}/invite/${token}`
+}
+
+/**
  * Create an admin invite
  */
 export async function createAdminInvite(
     email: string,
-    role: AdminRole,
+    roleSlug: string,
     invitedByUserId: string
-): Promise<{ success: boolean; error?: string; token?: string; invite?: AdminInvite }> {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
+): Promise<{
+    success: boolean
+    error?: string
+    token?: string
+    invite?: AdminInvite
+    emailSent?: boolean
+    emailError?: string
+}> {
+    const cleanEmail = email.trim().toLowerCase()
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(cleanEmail)) {
+        return { success: false, error: 'Please enter a valid email address.' }
+    }
 
-    // 1. Check if user already exists in auth.users
-    const { data: { users }, error: usersError } = await supabaseAdmin.auth.admin.listUsers()
-    if (usersError) return { success: false, error: 'System error checking existing users' }
+    if (!roleSlug || roleSlug === 'super_admin' || roleSlug === 'staff') {
+        return { success: false, error: 'Selected role cannot be assigned through invitations.' }
+    }
 
-    const existingUser = users.find(u => u.email?.toLowerCase() === email.toLowerCase())
+    const compatEnumRole: AdminRole = roleSlug === 'admin' ? 'admin' : 'manager'
+    const supabaseAdmin = getSupabaseAdmin()
+
+    // Verify custom role exists & is active if not built-in admin/manager
+    if (roleSlug !== 'admin' && roleSlug !== 'manager') {
+        const { data: customRole } = await supabaseAdmin
+            .from('admin_roles')
+            .select('id, slug, is_active')
+            .eq('slug', roleSlug)
+            .maybeSingle()
+
+        if (!customRole || !customRole.is_active) {
+            return { success: false, error: 'Selected custom role is invalid or inactive.' }
+        }
+    }
+
+    // 1. Check if user already exists in auth.users with an admin profile
+    const { data: { users }, error: usersError } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 })
+    if (usersError) return { success: false, error: 'System error checking existing employees.' }
+
+    const existingUser = users.find(u => u.email?.toLowerCase() === cleanEmail)
     if (existingUser) {
-        // Check if they are already an admin
         const { data: profile } = await supabaseAdmin
             .from('admin_profiles')
             .select('id')
             .eq('user_id', existingUser.id)
-            .single()
+            .maybeSingle()
 
-        if (profile) return { success: false, error: 'User is already an admin' }
+        if (profile) return { success: false, error: 'An employee account with this email already exists.' }
     }
 
-    // 2. Check if a valid invite already exists
+    // 2. Check if a valid unused invite already exists (case-insensitive)
     const { data: existingInvites } = await supabaseAdmin
         .from('admin_invites')
-        .select('*')
-        .eq('email', email)
+        .select('id, email, expires_at, used_at')
+        .ilike('email', cleanEmail)
+        .is('used_at', null)
         .gt('expires_at', new Date().toISOString())
 
     if (existingInvites && existingInvites.length > 0) {
-        return { success: false, error: 'Active invite already exists for this email' }
+        return { success: false, error: 'An active pending invitation already exists for this email.' }
     }
 
     // 3. Generate Token
@@ -425,64 +615,89 @@ export async function createAdminInvite(
     const tokenHash = hashInviteToken(token)
     const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000) // 72 hours
 
-    // 4. Store Invite
-    const { data: invite, error: createError } = await supabaseAdmin
+    // 4. Store Invite (include target_role_slug if column exists, fallback otherwise)
+    let invite: any = null
+    let createError: any = null
+    const insertWithSlug = await supabaseAdmin
         .from('admin_invites')
         .insert({
-            email,
-            role,
+            email: cleanEmail,
+            role: compatEnumRole,
+            target_role_slug: roleSlug,
             token_hash: tokenHash,
             invited_by: invitedByUserId,
             expires_at: expiresAt.toISOString()
         })
-        .select()
+        .select('id, email, role, target_role_slug, invited_by, expires_at, created_at, updated_at, used_at')
         .single()
+
+    if (insertWithSlug.error && insertWithSlug.error.message?.includes('target_role_slug')) {
+        const fallbackInsert = await supabaseAdmin
+            .from('admin_invites')
+            .insert({
+                email: cleanEmail,
+                role: compatEnumRole,
+                token_hash: tokenHash,
+                invited_by: invitedByUserId,
+                expires_at: expiresAt.toISOString()
+            })
+            .select('id, email, role, invited_by, expires_at, created_at, updated_at, used_at')
+            .single()
+        invite = fallbackInsert.data
+        createError = fallbackInsert.error
+    } else {
+        invite = insertWithSlug.data
+        createError = insertWithSlug.error
+    }
 
     if (createError) {
         console.error('Create invite error:', createError)
-        return { success: false, error: 'Failed to create invite record' }
+        return { success: false, error: 'Failed to create invite record.' }
     }
 
-    // 5. Send Email
-    const isDev = process.env.NODE_ENV === 'development'
-    const adminUrl = process.env.NEXT_PUBLIC_ADMIN_URL || (process.env.NEXT_PUBLIC_BASE_URL ? `${process.env.NEXT_PUBLIC_BASE_URL}/admin` : isDev ? 'http://localhost:3000/admin' : 'https://admin.cedarelevators.in')
+    // 5. Send Email and track delivery status honestly
+    const inviteLink = buildAdminInviteLink(token)
 
-    // If using admin subdomain, path is just /invite/token (middleware rewrites to /admin/invite/token)
-    // If fallback to base url/admin, path is /invite/token appended to it? No.
-    // If adminUrl is "https://admin.cedarelevator.com", link is "https://admin.cedarelevator.com/invite/..."
-    // If adminUrl is "https://cedarelevator.com/admin", link is "https://cedarelevator.com/admin/invite/..."
-
-    // Safer logic:
-    const inviteLink = `${adminUrl}/invite/${token}`
-
-    // Get inviter email
     let inviterEmail = 'Admin'
     if (invitedByUserId) {
         const { data: inviterUser } = await supabaseAdmin.auth.admin.getUserById(invitedByUserId)
         if (inviterUser?.user?.email) inviterEmail = inviterUser.user.email
     }
 
-    // Don't fail the whole process if email fails, but return token so it can be copied manually
+    let emailSent = false
+    let emailError: string | undefined
     try {
-        await sendAdminInviteEmail(email, role, inviteLink, inviterEmail)
-    } catch (emailError) {
-        console.error('Failed to send invite email:', emailError)
+        const emailResult = await sendAdminInviteEmail(cleanEmail, roleSlug, inviteLink, inviterEmail)
+        emailSent = Boolean(emailResult?.success)
+        if (!emailSent) {
+            emailError = emailResult?.error || 'Failed to deliver invitation email.'
+        }
+    } catch (err: any) {
+        emailSent = false
+        emailError = err?.message || 'Failed to deliver invitation email.'
+        console.error('Failed to send invite email:', err)
     }
 
     return {
         success: true,
-        token: token, // Return raw token to caller ONE TIME
-        invite
+        token,
+        invite: invite as AdminInvite,
+        emailSent,
+        emailError
     }
 }
 
 /**
  * Revoke/Delete an invite
  */
-export async function revokeAdminInvite(inviteId: string): Promise<{ success: boolean; error?: string }> {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
+export async function revokeAdminInvite(inviteId: string): Promise<{ success: boolean; email?: string; error?: string }> {
+    const supabaseAdmin = getSupabaseAdmin()
+
+    const { data: existing } = await supabaseAdmin
+        .from('admin_invites')
+        .select('id, email')
+        .eq('id', inviteId)
+        .maybeSingle()
 
     const { error } = await supabaseAdmin
         .from('admin_invites')
@@ -490,25 +705,31 @@ export async function revokeAdminInvite(inviteId: string): Promise<{ success: bo
         .eq('id', inviteId)
 
     if (error) return { success: false, error: error.message }
-    return { success: true }
+    return { success: true, email: existing?.email }
 }
 
 /**
  * Resend an invite (regenerate token and expiry)
  */
-export async function resendAdminInvite(inviteId: string): Promise<{ success: boolean; error?: string; token?: string }> {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
+export async function resendAdminInvite(inviteId: string): Promise<{
+    success: boolean
+    error?: string
+    token?: string
+    email?: string
+    emailSent?: boolean
+    emailError?: string
+}> {
+    const supabaseAdmin = getSupabaseAdmin()
 
-    // 1. Get existing invite to verify it exists
+    // 1. Get existing invite to verify it exists and has not been used
     const { data: existingInvite, error: fetchError } = await supabaseAdmin
         .from('admin_invites')
-        .select('*')
+        .select('id, email, role, invited_by, used_at')
         .eq('id', inviteId)
-        .single()
+        .maybeSingle()
 
-    if (fetchError || !existingInvite) return { success: false, error: 'Invite not found' }
+    if (fetchError || !existingInvite) return { success: false, error: 'Invitation not found.' }
+    if (existingInvite.used_at) return { success: false, error: 'This invitation has already been accepted.' }
 
     // 2. Generate New Token
     const token = generateInviteToken()
@@ -524,106 +745,151 @@ export async function resendAdminInvite(inviteId: string): Promise<{ success: bo
             updated_at: new Date().toISOString()
         })
         .eq('id', inviteId)
+        .is('used_at', null)
 
-    if (updateError) return { success: false, error: 'Failed to update invite' }
+    if (updateError) return { success: false, error: 'Failed to update invitation.' }
 
     // 4. Send Email
-    const isDev = process.env.NODE_ENV === 'development'
-    const adminUrl = process.env.NEXT_PUBLIC_ADMIN_URL || (process.env.NEXT_PUBLIC_BASE_URL ? `${process.env.NEXT_PUBLIC_BASE_URL}/admin` : isDev ? 'http://localhost:3000/admin' : 'https://admin.cedarelevators.in')
-    const inviteLink = `${adminUrl}/invite/${token}`
+    const inviteLink = buildAdminInviteLink(token)
 
-    // Get inviter email (original inviter)
     let inviterEmail = 'Admin'
     if (existingInvite.invited_by) {
         const { data: inviterUser } = await supabaseAdmin.auth.admin.getUserById(existingInvite.invited_by)
         if (inviterUser?.user?.email) inviterEmail = inviterUser.user.email
     }
 
+    let emailSent = false
+    let emailError: string | undefined
     try {
-        await sendAdminInviteEmail(existingInvite.email, existingInvite.role, inviteLink, inviterEmail)
-    } catch (emailError) {
-        console.error('Failed to send resend email:', emailError)
+        const emailResult = await sendAdminInviteEmail(existingInvite.email, existingInvite.role, inviteLink, inviterEmail)
+        emailSent = Boolean(emailResult?.success)
+        if (!emailSent) {
+            emailError = emailResult?.error || 'Failed to deliver invitation email.'
+        }
+    } catch (err: any) {
+        emailSent = false
+        emailError = err?.message || 'Failed to deliver invitation email.'
+        console.error('Failed to send resend email:', err)
     }
 
-
-    return { success: true, token }
+    return {
+        success: true,
+        token,
+        email: existingInvite.email,
+        emailSent,
+        emailError
+    }
 }
 
 /**
  * Verify an invite token
  */
 export async function verifyInviteToken(token: string): Promise<{ success: boolean; invite?: AdminInvite; error?: string }> {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
-
-    const tokenHash = hashInviteToken(token)
-
-    const { data: invite, error } = await supabaseAdmin
-        .from('admin_invites')
-        .select('*')
-        .eq('token_hash', tokenHash)
-        .is('used_at', null)
-        .gt('expires_at', new Date().toISOString())
-        .single()
-
-    if (error || !invite) {
-        return { success: false, error: 'Invalid or expired invite' }
+    if (!token || typeof token !== 'string') {
+        return { success: false, error: 'Invalid invitation link.' }
     }
 
-    return { success: true, invite }
+    const supabaseAdmin = getSupabaseAdmin()
+    const tokenHash = hashInviteToken(token)
+
+    let invite: any = null
+    let error: any = null
+
+    const resWithSlug = await supabaseAdmin
+        .from('admin_invites')
+        .select('id, email, role, target_role_slug, invited_by, expires_at, created_at, used_at')
+        .eq('token_hash', tokenHash)
+        .maybeSingle()
+
+    if (resWithSlug.error && resWithSlug.error.message?.includes('target_role_slug')) {
+        const resFallback = await supabaseAdmin
+            .from('admin_invites')
+            .select('id, email, role, invited_by, expires_at, created_at, used_at')
+            .eq('token_hash', tokenHash)
+            .maybeSingle()
+        invite = resFallback.data
+        error = resFallback.error
+    } else {
+        invite = resWithSlug.data
+        error = resWithSlug.error
+    }
+
+    if (error || !invite) {
+        return { success: false, error: 'This invitation link is invalid or has been revoked.' }
+    }
+
+    if (invite.used_at) {
+        return { success: false, error: 'This invitation has already been accepted.' }
+    }
+
+    if (new Date(invite.expires_at).getTime() <= Date.now()) {
+        return { success: false, error: 'This invitation link has expired. Please request a new invitation.' }
+    }
+
+    return { success: true, invite: invite as AdminInvite }
 }
 
 /**
  * Accept an invite and create the admin user
  */
 export async function acceptInvite(token: string, password: string, name: string): Promise<{ success: boolean; error?: string }> {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
-
-    // 1. Verify token again
-    const { success, invite } = await verifyInviteToken(token)
-    if (!success || !invite) {
-        return { success: false, error: 'Invalid or expired invite' }
+    const cleanName = name.trim()
+    if (cleanName.length < 2) {
+        return { success: false, error: 'Please enter your full name (at least 2 characters).' }
+    }
+    if (!password || password.length < 8) {
+        return { success: false, error: 'Password must be at least 8 characters long.' }
     }
 
-    // 2. Handle Auth User
-    let userId: string
+    const supabaseAdmin = getSupabaseAdmin()
 
-    // Check if user already exists
-    const { data: { users }, error: listError } = await supabaseAdmin.auth.admin.listUsers()
-    const existingUser = users.find(u => u.email === invite.email)
+    // 1. Verify token
+    const { success, invite, error: verifyError } = await verifyInviteToken(token)
+    if (!success || !invite) {
+        return { success: false, error: verifyError || 'Invalid or expired invite' }
+    }
+
+    // 2. Atomically claim invite so concurrent requests cannot reuse it
+    const usedTimestamp = new Date().toISOString()
+    const { data: claimedInvite, error: claimError } = await supabaseAdmin
+        .from('admin_invites')
+        .update({
+            used_at: usedTimestamp,
+            updated_at: usedTimestamp
+        })
+        .eq('id', invite.id)
+        .is('used_at', null)
+        .gt('expires_at', usedTimestamp)
+        .select('id, email, role, invited_by')
+        .maybeSingle()
+
+    if (claimError || !claimedInvite) {
+        return { success: false, error: 'This invitation has already been used or expired.' }
+    }
+
+    const cleanEmail = claimedInvite.email.trim().toLowerCase()
+
+    // 3. Handle Auth User
+    let userId: string
+    const { data: { users } } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 })
+    const existingUser = users.find(u => u.email?.toLowerCase() === cleanEmail)
 
     if (existingUser) {
-        // Check if they already have an admin profile
         const { data: existingProfile } = await supabaseAdmin
             .from('admin_profiles')
             .select('id')
             .eq('user_id', existingUser.id)
-            .single()
+            .maybeSingle()
 
         if (existingProfile) {
-            return { success: false, error: 'User already has an admin profile' }
+            return { success: false, error: 'An administrator account already exists for this email.' }
         }
 
-        // Check if ANY profile exists with this email (orphan profile prevention)
-        const { data: emailProfile } = await supabaseAdmin
-            .from('admin_profiles')
-            .select('id')
-            .eq('email', invite.email)
-            .single()
-
-        if (emailProfile) {
-            return { success: false, error: 'An admin profile with this email already exists' }
-        }
-
-        // Orphaned auth record found - update it
         const { data: userData, error: updateError } = await supabaseAdmin.auth.admin.updateUserById(
             existingUser.id,
             {
-                password: password,
-                user_metadata: { full_name: name },
+                password,
+                user_metadata: { full_name: cleanName },
                 email_confirm: true
             }
         )
@@ -633,12 +899,11 @@ export async function acceptInvite(token: string, password: string, name: string
         }
         userId = userData.user.id
     } else {
-        // Create new user
         const { data: userData, error: createUserError } = await supabaseAdmin.auth.admin.createUser({
-            email: invite.email,
-            password: password,
+            email: cleanEmail,
+            password,
             email_confirm: true,
-            user_metadata: { full_name: name }
+            user_metadata: { full_name: cleanName }
         })
 
         if (createUserError || !userData.user) {
@@ -647,61 +912,106 @@ export async function acceptInvite(token: string, password: string, name: string
         userId = userData.user.id
     }
 
-    // 3. Create Admin Profile
-    const { error: profileError } = await supabaseAdmin
+    // 4. Create Admin Profile (activated only upon successful invitation acceptance)
+    const { data: createdProfile, error: profileError } = await supabaseAdmin
         .from('admin_profiles')
         .insert({
             user_id: userId,
-            role: invite.role,
-            display_name: name,
-            is_active: true, // Auto-activate invited users
-            created_at: new Date().toISOString()
+            role: claimedInvite.role,
+            display_name: cleanName,
+            is_active: true,
+            approved_by: claimedInvite.invited_by || null,
+            approved_at: usedTimestamp,
+            created_at: usedTimestamp
         })
+        .select('id')
+        .single()
 
     if (profileError) {
-        // Rollback auth user creation if profile fails? 
-        // Ideally yes, but Supabase doesn't support transactions across Auth and Public easily without deeper SQL.
-        // For now, we will log and return error. Manual cleanup might be needed.
         console.error('Failed to create admin profile:', profileError)
         return { success: false, error: profileError.message || 'Failed to create admin profile' }
     }
 
-    // 4. Mark Invite as Used
-    await supabaseAdmin
-        .from('admin_invites')
-        .update({
-            used_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
+    // 4b. Assign custom/built-in role in admin_profile_roles if additive RBAC tables exist
+    const effectiveRoleSlug = (invite as any).target_role_slug || claimedInvite.role
+    try {
+        const { data: roleRow } = await supabaseAdmin
+            .from('admin_roles')
+            .select('id')
+            .eq('slug', effectiveRoleSlug)
+            .maybeSingle()
+
+        if (roleRow?.id && createdProfile?.id) {
+            await supabaseAdmin.from('admin_profile_roles').upsert(
+                {
+                    admin_profile_id: createdProfile.id,
+                    role_id: roleRow.id,
+                    assigned_by: claimedInvite.invited_by || null,
+                    assigned_at: usedTimestamp
+                },
+                { onConflict: 'admin_profile_id' }
+            )
+        }
+    } catch {
+        // Additive RBAC tables may not exist yet
+    }
+
+    // 5. Audit log (non-sensitive metadata only)
+    try {
+        await supabaseAdmin.from('admin_activity_logs').insert({
+            admin_id: userId,
+            admin_email: cleanEmail,
+            action: 'invite_accepted',
+            resource_type: 'user',
+            resource_id: userId,
+            details: {
+                role: claimedInvite.role,
+                invited_by: claimedInvite.invited_by
+            }
         })
-        .eq('id', invite.id)
+    } catch {
+        // Non-fatal audit logging failure
+    }
 
     return { success: true }
 }
 
 /**
- * Get all pending invites
+ * Get all unused invites (pending and expired), stripping token_hash
  */
 export async function getAdminInvites(): Promise<{ success: boolean; data?: AdminInvite[]; error?: string }> {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
+    const supabaseAdmin = getSupabaseAdmin()
 
-    // Fetch invites
-    const { data: invites, error } = await supabaseAdmin
+    let invites: any[] | null = null
+    let error: any = null
+
+    const resWithSlug = await supabaseAdmin
         .from('admin_invites')
-        .select('*')
+        .select('id, email, role, target_role_slug, invited_by, expires_at, created_at, updated_at, used_at')
+        .is('used_at', null)
         .order('created_at', { ascending: false })
+
+    if (resWithSlug.error && resWithSlug.error.message?.includes('target_role_slug')) {
+        const resFallback = await supabaseAdmin
+            .from('admin_invites')
+            .select('id, email, role, invited_by, expires_at, created_at, updated_at, used_at')
+            .is('used_at', null)
+            .order('created_at', { ascending: false })
+        invites = resFallback.data
+        error = resFallback.error
+    } else {
+        invites = resWithSlug.data
+        error = resWithSlug.error
+    }
 
     if (error) return { success: false, error: error.message }
 
-    // Fetch inviter emails manually since we can't join on auth.users directly via standard client easily without foreign tables setup sometimes
-    // But we can just list users and map. For a small admin list, this is fine.
-    const { data: { users } } = await supabaseAdmin.auth.admin.listUsers()
+    const { data: { users } } = await supabaseAdmin.auth.admin.listUsers({ perPage: 1000 })
 
-    const enrichedInvites = invites.map(invite => ({
+    const enrichedInvites = (invites || []).map(invite => ({
         ...invite,
-        inviter_email: users.find(u => u.id === invite.invited_by)?.email
+        inviter_email: users?.find(u => u.id === invite.invited_by)?.email
     }))
 
-    return { success: true, data: enrichedInvites }
+    return { success: true, data: enrichedInvites as AdminInvite[] }
 }

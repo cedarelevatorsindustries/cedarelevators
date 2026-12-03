@@ -65,10 +65,10 @@ export function QuoteForm({
       items:
         initialItems.length > 0
           ? initialItems.map((i) => ({
-              product_id: i.product_id,
-              variant_id: i.variant_id || '',
-              quantity: i.quantity || 1,
-            }))
+            product_id: i.product_id,
+            variant_id: i.variant_id || '',
+            quantity: i.quantity || 1,
+          }))
           : [],
       name: '',
       email: '',
@@ -111,15 +111,15 @@ export function QuoteForm({
     }) => {
       const normalizedItems = Array.isArray(values.items)
         ? values.items
-            .filter(
-              (item): item is { product_id: string; variant_id?: unknown; quantity?: unknown } =>
-                Boolean(item && typeof item === 'object' && typeof (item as any).product_id === 'string')
-            )
-            .map((item) => ({
-              product_id: item.product_id.trim(),
-              variant_id: typeof item.variant_id === 'string' ? item.variant_id.trim() : '',
-              quantity: Math.max(1, Math.min(10000, Number(item.quantity) || 1)),
-            }))
+          .filter(
+            (item): item is { product_id: string; variant_id?: unknown; quantity?: unknown } =>
+              Boolean(item && typeof item === 'object' && typeof (item as any).product_id === 'string')
+          )
+          .map((item) => ({
+            product_id: item.product_id.trim(),
+            variant_id: typeof item.variant_id === 'string' ? item.variant_id.trim() : '',
+            quantity: Math.max(1, Math.min(10000, Number(item.quantity) || 1)),
+          }))
         : []
 
       saveQuoteDraft({
@@ -388,8 +388,8 @@ export function QuoteForm({
     } catch (err: any) {
       const msg =
         err?.name === 'AbortError'
-          ? 'Request timed out while waiting for the server. Your details are preserved — please retry.'
-          : 'Network connectivity problem — unable to reach the server. Your details are preserved — please retry.'
+          ? 'Request timed out while waiting for the server. Your details are preserved - please retry.'
+          : 'Network connectivity problem - unable to reach the server. Your details are preserved - please retry.'
       setSubmitError(msg)
       toast.error(msg)
     } finally {
@@ -464,7 +464,7 @@ export function QuoteForm({
         <QuotationSection
           stepNumber="01"
           title="Products"
-          description="Optional — add components from our catalog or proceed directly to a general enquiry."
+          description="Optional - add components from our catalog or proceed directly to a general enquiry."
           rightSlot={
             <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-gray-100 text-xs text-gray-700">
               {productSectionSummary}
@@ -500,9 +500,8 @@ export function QuoteForm({
                 aria-invalid={Boolean(errors.name)}
                 aria-describedby={errors.name ? 'quote-name-error' : undefined}
                 {...register('name')}
-                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${
-                  errors.name ? 'border-red-400' : 'border-gray-300'
-                }`}
+                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${errors.name ? 'border-red-400' : 'border-gray-300'
+                  }`}
                 placeholder="e.g. Rajesh Kumar"
               />
               {errors.name && (
@@ -525,9 +524,8 @@ export function QuoteForm({
                 aria-invalid={Boolean(errors.phone)}
                 aria-describedby={errors.phone ? 'quote-phone-error' : 'quote-phone-hint'}
                 {...register('phone')}
-                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${
-                  errors.phone ? 'border-red-400' : 'border-gray-300'
-                }`}
+                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${errors.phone ? 'border-red-400' : 'border-gray-300'
+                  }`}
                 placeholder="+91 98765 43210"
               />
               {errors.phone ? (
@@ -553,9 +551,8 @@ export function QuoteForm({
                 aria-invalid={Boolean(errors.email)}
                 aria-describedby={errors.email ? 'quote-email-error' : undefined}
                 {...register('email')}
-                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${
-                  errors.email ? 'border-red-400' : 'border-gray-300'
-                }`}
+                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${errors.email ? 'border-red-400' : 'border-gray-300'
+                  }`}
                 placeholder="name@company.com"
               />
               {errors.email && (
@@ -589,9 +586,8 @@ export function QuoteForm({
                       : undefined
                 }
                 {...register('company_name')}
-                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${
-                  errors.company_name ? 'border-red-400' : 'border-gray-300'
-                }`}
+                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${errors.company_name ? 'border-red-400' : 'border-gray-300'
+                  }`}
                 placeholder="e.g. Apex Elevators Pvt Ltd"
               />
               {errors.company_name ? (
@@ -617,9 +613,8 @@ export function QuoteForm({
                 aria-invalid={Boolean(errors.gst_number)}
                 aria-describedby={errors.gst_number ? 'quote-gstin-error' : 'quote-gstin-hint'}
                 {...register('gst_number')}
-                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 uppercase font-mono focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${
-                  errors.gst_number ? 'border-red-400' : 'border-gray-300'
-                }`}
+                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 uppercase font-mono focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${errors.gst_number ? 'border-red-400' : 'border-gray-300'
+                  }`}
                 placeholder="33ABCDE1234F1Z5"
               />
               {errors.gst_number ? (
@@ -690,9 +685,8 @@ export function QuoteForm({
             {...register('notes')}
             rows={4}
             maxLength={1000}
-            className={`w-full px-3.5 py-3 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none resize-y transition-colors ${
-              errors.notes ? 'border-red-400' : 'border-gray-300'
-            }`}
+            className={`w-full px-3.5 py-3 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none resize-y transition-colors ${errors.notes ? 'border-red-400' : 'border-gray-300'
+              }`}
             placeholder="Share shaft specifications, floor count, capacity/speed requirements, delivery schedule, or general questions..."
           />
           {errors.notes && (

@@ -7,10 +7,8 @@ import { checkAdminSessionAction } from "@/lib/actions/admin-auth"
 import { AdminLoginView } from "@/components/admin/admin-login-view"
 import { AdminAccessDeniedView } from "@/components/admin/admin-access-denied-view"
 import { AdminTopNavbar } from "@/components/admin/admin-top-navbar"
-import { Sidebar } from "@/components/common/sidebar"
-import { Sheet, SheetContent } from "@/components/ui/sheet"
+import { AdminMobileDock } from "@/components/admin/admin-mobile-dock"
 import { QueryProvider } from "@/components/providers/query-provider"
-import { Menu } from "lucide-react"
 
 function LoadingScreen() {
   return (
@@ -69,7 +67,6 @@ export default function AdminLayout({
   const router = useRouter()
   const pathname = usePathname()
   const supabase = createClient()
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [authStatus, setAuthStatus] = useState<
     'loading' | 'authenticated' | 'unauthenticated' | 'unauthorized' | 'inactive'
   >('loading')
@@ -181,29 +178,18 @@ export default function AdminLayout({
   return (
     <QueryProvider>
       <div className="cedar-admin-theme min-h-screen w-full bg-[#FAF9F6] text-[#171717] flex flex-col">
-        {/* Mobile Sidebar Sheet Drawer (Mobile Only) */}
-        <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-          <SheetContent
-            side="left"
-            className="cedar-admin-theme cedar-admin-sidebar p-0 w-64 border-r border-[#EAE8E2]"
-          >
-            <Sidebar
-              collapsed={false}
-              onNavigate={() => setMobileMenuOpen(false)}
-              showGlobalSearch={false}
-            />
-          </SheetContent>
-        </Sheet>
-
         {/* Top Hero Banner & Sticky Navbar (100% Edge-to-Edge Full Width) */}
-        <AdminTopNavbar onOpenMobileMenu={() => setMobileMenuOpen(true)} />
+        <AdminTopNavbar />
 
         {/* Main Content Area (Curtain Scroll, Edge-to-Edge Width) */}
-        <main className="relative z-10 flex-1 w-full px-6 sm:px-8 lg:px-10 xl:px-12 py-8 bg-[#FAF9F6]">
+        <main className="relative z-10 flex-1 w-full px-6 sm:px-8 lg:px-10 xl:px-12 pt-8 pb-24 lg:pb-8 bg-[#FAF9F6]">
           <div className="w-full min-w-0">
             {children}
           </div>
         </main>
+
+        {/* Mobile Bottom Dock Navigation (replaces hamburger & navmenu on < lg) */}
+        <AdminMobileDock />
       </div>
     </QueryProvider>
   )

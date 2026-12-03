@@ -95,9 +95,9 @@ export function ChartCard01({
   const monthlyAverage =
     monthlyTrendData.length > 0
       ? Math.round(
-          monthlyTrendData.reduce((acc, m) => acc + m.count, 0) /
-            monthlyTrendData.length
-        )
+        monthlyTrendData.reduce((acc, m) => acc + m.count, 0) /
+        monthlyTrendData.length
+      )
       : 0
 
   // Determine whether chart has records to display
@@ -148,8 +148,8 @@ export function ChartCard01({
                   periodComparison.isPositive === true
                     ? "bg-[#EAF6ED] text-[#27865A] border-[#CDEED5]"
                     : periodComparison.isPositive === false
-                    ? "bg-[#FDF2F1] text-[#D84B45] border-[#F9CFCC]"
-                    : "bg-[#F4F3EE] text-[#77736D] border-[#EAE8E2]"
+                      ? "bg-[#FDF2F1] text-[#D84B45] border-[#F9CFCC]"
+                      : "bg-[#F4F3EE] text-[#77736D] border-[#EAE8E2]"
                 )}
               >
                 {periodComparison.isPositive === true && (
@@ -235,7 +235,7 @@ export function ChartCard01({
         ) : (
           (() => {
             // ================================================================
-            // 1C. QUOTATION TREND — SHADOW GROWTH CURVE (Current vs Previous)
+            // 1C. QUOTATION TREND - SHADOW GROWTH CURVE (Current vs Previous)
             // ================================================================
             if (currentOption.id === "quotation_trend") {
               return (
@@ -246,8 +246,9 @@ export function ChartCard01({
                   >
                     <defs>
                       <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#E85D2A" stopOpacity={0.2} />
-                        <stop offset="95%" stopColor="#E85D2A" stopOpacity={0.01} />
+                        <stop offset="0%" stopColor="#E85D2A" stopOpacity={0.28} />
+                        <stop offset="50%" stopColor="#F39A68" stopOpacity={0.12} />
+                        <stop offset="98%" stopColor="#E85D2A" stopOpacity={0.01} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
@@ -327,7 +328,7 @@ export function ChartCard01({
             }
 
             // ================================================================
-            // 2A. QUOTATION VOLUME — FLOATING CAPSULE BARS
+            // 2A. QUOTATION VOLUME - FLOATING CAPSULE BARS
             // ================================================================
             if (currentOption.id === "quotation_volume") {
               const maxVal = Math.max(...activityData.map((d) => d.count), 1)
@@ -338,6 +339,12 @@ export function ChartCard01({
                     data={activityData}
                     margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                   >
+                    <defs>
+                      <linearGradient id={`${gradientId}-capsule`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#E85D2A" stopOpacity={1} />
+                        <stop offset="100%" stopColor="#F39A68" stopOpacity={0.85} />
+                      </linearGradient>
+                    </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
                       stroke="#F0EEE6"
@@ -361,7 +368,7 @@ export function ChartCard01({
                     <Bar
                       dataKey="count"
                       name="Quotations"
-                      fill="#E85D2A"
+                      fill={`url(#${gradientId}-capsule)`}
                       radius={[8, 8, 8, 8]}
                       maxBarSize={22}
                       background={{ fill: "#F2F1EA" }}
@@ -373,7 +380,7 @@ export function ChartCard01({
             }
 
             // ================================================================
-            // 3A. QUOTATION STATUS TREND — SEGMENTED FLOATING CAPSULE COLUMNS
+            // 3A. QUOTATION STATUS TREND - SEGMENTED FLOATING CAPSULE COLUMNS
             // ================================================================
             if (currentOption.id === "status_trend") {
               return (
@@ -382,6 +389,28 @@ export function ChartCard01({
                     data={statusStackedData}
                     margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
                   >
+                    <defs>
+                      <linearGradient id={`${gradientId}-sub`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#E85D2A" stopOpacity={1} />
+                        <stop offset="100%" stopColor="#F39A68" stopOpacity={0.9} />
+                      </linearGradient>
+                      <linearGradient id={`${gradientId}-rev`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#D98A20" stopOpacity={1} />
+                        <stop offset="100%" stopColor="#EBB05A" stopOpacity={0.9} />
+                      </linearGradient>
+                      <linearGradient id={`${gradientId}-quo`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#27865A" stopOpacity={1} />
+                        <stop offset="100%" stopColor="#43A778" stopOpacity={0.9} />
+                      </linearGradient>
+                      <linearGradient id={`${gradientId}-rej`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#D84B45" stopOpacity={1} />
+                        <stop offset="100%" stopColor="#E77A75" stopOpacity={0.9} />
+                      </linearGradient>
+                      <linearGradient id={`${gradientId}-exp`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#8A817A" stopOpacity={1} />
+                        <stop offset="100%" stopColor="#ABA39D" stopOpacity={0.9} />
+                      </linearGradient>
+                    </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
                       stroke="#F0EEE6"
@@ -405,7 +434,7 @@ export function ChartCard01({
                       dataKey="submitted"
                       name="Submitted"
                       stackId="status"
-                      fill="#E85D2A"
+                      fill={`url(#${gradientId}-sub)`}
                       stroke="#FFFFFF"
                       strokeWidth={1.5}
                       maxBarSize={28}
@@ -415,7 +444,7 @@ export function ChartCard01({
                       dataKey="reviewing"
                       name="Reviewing"
                       stackId="status"
-                      fill="#D98A20"
+                      fill={`url(#${gradientId}-rev)`}
                       stroke="#FFFFFF"
                       strokeWidth={1.5}
                       maxBarSize={28}
@@ -425,7 +454,7 @@ export function ChartCard01({
                       dataKey="quoted"
                       name="Quoted"
                       stackId="status"
-                      fill="#27865A"
+                      fill={`url(#${gradientId}-quo)`}
                       stroke="#FFFFFF"
                       strokeWidth={1.5}
                       maxBarSize={28}
@@ -435,7 +464,7 @@ export function ChartCard01({
                       dataKey="rejected"
                       name="Rejected"
                       stackId="status"
-                      fill="#D84B45"
+                      fill={`url(#${gradientId}-rej)`}
                       stroke="#FFFFFF"
                       strokeWidth={1.5}
                       maxBarSize={28}
@@ -445,7 +474,7 @@ export function ChartCard01({
                       dataKey="expired"
                       name="Expired"
                       stackId="status"
-                      fill="#8A817A"
+                      fill={`url(#${gradientId}-exp)`}
                       stroke="#FFFFFF"
                       strokeWidth={1.5}
                       radius={[6, 6, 0, 0]}
@@ -458,7 +487,7 @@ export function ChartCard01({
             }
 
             // ================================================================
-            // 4C. DAILY SUBMISSIONS — DAILY ACTIVITY HEAT DOTS
+            // 4C. DAILY SUBMISSIONS - DAILY ACTIVITY HEAT DOTS
             // ================================================================
             if (currentOption.id === "daily_submissions") {
               const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
@@ -493,12 +522,12 @@ export function ChartCard01({
                           {col.map((dot) => {
                             const bgStyle =
                               dot.intensity === 3
-                                ? "bg-[#E85D2A] border-[#D44F1D]"
+                                ? "bg-gradient-to-br from-[#E85D2A] to-[#C84416] border-[#D44F1D]"
                                 : dot.intensity === 2
-                                ? "bg-[#F7A37D] border-[#F39062]"
-                                : dot.intensity === 1
-                                ? "bg-[#FCE8DE] border-[#F5CEBD]"
-                                : "bg-[#F4F3EE] border-[#EAE8E2]"
+                                  ? "bg-gradient-to-br from-[#F7A37D] to-[#E85D2A]/80 border-[#F39062]"
+                                  : dot.intensity === 1
+                                    ? "bg-gradient-to-br from-[#FCE8DE] to-[#F9D0BE] border-[#F5CEBD]"
+                                    : "bg-[#F4F3EE] border-[#EAE8E2]"
 
                             return (
                               <button
@@ -551,7 +580,7 @@ export function ChartCard01({
             }
 
             // ================================================================
-            // 5A. MONTHLY SUBMISSIONS — EXECUTIVE TARGET BENCHMARK COLUMNS
+            // 5A. MONTHLY SUBMISSIONS - EXECUTIVE TARGET BENCHMARK COLUMNS
             // ================================================================
             if (currentOption.id === "monthly_submissions") {
               const latestMonthIdx = monthlyTrendData.length - 1
@@ -562,6 +591,16 @@ export function ChartCard01({
                     data={monthlyTrendData}
                     margin={{ top: 15, right: 10, left: -20, bottom: 0 }}
                   >
+                    <defs>
+                      <linearGradient id={`${gradientId}-month-active`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#E85D2A" stopOpacity={1} />
+                        <stop offset="100%" stopColor="#F39A68" stopOpacity={0.88} />
+                      </linearGradient>
+                      <linearGradient id={`${gradientId}-month-hist`} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#A8A29E" stopOpacity={0.95} />
+                        <stop offset="100%" stopColor="#D4CFC9" stopOpacity={0.85} />
+                      </linearGradient>
+                    </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
                       stroke="#F0EEE6"
@@ -604,8 +643,8 @@ export function ChartCard01({
                           diff > 0
                             ? `+${diff} above average`
                             : diff < 0
-                            ? `${diff} below average`
-                            : `Equal to average`
+                              ? `${diff} below average`
+                              : `Equal to average`
 
                         return (
                           <div className="cedar-admin-tooltip text-xs p-2.5 rounded-xl bg-white border border-[#EAE8E2] shadow-md space-y-1">
@@ -637,7 +676,7 @@ export function ChartCard01({
                             height={height}
                             rx={6}
                             ry={6}
-                            fill={isLatest ? "#E85D2A" : "#A8A29E"}
+                            fill={isLatest ? `url(#${gradientId}-month-active)` : `url(#${gradientId}-month-hist)`}
                           />
                         )
                       }}

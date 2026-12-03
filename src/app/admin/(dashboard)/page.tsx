@@ -220,7 +220,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-8" data-testid="admin-dashboard">
-      {/* Section 1 — Mobile Welcome Header (Desktop displays header in top banner) */}
+      {/* Section 1 - Mobile Welcome Header (Desktop displays header in top banner) */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between lg:hidden">
         <div className="min-w-0">
           <h1
@@ -242,7 +242,7 @@ export default function AdminDashboard() {
             )}
           </h1>
           <p className="mt-2 text-sm" style={{ color: "#77736D" }}>
-            Here&apos;s what&apos;s happening across Cedar Elevators today.
+            Here&apos;s what&apos;s happening across Cedar Elevators Industries today.
           </p>
         </div>
 
@@ -291,11 +291,11 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {/* Section 2 — Key Metrics (Configurable Inset Metric Cards with Dropdown Selection) */}
+      {/* Section 2 - Key Metrics (Configurable Inset Metric Cards with Dropdown Selection) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <DashboardMetricCard
           label={card1Metric.label}
-          value={loadError && !metrics ? "—" : (metrics ? card1Metric.getValue(metrics) : 0)}
+          value={loadError && !metrics ? "-" : (metrics ? card1Metric.getValue(metrics) : 0)}
           icon={card1Metric.icon}
           href={card1Metric.href}
           sentiment={card1Metric.sentiment}
@@ -306,8 +306,8 @@ export default function AdminDashboard() {
             card1Metric.id === "total_quotations" && totalQuotesComparison.subtitle
               ? totalQuotesComparison.subtitle
               : metrics
-              ? card1Metric.getSubtitle(metrics)
-              : undefined
+                ? card1Metric.getSubtitle(metrics)
+                : undefined
           }
           options={CARD_1_METRICS}
           selectedOptionId={card1Metric.id}
@@ -319,7 +319,7 @@ export default function AdminDashboard() {
 
         <DashboardMetricCard
           label={card2Metric.label}
-          value={loadError && !metrics ? "—" : (metrics ? card2Metric.getValue(metrics) : 0)}
+          value={loadError && !metrics ? "-" : (metrics ? card2Metric.getValue(metrics) : 0)}
           icon={card2Metric.icon}
           href={card2Metric.href}
           accent={card2Metric.accent}
@@ -337,7 +337,7 @@ export default function AdminDashboard() {
 
         <DashboardMetricCard
           label={card3Metric.label}
-          value={loadError && !metrics ? "—" : (metrics ? card3Metric.getValue(metrics) : 0)}
+          value={loadError && !metrics ? "-" : (metrics ? card3Metric.getValue(metrics) : 0)}
           icon={card3Metric.icon}
           href={card3Metric.href}
           sentiment={card3Metric.sentiment}
@@ -354,7 +354,7 @@ export default function AdminDashboard() {
 
         <DashboardMetricCard
           label={card4Metric.label}
-          value={loadError && !metrics ? "—" : (metrics ? card4Metric.getValue(metrics) : 0)}
+          value={loadError && !metrics ? "-" : (metrics ? card4Metric.getValue(metrics) : 0)}
           icon={card4Metric.icon}
           href={card4Metric.href}
           sentiment={card4Metric.sentiment}
@@ -370,7 +370,7 @@ export default function AdminDashboard() {
         />
       </div>
 
-      {/* Section 3 — Configurable Two-Chart Analytics System (65% Activity & Trends / 35% Distribution & Performance) */}
+      {/* Section 3 - Configurable Two-Chart Analytics System (65% Activity & Trends / 35% Distribution & Performance) */}
       <div className="space-y-3.5">
         {/* Shared Date Range Filter Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-0.5">
@@ -444,7 +444,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Section 4 & 5 — Needs Your Attention & Recent Quotations (Side-by-Side) */}
+      {/* Section 4 & 5 - Needs Your Attention & Recent Quotations (Side-by-Side) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-6 min-w-0">
           <NeedsYourAttentionSection
@@ -461,7 +461,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Section 6 & 7 — Catalogue Overview & Recent Activity (Side-by-Side) */}
+      {/* Section 6 & 7 - Catalogue Overview & Recent Activity (Side-by-Side) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-6 min-w-0">
           <CatalogOverviewPanel metrics={metrics} isLoading={isLoading} />

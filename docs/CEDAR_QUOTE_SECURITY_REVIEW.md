@@ -1,4 +1,4 @@
-# Cedar Elevators — Quotation Security Review
+# Cedar Elevators - Quotation Security Review
 
 **Date:** 2026-11-25  
 **Scope:** RLS isolation, guest access tokens, OTP verification, session security, admin RBAC, private PDF storage, and input/pricing integrity.
@@ -23,7 +23,7 @@
 - **Individual Quote Access (`/quotes/view/[token]`):**
   - 32-byte CSPRNG raw token (`crypto.randomBytes(32).toString('base64url')`), emailed ONLY to the customer; database stores ONLY `SHA-256(token)` in `quotes.access_token_hash` with expiry (`access_token_expires_at`, 90 days) and revocation (`access_token_revoked_at`).
   - Access routes validate the token hash, check expiry/revocation, set a short-lived `HttpOnly; SameSite=Lax; Secure (prod)` session cookie scoped to that single `quote_id` where needed, and **never reveal pricing/totals/discounts before status is `quoted` (or legacy `approved`)**.
-  - Explicitly scoped to a single quotation — possessing one quote link grants zero access to other quotes for the same email.
+  - Explicitly scoped to a single quotation - possessing one quote link grants zero access to other quotes for the same email.
   - Note: A forwarded individual bearer link grants read access to that single quote until expired/revoked; consolidated history always requires fresh email OTP verification.
 
 - **Guest History Authentication (`/quotes/track`):**

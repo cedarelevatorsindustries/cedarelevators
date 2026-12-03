@@ -41,6 +41,18 @@ export interface StoreSettings {
     business_hours: Record<string, string> | null
     social_media: Record<string, string> | null
     homepage_promotion?: HomepagePromotion | null
+    website_sections_meta?: Record<string, any> | null
+    show_product_prices?: boolean
+    hidden_price_message?: string | null
+    email_sender_name?: string | null
+    email_sender_address?: string | null
+    email_reply_to?: string | null
+    admin_notification_email?: string | null
+    notify_customer_quote_confirmation?: boolean
+    notify_admin_new_quote?: boolean
+    notify_customer_quote_issued?: boolean
+    enquiry_notification_email?: string | null
+    notify_customer_enquiry_confirmation?: boolean
     created_at: string
     updated_at: string
 }

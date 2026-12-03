@@ -1,4 +1,4 @@
-# Cedar Elevators — Filter Regression Test Report
+# Cedar Elevators - Filter Regression Test Report
 
 **Date:** 2026-11-25  
 **Environment:** Next.js 16.1.1, React 19, TypeScript, Supabase PostgreSQL (`hbkdbrxzqaraarivudej`), PNPM.
@@ -80,6 +80,6 @@ Executed via Supabase MCP (`execute_sql`) and live `@supabase/supabase-js` anon-
 
 ## 4. Final Verdict
 
-**B. CONDITIONAL — SPECIFIC ISSUES REMAIN**
+**B. CONDITIONAL - SPECIFIC ISSUES REMAIN**
 
 Code, TypeScript (`tsc --noEmit`), ESLint (`pnpm lint`), unit tests (`14/14`), production build (`pnpm build`), and live Supabase RLS/PostgREST verification all **PASS**. Manual browser & responsive verification remains required to close the `NOT TESTED` items above.

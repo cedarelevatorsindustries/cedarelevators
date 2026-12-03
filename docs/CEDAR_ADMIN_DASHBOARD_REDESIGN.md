@@ -1,4 +1,4 @@
-# Cedar Elevators — Admin Dashboard Visual Redesign Report
+# Cedar Elevators - Admin Dashboard Visual Redesign Report
 
 ## 1. Existing Dashboard Audit
 
@@ -16,14 +16,14 @@ Prior to the redesign, the Cedar Admin shell and dashboard (`src/app/admin/(dash
 Inspected the Recharts implementation in `D:\web development\mergex-os\src\components\dashboard\analytics\`:
 
 - **Inspected files**:
-  - `custom-tooltip.tsx` — Structured custom tooltip reading `payload[0].payload` metadata, color dot swatches, and `tabular-nums` / monospace numeric formatting.
-  - `empty-state.tsx` — Centered `EmptyState` component with subtle icon container, crisp title, muted description, and optional hint pill.
-  - `chart-gradients.tsx` — Reusable `<defs>` linear gradients for area fills.
-  - `pipeline-value.tsx` — `ResponsiveContainer` + `AreaChart` with soft vertical gradient fill, dashed horizontal `CartesianGrid` (`vertical={false}`), clean `XAxis`/`YAxis` without axis lines, and bottom legend summary.
-  - `projects-by-status.tsx`, `invoice-status.tsx`, `proposal-win-rate.tsx`, `workload.tsx`, `pipeline-health.tsx` — Consistent wrapper layout, empty-state guards, and legend alignment.
-  - `analytics-widgets.tsx` & `dashboard-header.tsx` — Client-safe `useEffect` local-time greeting initialization to avoid SSR/CSR hydration mismatches.
+  - `custom-tooltip.tsx` - Structured custom tooltip reading `payload[0].payload` metadata, color dot swatches, and `tabular-nums` / monospace numeric formatting.
+  - `empty-state.tsx` - Centered `EmptyState` component with subtle icon container, crisp title, muted description, and optional hint pill.
+  - `chart-gradients.tsx` - Reusable `<defs>` linear gradients for area fills.
+  - `pipeline-value.tsx` - `ResponsiveContainer` + `AreaChart` with soft vertical gradient fill, dashed horizontal `CartesianGrid` (`vertical={false}`), clean `XAxis`/`YAxis` without axis lines, and bottom legend summary.
+  - `projects-by-status.tsx`, `invoice-status.tsx`, `proposal-win-rate.tsx`, `workload.tsx`, `pipeline-health.tsx` - Consistent wrapper layout, empty-state guards, and legend alignment.
+  - `analytics-widgets.tsx` & `dashboard-header.tsx` - Client-safe `useEffect` local-time greeting initialization to avoid SSR/CSR hydration mismatches.
 
-**Adapted to Cedar**: Reused the custom tooltip pattern, clean empty-state component, `ResponsiveContainer` sizing, subtle horizontal gridlines, and client-side time greeting pattern — adapted strictly to Cedar's warm-neutral palette, restrained Cedar-orange accent, and real Supabase quotation/catalog data (zero Mergex OS branding or unrelated business logic).
+**Adapted to Cedar**: Reused the custom tooltip pattern, clean empty-state component, `ResponsiveContainer` sizing, subtle horizontal gridlines, and client-side time greeting pattern - adapted strictly to Cedar's warm-neutral palette, restrained Cedar-orange accent, and real Supabase quotation/catalog data (zero Mergex OS branding or unrelated business logic).
 
 ---
 
@@ -137,14 +137,14 @@ All dashboard metrics are fetched server-side in `getAdminDashboardOverview` (`s
 
 | Metric | Source Table & Filter |
 |---|---|
-| **Total Quotations** | `quotes` — total count of all quotation rows (`quoteStatusRows.length`). |
-| **Pending Review** | `quotes` — sum of `status IN ('submitted', 'pending')` (`submittedQuotations`) and `status = 'reviewing'` (`reviewingQuotations`), zero double-counting. |
-| **Quoted** | `quotes` — count of `status IN ('quoted', 'approved')` (matching `quote-queries.ts`). |
-| **Rejected / Expired** | `quotes` — distinct counts of `status = 'rejected'` and `status = 'expired'`. |
+| **Total Quotations** | `quotes` - total count of all quotation rows (`quoteStatusRows.length`). |
+| **Pending Review** | `quotes` - sum of `status IN ('submitted', 'pending')` (`submittedQuotations`) and `status = 'reviewing'` (`reviewingQuotations`), zero double-counting. |
+| **Quoted** | `quotes` - count of `status IN ('quoted', 'approved')` (matching `quote-queries.ts`). |
+| **Rejected / Expired** | `quotes` - distinct counts of `status = 'rejected'` and `status = 'expired'`. |
 | **This Month vs Last Month** | `quotes.created_at` compared against local server month boundaries (`currentMonthStart` vs `lastMonthStart`..`lastMonthEnd`). Percentage delta is displayed **only** when `lastMonthQuotations > 0`. |
-| **Total / Active / Inactive Products** | `products` — `totalProducts`, `status = 'active'` (`activeProducts`), and `totalProducts - activeProducts` (`inactiveProducts`). |
+| **Total / Active / Inactive Products** | `products` - `totalProducts`, `status = 'active'` (`activeProducts`), and `totalProducts - activeProducts` (`inactiveProducts`). |
 | **Recently Added Products** | `products.created_at >= now - 30 days`. |
-| **Categories** | `categories` — exact count (`totalCategories`) and `is_active = true` (`activeCategories`). |
+| **Categories** | `categories` - exact count (`totalCategories`) and `is_active = true` (`activeCategories`). |
 
 If any Supabase query fails, `getAdminDashboardOverview` returns `{ success: false, error }` and the UI displays an explicit retry banner rather than masquerading errors as `0`.
 

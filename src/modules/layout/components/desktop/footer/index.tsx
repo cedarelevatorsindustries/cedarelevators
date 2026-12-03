@@ -14,6 +14,8 @@ interface FooterProps {
 export default function Footer({ isAuthenticated = false }: FooterProps) {
   const [contactPhone, setContactPhone] = useState<string>("+91 8220202757")
   const [contactEmail, setContactEmail] = useState<string>("support@cedarelevators.in")
+  const [socialMedia, setSocialMedia] = useState<Record<string, string> | null>(null)
+  const [whatsappNumber, setWhatsappNumber] = useState<string | null>(null)
   const [address, setAddress] = useState({
     line1: "67/37, N Mada St, Padi",
     line2: "Chennai - Tamil Nadu - 600050, India"
@@ -30,6 +32,12 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
           // Ensure domain is cedarelevators.in
           const email = data.support_email.replace("@cedarelevator.com", "@cedarelevators.in")
           setContactEmail(email)
+        }
+        if (data?.social_media) {
+          setSocialMedia(data.social_media)
+        }
+        if (data?.whatsapp_number !== undefined) {
+          setWhatsappNumber(data.whatsapp_number)
         }
         if (data?.address_line1 || data?.address_line2 || data?.city || data?.state || data?.postal_code) {
           const line1 = data.address_line1 || address.line1
@@ -192,7 +200,7 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
                 FOLLOW US
               </h4>
               <p className="text-sm text-gray-600 mb-3">Stay connected with us</p>
-              <SocialIcons />
+              <SocialIcons socialMedia={socialMedia} whatsappNumber={whatsappNumber} />
             </div>
           </div>
         </div>

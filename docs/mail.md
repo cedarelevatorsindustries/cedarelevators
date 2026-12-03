@@ -1,4 +1,4 @@
-# Cedar Elevators — Resend Mailing Service Documentation
+# Cedar Elevators - Resend Mailing Service Documentation
 
 ## 1. Overview
 
@@ -11,7 +11,7 @@ Cedar Elevators uses **Resend** (`resend` SDK in `src/lib/services/email.ts`) co
 - **Resend Account Domain Verified:** `updates.cedarelevators.in`
 - **Configured Sender (`RESEND_FROM_EMAIL`):** `Cedar Elevators <noreply@updates.cedarelevators.in>`
 - **Default Code Fallback (`src/lib/services/email.ts`):** `Cedar Elevators <noreply@updates.cedarelevators.in>`
-- **API Key Environment Variable:** `RESEND_API_KEY` (stored strictly in `.env` / hosting secret manager — never committed to source control or documentation)
+- **API Key Environment Variable:** `RESEND_API_KEY` (stored strictly in `.env` / hosting secret manager - never committed to source control or documentation)
 - **Admin Notification Recipient Precedence (`getVerifiedCompanyConfig()`):**
   1. `store_settings.admin_notification_email`
   2. `process.env.ADMIN_NOTIFICATION_EMAIL`

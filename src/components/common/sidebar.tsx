@@ -131,7 +131,7 @@ function SidebarNavItem({
             {!collapsed && (
                 <span className="truncate flex-1 text-left">{item.title}</span>
             )}
-            {/* Quote badge — soft pastel circle matching Behalf reference */}
+            {/* Quote badge - soft pastel circle matching Behalf reference */}
             {!collapsed && showQuoteBadge && (
                 <span
                     aria-label={`${newQuotesCount} new quotation submissions`}
@@ -268,7 +268,7 @@ export function Sidebar({
                             className="cedar-admin-logo-toggle group relative inline-flex h-8 w-8 items-center justify-center rounded-[7px] transition-colors cursor-pointer"
                             style={{ color: "#77736D" }}
                         >
-                            {/* Logo — hidden on hover */}
+                            {/* Logo - hidden on hover */}
                             <span className="absolute inset-0 flex items-center justify-center transition-opacity duration-150 group-hover:opacity-0">
                                 <NextImage
                                     src="/logo/CEIicon.png"
@@ -278,7 +278,7 @@ export function Sidebar({
                                     className="object-contain"
                                 />
                             </span>
-                            {/* Hamburger — visible on hover */}
+                            {/* Hamburger - visible on hover */}
                             <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-150 group-hover:opacity-100">
                                 <Menu className="h-4 w-4" />
                             </span>
@@ -327,7 +327,7 @@ export function Sidebar({
                     </div>
                 )}
 
-                {/* Sidebar Search Bar — compact & minimal */}
+                {/* Sidebar Search Bar - compact & minimal */}
                 <div className={cn("mt-2.5", collapsed && "flex justify-center")}>
                     {collapsed ? (
                         <button
@@ -499,54 +499,54 @@ export function Sidebar({
                 </button>
 
                 {/* Profile dropdown menu */}
-                    {profileMenuOpen && (
-                        <div
-                            className="absolute left-0 right-0 bottom-full mb-1.5 z-50 overflow-hidden rounded-[10px] shadow-lg"
-                            style={{
-                                backgroundColor: "#FFFFFF",
-                                border: "1px solid #EAE8E2",
-                                boxShadow: "0 8px 24px rgba(23,23,23,0.10)",
-                                minWidth: collapsed ? "auto" : undefined,
-                                left: collapsed ? "-8px" : 0,
-                                right: collapsed ? "-8px" : 0,
-                            }}
+                {profileMenuOpen && (
+                    <div
+                        className="absolute left-0 right-0 bottom-full mb-1.5 z-50 overflow-hidden rounded-[10px] shadow-lg"
+                        style={{
+                            backgroundColor: "#FFFFFF",
+                            border: "1px solid #EAE8E2",
+                            boxShadow: "0 8px 24px rgba(23,23,23,0.10)",
+                            minWidth: collapsed ? "auto" : undefined,
+                            left: collapsed ? "-8px" : 0,
+                            right: collapsed ? "-8px" : 0,
+                        }}
+                    >
+                        {/* Profile option */}
+                        <Link
+                            href="/admin/settings/profile"
+                            onClick={() => { setProfileMenuOpen(false); onNavigate?.() }}
+                            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium transition-colors hover:bg-black/[0.04]"
+                            style={{ color: "#171717" }}
                         >
-                            {/* Profile option */}
-                            <Link
-                                href="/admin/settings/profile"
-                                onClick={() => { setProfileMenuOpen(false); onNavigate?.() }}
-                                className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium transition-colors hover:bg-black/[0.04]"
-                                style={{ color: "#171717" }}
-                            >
-                                <User className="h-3.5 w-3.5 flex-shrink-0" style={{ color: "#77736D" }} />
-                                <span>Profile</span>
-                            </Link>
+                            <User className="h-3.5 w-3.5 flex-shrink-0" style={{ color: "#77736D" }} />
+                            <span>Profile</span>
+                        </Link>
 
-                            {/* Settings option */}
-                            <Link
-                                href="/admin/settings"
-                                onClick={() => { setProfileMenuOpen(false); onNavigate?.() }}
-                                className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium transition-colors hover:bg-black/[0.04]"
-                                style={{ color: "#171717", borderTop: "1px solid #EAE8E2" }}
-                            >
-                                <Settings className="h-3.5 w-3.5 flex-shrink-0" style={{ color: "#77736D" }} />
-                                <span>Settings</span>
-                            </Link>
+                        {/* Settings option */}
+                        <Link
+                            href="/admin/settings"
+                            onClick={() => { setProfileMenuOpen(false); onNavigate?.() }}
+                            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium transition-colors hover:bg-black/[0.04]"
+                            style={{ color: "#171717", borderTop: "1px solid #EAE8E2" }}
+                        >
+                            <Settings className="h-3.5 w-3.5 flex-shrink-0" style={{ color: "#77736D" }} />
+                            <span>Settings</span>
+                        </Link>
 
-                            {/* Logout option */}
-                            <button
-                                type="button"
-                                className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium transition-colors cursor-pointer hover:bg-red-50"
-                                style={{ color: "#C84B42", borderTop: "1px solid #EAE8E2" }}
-                                onClick={handleLogout}
-                                disabled={isLoggingOut}
-                                data-testid="admin-sidebar-logout-button"
-                            >
-                                <LogOut className="h-3.5 w-3.5 flex-shrink-0" style={{ color: "#C84B42" }} />
-                                <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
-                            </button>
-                        </div>
-                    )}
+                        {/* Logout option */}
+                        <button
+                            type="button"
+                            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium transition-colors cursor-pointer hover:bg-red-50"
+                            style={{ color: "#C84B42", borderTop: "1px solid #EAE8E2" }}
+                            onClick={handleLogout}
+                            disabled={isLoggingOut}
+                            data-testid="admin-sidebar-logout-button"
+                        >
+                            <LogOut className="h-3.5 w-3.5 flex-shrink-0" style={{ color: "#C84B42" }} />
+                            <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
+                        </button>
+                    </div>
+                )}
             </div>
 
             {showGlobalSearch && <GlobalSearch />}

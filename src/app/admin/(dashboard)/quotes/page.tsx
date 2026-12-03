@@ -321,7 +321,7 @@ export default function AdminQuotesPage() {
                       quote.guest_name ||
                       quote.company_details?.contact_name ||
                       'Customer'
-                    const customerEmail = quote.requester_email || quote.guest_email || '—'
+                    const customerEmail = quote.requester_email || quote.guest_email || '-'
                     const customerPhone =
                       quote.requester_phone ||
                       quote.guest_phone ||
@@ -437,7 +437,7 @@ export default function AdminQuotesPage() {
                 quote.guest_name ||
                 quote.company_details?.contact_name ||
                 'Customer'
-              const customerEmail = quote.requester_email || quote.guest_email || '—'
+              const customerEmail = quote.requester_email || quote.guest_email || '-'
               const customerPhone =
                 quote.requester_phone ||
                 quote.guest_phone ||

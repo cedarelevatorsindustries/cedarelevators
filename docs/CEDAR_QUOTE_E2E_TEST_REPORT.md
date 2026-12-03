@@ -1,4 +1,4 @@
-# Cedar Elevators — Unified Quotation Module E2E Test & Stabilization Report
+# Cedar Elevators - Unified Quotation Module E2E Test & Stabilization Report
 
 **Test Date:** 2026-11-26  
 **Environment Audited:** Local Next.js 16.1.1 (Node v22.14.0) connected to live Supabase (`hbkdbrxzqaraarivudej`) & live Resend (`updates.cedarelevators.in`)
@@ -9,7 +9,7 @@
 
 - **Overall Health:** Core storefront submission, atomic PostgreSQL persistence, Quote List prefill, Resend customer transactional delivery, guest OTP cooldown/session revocation, issued private PDF downloads, anonymous RLS isolation, and expiry cron workflows are **operational and verified passing** (`5/5` unit tests, `19/19` live E2E integration/security checks, `tsc` + `eslint` `0` errors, `pnpm build` exit `0`).
 - **Original "Unable to reach the server right now" Root Cause:**
-  1. **Upstash Redis DNS Retry Hang (`ENOTFOUND full-imp-14776.upstash.io`):** `src/lib/services/redis.ts` initialized `@upstash/redis` with default exponential retries enabled (~5 retries per command). Because `POST /api/quotes` called `checkRateLimit()` sequentially for IP and email, every request blocked for **~11.7–13.0 seconds** before falling back to in-memory rate limiting—causing serverless/client timeouts and timed-out requests during dev rebuilds (`5s+` timeout observed on port `3000`).
+  1. **Upstash Redis DNS Retry Hang (`ENOTFOUND full-imp-14776.upstash.io`):** `src/lib/services/redis.ts` initialized `@upstash/redis` with default exponential retries enabled (~5 retries per command). Because `POST /api/quotes` called `checkRateLimit()` sequentially for IP and email, every request blocked for **~11.7–13.0 seconds** before falling back to in-memory rate limiting-causing serverless/client timeouts and timed-out requests during dev rebuilds (`5s+` timeout observed on port `3000`).
   2. **Non-JSON Response Handling in Client Form:** `src/modules/quote/components/quote-form.tsx` previously called `response.json()` unconditionally and caught all errors with a generic `"Unable to reach the server right now"` message, masking HTML error responses or timeouts.
   3. **Secondary Issues Discovered & Fixed During Testing:**
      - **Quote List / PDP Prefill Flash (`quote-items-input.tsx`):** `productOptions` initialized to `[]` instead of pre-populating from `initialItems`, hiding prefilled product names until the client Server Action completed.

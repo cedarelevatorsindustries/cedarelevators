@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { FileText, Minus, Plus, ShieldCheck } from 'lucide-react'
 import { formatPrice } from '@/lib/utils/pricing-utils'
+import { usePriceVisibility } from '@/lib/hooks/use-price-visibility'
 
 interface PriceActionCardProps {
     userState?: any
@@ -26,12 +27,13 @@ export function PriceActionCard({
     actionDisabled = false,
 }: PriceActionCardProps) {
     const [quantity, setQuantity] = useState(1)
+    const { showPrices, hiddenMessage } = usePriceVisibility()
 
     const handleQuantityChange = (delta: number) => {
         setQuantity(prev => Math.max(1, prev + delta))
     }
 
-    const hasPrice = typeof price === 'number' && price > 0
+    const hasPrice = showPrices && typeof price === 'number' && price > 0
 
     return (
         <div className={`bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden ${className}`}>
@@ -66,7 +68,9 @@ export function PriceActionCard({
                                 Price on Request
                             </h2>
                             <p className="text-sm text-gray-500 mt-1">
-                                Customized commercial pricing provided upon quotation submission.
+                                {!showPrices
+                                    ? hiddenMessage
+                                    : 'Customized commercial pricing provided upon quotation submission.'}
                             </p>
                         </div>
                     )}

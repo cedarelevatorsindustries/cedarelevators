@@ -15,6 +15,7 @@ import {
   Tooltip,
   BarChart,
   Bar,
+  LabelList,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -194,56 +195,94 @@ export function ChartCard02({
           />
         ) : (
           (() => {
-            // 1. Quotation Pipeline -> HORIZONTAL PIPELINE BREAKDOWN (Refined Industrial Style)
+            // 1. Quotation Pipeline -> VERTICAL STAGE CAPSULE COLUMNS WITH GRADIENT FILLS
             if (currentOption.id === "quotation_pipeline") {
-              const maxCount = Math.max(...statusDistribution.map((s) => s.count), 1)
+              const pipelineData = statusDistribution.map((item) => ({
+                ...item,
+                shortLabel:
+                  item.label === "Under Review" ? "Review" : item.label,
+              }))
 
               return (
-                <div className="space-y-3 py-1 w-full">
-                  {statusDistribution.map((item) => {
-                    const widthPct = Math.max(
-                      item.count > 0 ? Math.round((item.count / maxCount) * 100) : 0,
-                      item.count > 0 ? 5 : 0
-                    )
-
-                    return (
-                      <div
-                        key={item.key}
-                        className="p-2 rounded-xl border border-[#EAE8E2] bg-[#FAF9F5] hover:border-[#D0CCC2] transition-colors space-y-1.5"
+                <div className="w-full h-[250px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={pipelineData}
+                      margin={{ top: 22, right: 8, left: -24, bottom: 0 }}
+                    >
+                      <defs>
+                        {pipelineData.map((entry, idx) => (
+                          <linearGradient
+                            key={`pipe-grad-${idx}`}
+                            id={`${gradientId}-pipe-${idx}`}
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                          >
+                            <stop offset="0%" stopColor={entry.color} stopOpacity={1} />
+                            <stop offset="100%" stopColor={entry.color} stopOpacity={0.72} />
+                          </linearGradient>
+                        ))}
+                      </defs>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="#F0EEE6"
+                        vertical={false}
+                      />
+                      <XAxis
+                        dataKey="shortLabel"
+                        tickLine={false}
+                        axisLine={{ stroke: "#EAE8E2" }}
+                        tick={{ fill: "#77736D", fontSize: 10.5, fontWeight: 500 }}
+                      />
+                      <YAxis
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fill: "#A09B94", fontSize: 10 }}
+                        allowDecimals={false}
+                        domain={[0, "dataMax + 1"]}
+                      />
+                      <Tooltip
+                        content={({ active, payload }) => {
+                          if (!active || !payload || payload.length === 0) return null
+                          const item = payload[0]?.payload as DashboardStatusItem
+                          return (
+                            <div className="cedar-admin-tooltip text-xs p-2 rounded-xl bg-white border border-[#EAE8E2] shadow-md space-y-0.5">
+                              <p className="font-semibold text-[#171717]">{item.label}</p>
+                              <p className="text-[#57534E]">
+                                <span className="font-bold text-[#171717]">{item.count}</span>{" "}
+                                quotation{item.count === 1 ? "" : "s"} ({item.percentage}%)
+                              </p>
+                            </div>
+                          )
+                        }}
+                      />
+                      <Bar
+                        dataKey="count"
+                        name="Quotations"
+                        radius={[8, 8, 8, 8]}
+                        maxBarSize={28}
+                        background={{ fill: "#F2F1EA" }}
+                        isAnimationActive={false}
                       >
-                        <div className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="h-2 w-2 rounded-full shrink-0"
-                              style={{ backgroundColor: item.color }}
-                            />
-                            <span className="font-medium text-[#171717] truncate">
-                              {item.label}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="font-semibold text-[#171717]">
-                              {item.count}
-                            </span>
-                            <span className="text-[11px] font-medium text-[#77736D] px-1.5 py-0.5 rounded-md bg-white border border-[#EAE8E2]">
-                              {item.percentage}%
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Restrained Progress Bar */}
-                        <div className="h-1.5 w-full rounded-full bg-[#EAE8E2] overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-500 ease-out"
-                            style={{
-                              width: `${widthPct}%`,
-                              backgroundColor: item.color,
-                            }}
+                        <LabelList
+                          dataKey="count"
+                          position="top"
+                          fill="#171717"
+                          fontSize={11}
+                          fontWeight={600}
+                          offset={6}
+                        />
+                        {pipelineData.map((_, index) => (
+                          <Cell
+                            key={`pipe-cell-${index}`}
+                            fill={`url(#${gradientId}-pipe-${index})`}
                           />
-                        </div>
-                      </div>
-                    )
-                  })}
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
               )
             }
@@ -265,6 +304,21 @@ export function ChartCard02({
                   <div className="relative w-full h-[160px] flex items-center justify-center">
                     <ResponsiveContainer width="100%" height="100%">
                       <PieChart>
+                        <defs>
+                          {chartData.map((entry, index) => (
+                            <linearGradient
+                              key={`gauge-grad-${index}`}
+                              id={`${gradientId}-gauge-${index}`}
+                              x1="0"
+                              y1="0"
+                              x2="1"
+                              y2="1"
+                            >
+                              <stop offset="0%" stopColor={entry.color} stopOpacity={1} />
+                              <stop offset="100%" stopColor={entry.color} stopOpacity={0.78} />
+                            </linearGradient>
+                          ))}
+                        </defs>
                         <Tooltip content={<ChartTooltip suffix=" quotations" />} />
                         <Pie
                           data={chartData}
@@ -281,8 +335,11 @@ export function ChartCard02({
                           strokeWidth={2}
                           isAnimationActive={false}
                         >
-                          {chartData.map((entry, index) => (
-                            <Cell key={`gauge-${index}`} fill={entry.color} />
+                          {chartData.map((_, index) => (
+                            <Cell
+                              key={`gauge-${index}`}
+                              fill={`url(#${gradientId}-gauge-${index})`}
+                            />
                           ))}
                         </Pie>
                       </PieChart>
@@ -335,8 +392,9 @@ export function ChartCard02({
                   >
                     <defs>
                       <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#1E7E55" stopOpacity={0.35} />
-                        <stop offset="90%" stopColor="#1E7E55" stopOpacity={0.02} />
+                        <stop offset="0%" stopColor="#27865A" stopOpacity={0.34} />
+                        <stop offset="55%" stopColor="#43A778" stopOpacity={0.14} />
+                        <stop offset="95%" stopColor="#27865A" stopOpacity={0.01} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
@@ -453,7 +511,7 @@ export function ChartCard02({
                             )}
                             style={{
                               width: `${pct}%`,
-                              backgroundColor: cat.color,
+                              background: `linear-gradient(180deg, ${cat.color} 0%, ${cat.color}CC 100%)`,
                             }}
                             title={`${cat.name}: ${cat.value} items (${Math.round((cat.value / (totalItems || 1)) * 100)}%)`}
                           />
@@ -510,6 +568,12 @@ export function ChartCard02({
                 <div className="w-full h-[240px] flex items-center justify-center">
                   <ResponsiveContainer width="100%" height="100%">
                     <RadarChart cx="50%" cy="50%" outerRadius={70} data={radarData}>
+                      <defs>
+                        <radialGradient id={`${gradientId}-radar`} cx="50%" cy="50%" r="50%">
+                          <stop offset="0%" stopColor="#F39A68" stopOpacity={0.22} />
+                          <stop offset="100%" stopColor="#E85D2A" stopOpacity={0.45} />
+                        </radialGradient>
+                      </defs>
                       <PolarGrid stroke="#EAE8E2" />
                       <PolarAngleAxis
                         dataKey="name"
@@ -518,9 +582,10 @@ export function ChartCard02({
                       <Radar
                         name="Active Models"
                         dataKey="value"
-                        stroke="#E85A24"
-                        fill="#E85A24"
-                        fillOpacity={0.35}
+                        stroke="#E85D2A"
+                        strokeWidth={2}
+                        fill={`url(#${gradientId}-radar)`}
+                        fillOpacity={1}
                         isAnimationActive={false}
                       />
                       <Tooltip content={<ChartTooltip />} />

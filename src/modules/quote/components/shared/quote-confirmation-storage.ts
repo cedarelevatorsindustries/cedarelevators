@@ -48,9 +48,9 @@ export function maskEmailAddress(email?: string | null): string {
 }
 
 export function formatIndiaDate(iso?: string | null): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '—'
+  if (Number.isNaN(date.getTime())) return '-'
   return date.toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',
@@ -59,9 +59,9 @@ export function formatIndiaDate(iso?: string | null): string {
 }
 
 export function formatIndiaDateTime(iso?: string | null): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return '—'
+  if (Number.isNaN(date.getTime())) return '-'
   return date.toLocaleString('en-IN', {
     day: '2-digit',
     month: 'short',

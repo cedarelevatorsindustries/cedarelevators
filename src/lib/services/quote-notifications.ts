@@ -58,6 +58,36 @@ export async function dispatchQuoteNotification(params: DispatchParams): Promise
   const supabase = createAdminClient()
 
   try {
+    // 0. Check Admin Notification Preference Toggles
+    const { data: notifPrefs } = await supabase
+      .from('store_settings')
+      .select(
+        'notify_customer_quote_confirmation, notify_admin_new_quote, notify_customer_quote_issued'
+      )
+      .limit(1)
+      .maybeSingle()
+
+    if (notifPrefs) {
+      if (
+        params.eventType === 'customer_submission_confirmation' &&
+        notifPrefs.notify_customer_quote_confirmation === false
+      ) {
+        return { success: true, skipped: true }
+      }
+      if (
+        params.eventType === 'admin_new_quote_alert' &&
+        notifPrefs.notify_admin_new_quote === false
+      ) {
+        return { success: true, skipped: true }
+      }
+      if (
+        params.eventType === 'customer_quote_issued' &&
+        notifPrefs.notify_customer_quote_issued === false
+      ) {
+        return { success: true, skipped: true }
+      }
+    }
+
     // 1. Dedupe check (prevent duplicate sends on double-clicks / retries)
     const { data: existing } = await supabase
       .from('quote_notifications')

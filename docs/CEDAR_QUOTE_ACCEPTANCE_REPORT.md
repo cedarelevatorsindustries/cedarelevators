@@ -1,4 +1,4 @@
-# Cedar Elevators — Quotation Module Acceptance Report
+# Cedar Elevators - Quotation Module Acceptance Report
 
 **Date:** 2026-11-25  
 **Target:** Unified Guest-First Phase 1 Quotation System  
@@ -32,7 +32,7 @@
   - `POST /api/quotes/track/verify` with invalid OTP -> `401`
 - **PDF Rendering:** Confirmed `public/logo/cedarelevators.png` exists and `jspdf` + `jspdf-autotable` produces valid `%PDF-` buffers.
 
-### Implemented — Requires Manual / Live Credential E2E Walkthrough
+### Implemented - Requires Manual / Live Credential E2E Walkthrough
 The following end-to-end stateful flows are implemented, compiled cleanly, and wired to the live Supabase & Resend architecture, and should be executed once with a real admin login and real test email inbox to verify external delivery:
 1. Full browser submit of General, Single-Product, and Quote List Bulk quotation (`POST /api/quotes` -> `create_quote_atomic` -> `/quotes/success` -> Resend customer confirmation & admin alert emails).
 2. Admin login on `/admin/quotes/[id]` -> pricing save -> PDF preview -> **Issue Quotation** (uploads to private `quote-documents` bucket, creates `quote_revisions` Rev 1, updates status to `quoted`, sends issued email) -> **Reissue Revision 2** -> **Reject Quotation**.

@@ -47,12 +47,6 @@ export default function GeneralSettingsPage() {
     return (
         <Tier2Guard userRole={profile.role}>
             <div className="max-w-full">
-                <div className="mb-8">
-                    <h1 className="text-2xl font-semibold text-gray-900">General</h1>
-                    <p className="text-gray-500 mt-1">
-                        Store identity & contact information
-                    </p>
-                </div>
                 <GeneralSettingsForm />
             </div>
         </Tier2Guard>

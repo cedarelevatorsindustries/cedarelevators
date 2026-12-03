@@ -1,12 +1,12 @@
-# Cedar Elevators — Storefront Quotation Experience Implementation Report
+# Cedar Elevators - Storefront Quotation Experience Implementation Report
 
 ## 1. Overview
 
 This document summarizes the UI/UX redesign and integration completed across Cedar Elevators' three customer-facing quotation routes:
 
-1. `/quotes/new` — Request a Quotation
-2. `/quotes/success` — Submission Confirmation
-3. `/quotes/track` (including `/quotes/track/verify`, `/quotes/track/[id]`, and `/quotes/view/[token]`) — Guest Quotation Tracking, Email Verification, and History
+1. `/quotes/new` - Request a Quotation
+2. `/quotes/success` - Submission Confirmation
+3. `/quotes/track` (including `/quotes/track/verify`, `/quotes/track/[id]`, and `/quotes/view/[token]`) - Guest Quotation Tracking, Email Verification, and History
 
 All improvements preserve the existing Next.js 16 / React 19 / TypeScript / Tailwind CSS architecture, storefront header/footer, catalog, Quote List (`/wishlist`), and unified Supabase-backed quotation APIs without introducing new UI libraries or customer authentication providers.
 
@@ -48,10 +48,10 @@ Located under `src/modules/quote/components/shared/`:
 ## 4. Route-by-Route Summary
 
 ### A. `/quotes/new` (`QuoteForm`, `QuoteItemsInput`, `QuoteSelect`)
-- **Section 01 — Products:** Zero products added by default unless prefilled via Quote List (`?from=quote-list`) or PDP query params (`?productId=...&variantId=...&quantity=...`). Clean empty state (`"No products added yet"`) with an `"Add Product"` action. Selecting or changing to an existing `(product_id, variant_id)` merges quantities cleanly rather than creating duplicate rows, while keeping different variants as distinct items.
-- **Section 02 — Your Information:** Responsive 2-column grid (`Full Name *`, `Phone Number *`, `Email Address *`, `Company / Organization`, optional `GSTIN`). Company name dynamically marks required (`* Required when requesting 2 or more products`) based on distinct `product_id` count `>= 2`.
-- **Section 03 — Project Information:** Dedicated optional `Project Name` and `Project Location` section.
-- **Section 04 — Additional Requirements:** `1,000`-character notes textarea with live `X / 1,000` counter.
+- **Section 01 - Products:** Zero products added by default unless prefilled via Quote List (`?from=quote-list`) or PDP query params (`?productId=...&variantId=...&quantity=...`). Clean empty state (`"No products added yet"`) with an `"Add Product"` action. Selecting or changing to an existing `(product_id, variant_id)` merges quantities cleanly rather than creating duplicate rows, while keeping different variants as distinct items.
+- **Section 02 - Your Information:** Responsive 2-column grid (`Full Name *`, `Phone Number *`, `Email Address *`, `Company / Organization`, optional `GSTIN`). Company name dynamically marks required (`* Required when requesting 2 or more products`) based on distinct `product_id` count `>= 2`.
+- **Section 03 - Project Information:** Dedicated optional `Project Name` and `Project Location` section.
+- **Section 04 - Additional Requirements:** `1,000`-character notes textarea with live `X / 1,000` counter.
 - **Accessibility & Error Recovery:** Inline `role="alert"` errors, `aria-invalid`/`aria-describedby` bindings, focus transfer to the first invalid field (`shouldFocusError` + `setFocus` mapping server `400` field errors), single-submit lock, and a dedicated mobile sticky CTA bar (`pb-[calc(0.75rem+env(safe-area-inset-bottom))]`).
 
 ### B. `/quotes/success` (`QuoteConfirmationPage`)

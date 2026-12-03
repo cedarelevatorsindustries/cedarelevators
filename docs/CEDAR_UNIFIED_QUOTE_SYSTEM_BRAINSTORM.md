@@ -1,4 +1,4 @@
-# Cedar Elevators — Unified Quotation System Brainstorm & Decision Document
+# Cedar Elevators - Unified Quotation System Brainstorm & Decision Document
 
 **Date:** 2026-11-25  
 **Status:** Proposal for Architecture Review & Business Sign-Off (No Code Implemented)

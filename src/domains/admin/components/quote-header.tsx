@@ -228,14 +228,14 @@ export function QuoteHeader({
             <XCircle className="w-4 h-4 text-red-600 shrink-0" />
             <span>
               <strong>Request Rejected</strong>
-              {quote.rejected_reason ? ` — ${quote.rejected_reason}` : ''}
+              {quote.rejected_reason ? ` - ${quote.rejected_reason}` : ''}
             </span>
           </div>
         ) : isExpired ? (
           <div className="rounded-lg bg-gray-100 border border-gray-200 px-4 py-2.5 flex items-center gap-2 text-xs sm:text-sm text-gray-700">
             <AlertCircle className="w-4 h-4 text-gray-600 shrink-0" />
             <span>
-              <strong>Quotation Expired</strong> — validity period elapsed
+              <strong>Quotation Expired</strong> - validity period elapsed
               {quote.valid_until ? ` on ${format(new Date(quote.valid_until), 'dd MMM yyyy')}` : ''}.
             </span>
           </div>
@@ -244,23 +244,21 @@ export function QuoteHeader({
             {stages.map((stage, index) => (
               <div
                 key={stage.label}
-                className={`rounded-lg border px-3 py-2 flex items-center gap-2 text-xs ${
-                  stage.state === 'done'
+                className={`rounded-lg border px-3 py-2 flex items-center gap-2 text-xs ${stage.state === 'done'
                     ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800'
                     : stage.state === 'current'
                       ? 'bg-orange-50/70 border-orange-300 text-orange-800 font-medium'
                       : 'bg-gray-50 border-gray-200 text-gray-500'
-                }`}
+                  }`}
               >
                 {stage.state === 'done' ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 ) : (
                   <span
-                    className={`w-4 h-4 rounded-full text-[10px] inline-flex items-center justify-center shrink-0 tabular-nums ${
-                      stage.state === 'current'
+                    className={`w-4 h-4 rounded-full text-[10px] inline-flex items-center justify-center shrink-0 tabular-nums ${stage.state === 'current'
                         ? 'bg-orange-600 text-white'
                         : 'bg-gray-200 text-gray-600'
-                    }`}
+                      }`}
                   >
                     {index + 1}
                   </span>

@@ -1,4 +1,4 @@
-# Cedar Elevators — Phase 1 Quotation Implementation Audit
+# Cedar Elevators - Phase 1 Quotation Implementation Audit
 
 **Audit Date:** 2026-11-25
 

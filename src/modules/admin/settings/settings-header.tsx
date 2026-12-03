@@ -1,82 +1,70 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
-import { Bell, Save, Menu } from "lucide-react"
-import { useSettings } from "@/modules/admin/settings/settings-context"
-import { toast } from "sonner"
+import { usePathname } from "next/navigation"
+import { Settings } from "lucide-react"
 
-interface SettingsHeaderProps {
-  sidebarCollapsed: boolean
-  onToggleSidebar: () => void
-  mobileMenuOpen: boolean
-  onToggleMobileMenu: () => void
+function getSectionMeta(pathname: string): { title: string; description: string } {
+  if (pathname === "/admin/settings/users") {
+    return {
+      title: "Team & Access",
+      description: "Manage administrator directory, employee invitations, and access roles.",
+    }
+  }
+  if (
+    pathname.startsWith("/admin/settings/website") ||
+    pathname.startsWith("/admin/settings/cms") ||
+    pathname === "/admin/settings/promotion"
+  ) {
+    return {
+      title: "Website",
+      description: "Edit public informational pages and centralized footer social links.",
+    }
+  }
+  if (pathname === "/admin/settings/email") {
+    return {
+      title: "Email & Notifications",
+      description: "Configure transactional email identity and quotation alert preferences.",
+    }
+  }
+  if (pathname === "/admin/settings/profile") {
+    return {
+      title: "My Account",
+      description: "Manage your personal administrator profile and account password.",
+    }
+  }
+  return {
+    title: "General",
+    description: "Manage store contact details and public product price visibility.",
+  }
 }
 
-export function SettingsHeader({
-  sidebarCollapsed,
-  onToggleSidebar,
-  mobileMenuOpen,
-  onToggleMobileMenu
-}: SettingsHeaderProps) {
-  const { triggerSave, isSaving } = useSettings()
+export function SettingsHeader() {
+  const pathname = usePathname()
+
+  // Team & Access renders its own dedicated page header with the Invite Employee CTA
+  if (pathname === "/admin/settings/users") {
+    return null
+  }
+
+  const { title, description } = getSectionMeta(pathname)
 
   return (
-    <header className="px-4 lg:px-6 py-3 lg:py-4 flex-shrink-0">
-      <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center space-x-3 lg:space-x-4 min-w-0 flex-1">
-          {/* Mobile Menu Toggle */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-9 w-9 rounded-lg hover:bg-black/5 lg:hidden"
-            style={{ color: "#77736D" }}
-            onClick={onToggleMobileMenu}
-          >
-            <Menu className="h-4 w-4" />
-          </Button>
-
-          {/* Desktop Sidebar Toggle */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="hidden lg:flex h-9 w-9 rounded-lg hover:bg-black/5"
-            style={{ color: "#77736D" }}
-            onClick={onToggleSidebar}
-          >
-            <Menu className="h-4 w-4" />
-          </Button>
-
-          <div className="min-w-0 flex-1">
-            <h2 className="text-base lg:text-lg font-semibold truncate" style={{ color: "#171717" }}>
-              Store Configuration
-            </h2>
-            <p className="text-xs mt-0.5 truncate hidden sm:block" style={{ color: "#77736D" }}>
-              Manage your store settings and preferences
-            </p>
-          </div>
+    <header className="pb-5 sm:pb-6 flex-shrink-0 border-b border-[#EAE8E2]">
+      <div className="flex items-center justify-between gap-4 min-w-0">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-[#171717] leading-tight truncate">
+            {title}
+          </h1>
+          <p className="text-xs sm:text-sm text-[#6B6760] mt-1.5 leading-relaxed">
+            {description}
+          </p>
         </div>
 
-        <div className="flex items-center space-x-2 lg:space-x-3 flex-shrink-0">
-          <button
-            type="button"
-            className="cedar-admin-btn-compact hidden md:inline-flex"
-            onClick={async () => {
-              const promise = triggerSave()
-              toast.promise(promise, {
-                loading: 'Saving changes...',
-                success: 'All changes saved successfully',
-                error: 'Failed to save changes'
-              })
-              await promise
-            }}
-            disabled={isSaving}
-          >
-            <Save className="mr-2 h-3.5 w-3.5 lg:h-4 lg:w-4" />
-            <span className="hidden lg:inline">{isSaving ? "Saving..." : "Save All Changes"}</span>
-            <span className="lg:hidden">{isSaving ? "Saving..." : "Save"}</span>
-          </button>
-
-
+        <div className="inline-flex items-center gap-2 shrink-0 text-[#8E8B85]">
+          <Settings className="h-5 w-5 text-[#E85A24] shrink-0" />
+          <span className="text-xl sm:text-2xl font-semibold tracking-tight leading-tight">
+            Settings
+          </span>
         </div>
       </div>
     </header>

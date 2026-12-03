@@ -1,4 +1,4 @@
-# Cedar Elevators — Filter System Audit
+# Cedar Elevators - Filter System Audit
 
 ## 1. Discovery Summary
 

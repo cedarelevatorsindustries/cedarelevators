@@ -695,8 +695,8 @@ export async function sendQuoteSubmissionConfirmationEmail(
     const itemsRows =
       data.items.length > 0
         ? data.items
-            .map(
-              (item) => `
+          .map(
+            (item) => `
               <tr>
                 <td style="padding: 10px 12px; border-bottom: 1px solid #e5e7eb; font-size: 14px; color: #111827;">
                   ${escapeHtml(item.product_name)}${item.variant_title ? `<br><span style="font-size: 12px; color: #6b7280;">Variant: ${escapeHtml(item.variant_title)}</span>` : ''}
@@ -705,11 +705,11 @@ export async function sendQuoteSubmissionConfirmationEmail(
                   ${item.quantity}
                 </td>
               </tr>`
-            )
-            .join('')
+          )
+          .join('')
         : `<tr><td colspan="2" style="padding: 12px; font-size: 14px; color: #4b5563;">General elevator component / project enquiry</td></tr>`
 
-    const subject = `We received your quotation request — ${data.quoteNumber}`
+    const subject = `We received your quotation request - ${data.quoteNumber}`
 
     const { data: result, error } = await resend.emails.send({
       from: FROM_EMAIL,
@@ -810,7 +810,7 @@ export async function sendAdminNewQuoteAlertEmail(
     const { data: result, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to,
-      subject: `New Quotation Request — ${data.quoteNumber} (${requestLabel})`,
+      subject: `New Quotation Request - ${data.quoteNumber} (${requestLabel})`,
       html: `
         <!DOCTYPE html>
         <html>
@@ -877,7 +877,7 @@ export async function sendQuoteIssuedEmail(
     }
 
     const revLabel = data.revisionNumber > 1 ? ` (Revision ${data.revisionNumber})` : ''
-    const subject = `Your Cedar Elevators quotation is ready — ${data.quoteNumber}`
+    const subject = `Your Cedar Elevators quotation is ready - ${data.quoteNumber}`
 
     const { data: result, error } = await resend.emails.send({
       from: FROM_EMAIL,
@@ -905,14 +905,13 @@ export async function sendQuoteIssuedEmail(
                 <p style="margin: 0; font-size: 16px; color: #111827;"><strong>Quoted Amount:</strong> <span style="color: #ea580c; font-weight: 700;">${escapeHtml(data.grandTotalFormatted)}</span></p>
               </div>
 
-              ${
-                data.adminMessage
-                  ? `<div style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 14px; margin: 18px 0;">
+              ${data.adminMessage
+          ? `<div style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 14px; margin: 18px 0;">
                       <p style="margin: 0 0 4px 0; font-size: 13px; font-weight: 700; color: #1e40af;">Message from Cedar Elevators:</p>
                       <p style="margin: 0; font-size: 14px; color: #1e3a8a;">${escapeHtml(data.adminMessage)}</p>
                     </div>`
-                  : ''
-              }
+          : ''
+        }
 
               <div style="text-align: center; margin: 28px 0;">
                 <a href="${escapeHtml(data.viewUrl)}" style="display: inline-block; background-color: #ea580c; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; margin: 4px;">

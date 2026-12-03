@@ -9,6 +9,7 @@ import { useState, useEffect } from "react"
 import { useWishlist } from "@/lib/hooks/use-wishlist"
 import { useRecentlyViewed } from "@/hooks/use-recently-viewed"
 import { useRouter } from "next/navigation"
+import { usePriceVisibility } from "@/lib/hooks/use-price-visibility"
 
 interface ProductCardProps {
   product: Product
@@ -25,6 +26,7 @@ export default function ProductCard({
   const { isInWishlist, toggleItem } = useWishlist()
   const { trackView } = useRecentlyViewed()
   const router = useRouter()
+  const { showPrices, hiddenMessage } = usePriceVisibility()
 
   const [mounted, setMounted] = useState(false)
   useEffect(() => {
@@ -223,7 +225,7 @@ export default function ProductCard({
           </Link>
 
           {/* Price Section - With MRP and Discount */}
-          {formattedPrice ? (
+          {showPrices && formattedPrice ? (
             // Show Price with MRP and Discount
             <div className="py-0.5">
               <div className="flex items-center gap-1 flex-wrap">
@@ -243,7 +245,9 @@ export default function ProductCard({
             // Price on Request
             <div className="py-0.5">
               <p className="text-xs font-medium text-orange-600">Price on request</p>
-              <p className="text-[10px] text-gray-500">Request quote for pricing</p>
+              <p className="text-[10px] text-gray-500 line-clamp-1">
+                {!showPrices ? hiddenMessage : "Request quote for pricing"}
+              </p>
             </div>
           )}
 
@@ -336,7 +340,7 @@ export default function ProductCard({
           <div className="flex items-center justify-between gap-2 mt-auto pt-1">
             {/* Price Display with MRP and Discount */}
             <div className="flex flex-col">
-              {formattedPrice ? (
+              {showPrices && formattedPrice ? (
                 <div className="flex items-center gap-1 flex-wrap">
                   <span className="text-sm font-bold text-gray-900">{formattedPrice}</span>
                   {formattedMRP && (
@@ -438,7 +442,7 @@ export default function ProductCard({
         </Link>
 
         {/* Price Section */}
-        {formattedPrice ? (
+        {showPrices && formattedPrice ? (
           // Show Price with MRP and Discount
           <div className="py-1.5">
             <div className="flex items-center gap-2 flex-wrap">
@@ -458,7 +462,9 @@ export default function ProductCard({
           // Price on Request
           <div className="py-1.5 space-y-1">
             <p className="type-body-sm text-orange-600">Price on request</p>
-            <p className="type-label text-gray-500">Request quote for pricing</p>
+            <p className="type-label text-gray-500 line-clamp-1">
+              {!showPrices ? hiddenMessage : "Request quote for pricing"}
+            </p>
           </div>
         )}
 

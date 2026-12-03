@@ -1,7 +1,7 @@
 'use server'
 
 import { createServerSupabase } from '@/lib/supabase/server'
-import { requireAdmin, type AdminUserRecord } from '@/lib/auth/require-admin'
+import { requireAdmin, requirePermission, type AdminUserRecord } from '@/lib/auth/require-admin'
 import { createClient } from '@supabase/supabase-js'
 import {
     getAdminProfile,
@@ -28,8 +28,10 @@ import {
     getAdminInvites,
     acceptInvite,
     verifyInviteToken,
-    deleteAdminUser
+    deleteAdminUser,
+    updateAdminRole
 } from '@/lib/admin-auth-server'
+import { logActivity } from '@/lib/admin/activity-log'
 import { revalidatePath } from 'next/cache'
 
 /**
@@ -332,33 +334,19 @@ export async function createAdminUserAction(
 }
 
 /**
- * Approve Admin User Action
+ * Approve / Reactivate Admin User Action
  */
 export async function approveAdminAction(userId: string) {
     try {
-        const supabase = await createServerSupabase()
-
-        // Get current user
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
-
-        if (authError || !user) {
+        const authCheck = await requireAdmin('super_admin')
+        if (!authCheck.authorized) {
             return {
                 success: false,
-                error: 'Not authenticated.'
+                error: authCheck.error || 'Only super admins can approve or reactivate admin users.'
             }
         }
 
-        // Check if current user is super admin
-        const isSuperAdminUser = await isSuperAdmin(user.id)
-
-        if (!isSuperAdminUser) {
-            return {
-                success: false,
-                error: 'Only super admins can approve admin users.'
-            }
-        }
-
-        const result = await approveAdminUser(userId, user.id)
+        const result = await approveAdminUser(userId, authCheck.adminUser.user_id)
 
         if (!result.success) {
             return {
@@ -367,11 +355,20 @@ export async function approveAdminAction(userId: string) {
             }
         }
 
+        await logActivity({
+            admin_id: authCheck.adminUser.user_id,
+            admin_email: authCheck.adminUser.email,
+            action: 'account_reactivated',
+            resource_type: 'user',
+            resource_id: userId,
+            details: { target_user_id: userId }
+        })
+
         revalidatePath('/admin/settings/users')
 
         return {
             success: true,
-            message: 'Admin user approved successfully.'
+            message: 'Employee account activated successfully.'
         }
     } catch (error: any) {
         console.error('Approve admin error:', error)
@@ -383,37 +380,23 @@ export async function approveAdminAction(userId: string) {
 }
 
 /**
- * Revoke Admin Access Action
+ * Revoke / Deactivate Admin Access Action
  */
 export async function revokeAdminAction(userId: string) {
     try {
-        const supabase = await createServerSupabase()
-
-        // Get current user
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
-
-        if (authError || !user) {
+        const authCheck = await requireAdmin('super_admin')
+        if (!authCheck.authorized) {
             return {
                 success: false,
-                error: 'Not authenticated.'
+                error: authCheck.error || 'Only super admins can deactivate admin access.'
             }
         }
 
-        // Check if current user is super admin
-        const isSuperAdminUser = await isSuperAdmin(user.id)
-
-        if (!isSuperAdminUser) {
+        // Prevent self-deactivation
+        if (authCheck.adminUser.user_id === userId) {
             return {
                 success: false,
-                error: 'Only super admins can revoke admin access.'
-            }
-        }
-
-        // Prevent self-revocation
-        if (user.id === userId) {
-            return {
-                success: false,
-                error: 'You cannot revoke your own access.'
+                error: 'You cannot deactivate your own account.'
             }
         }
 
@@ -426,14 +409,80 @@ export async function revokeAdminAction(userId: string) {
             }
         }
 
+        await logActivity({
+            admin_id: authCheck.adminUser.user_id,
+            admin_email: authCheck.adminUser.email,
+            action: 'account_deactivated',
+            resource_type: 'user',
+            resource_id: userId,
+            details: { target_user_id: userId }
+        })
+
         revalidatePath('/admin/settings/users')
 
         return {
             success: true,
-            message: 'Admin access revoked successfully.'
+            message: 'Employee account deactivated successfully.'
         }
     } catch (error: any) {
         console.error('Revoke admin error:', error)
+        return {
+            success: false,
+            error: 'An unexpected error occurred.'
+        }
+    }
+}
+
+/**
+ * Update Admin Role Action
+ */
+export async function updateAdminRoleAction(userId: string, newRole: AdminRole) {
+    try {
+        const authCheck = await requireAdmin('super_admin')
+        if (!authCheck.authorized) {
+            return {
+                success: false,
+                error: authCheck.error || 'Only super admins can change employee roles.'
+            }
+        }
+
+        if (authCheck.adminUser.user_id === userId && newRole !== 'super_admin') {
+            return {
+                success: false,
+                error: 'You cannot demote your own Super Admin account.'
+            }
+        }
+
+        const result = await updateAdminRole(userId, newRole)
+
+        if (!result.success) {
+            return {
+                success: false,
+                error: result.error
+            }
+        }
+
+        await logActivity({
+            admin_id: authCheck.adminUser.user_id,
+            admin_email: authCheck.adminUser.email,
+            action: 'role_changed',
+            resource_type: 'user',
+            resource_id: userId,
+            details: {
+                target_user_id: userId,
+                previous_role: result.previousRole,
+                new_role: newRole
+            }
+        })
+
+        revalidatePath('/admin/settings/users')
+
+        return {
+            success: true,
+            message: 'Employee role updated successfully.'
+        }
+    } catch (error: any) {
+        console.error('Update admin role error:', error)
         return {
             success: false,
             error: 'An unexpected error occurred.'
@@ -675,12 +724,12 @@ export async function updateAdminProfileAction(
     data: { display_name?: string; avatar_url?: string }
 ) {
     try {
-        const admin = await getCurrentAdminAction()
-        if (!admin.success || !admin.user) {
-            return { success: false, error: 'Not authenticated' }
+        const authCheck = await requireAdmin('staff')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error || 'Not authenticated' }
         }
 
-        const result = await updateAdminProfile(admin.user.id, data)
+        const result = await updateAdminProfile(authCheck.adminUser.user_id, data)
         if (!result.success) {
             return { success: false, error: result.error }
         }
@@ -700,9 +749,9 @@ export async function uploadAdminAvatarAction(formData: FormData) {
         const file = formData.get('file') as File
         if (!file) return { success: false, error: 'No file uploaded' }
 
-        const admin = await getCurrentAdminAction()
-        if (!admin.success || !admin.user) {
-            return { success: false, error: 'Not authenticated' }
+        const authCheck = await requireAdmin('staff')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error || 'Not authenticated' }
         }
 
         const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
@@ -710,7 +759,7 @@ export async function uploadAdminAvatarAction(formData: FormData) {
         const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
 
         const fileExt = file.name.split('.').pop()
-        const fileName = `${admin.user.id}-${Date.now()}.${fileExt}`
+        const fileName = `${authCheck.adminUser.user_id}-${Date.now()}.${fileExt}`
         const filePath = `${fileName}`
 
         const { error: uploadError } = await supabaseAdmin
@@ -738,14 +787,13 @@ export async function uploadAdminAvatarAction(formData: FormData) {
 
 /**
  * Get Admin Users List Action
+ * Enforces team.view permission (Super Admin or delegated viewer)
  */
 export async function getAdminUsersAction() {
     try {
-        const supabase = await createServerSupabase()
-        const { data: { user }, error: authError } = await supabase.auth.getUser()
-
-        if (authError || !user) {
-            return { success: false, error: 'Not authenticated' }
+        const authCheck = await requirePermission('team.view')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error || 'Unauthorized to view employee directory' }
         }
 
         return await getAdminUsers()
@@ -760,28 +808,48 @@ export async function getAdminUsersAction() {
 
 /**
  * Invite Admin User Action
+ * Enforces team.invite permission and server-side assignable role scope
  */
 export async function inviteAdminUserAction(
     email: string,
-    role: AdminRole
+    roleSlug: string,
+    fullName?: string
 ) {
     try {
-        const admin = await getCurrentAdminAction()
-        if (!admin.success || !admin.user) return { success: false, error: 'Not authenticated' }
+        const authCheck = await requirePermission('team.invite')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error || 'You do not have permission to invite employees.' }
+        }
 
-        // Only super admin and admin can invite? 
-        // Logic: Super Admin can invite anyone. Admin can invite Manager/Staff.
-        // For now, let's restrict to Super Admin for safety, or check hierarchy.
-        // Let's implement hierarchy check:
-        const isSuper = admin.profile?.role === 'super_admin'
+        if (!roleSlug || roleSlug === 'super_admin' || roleSlug === 'staff') {
+            return { success: false, error: 'Selected role cannot be assigned through invitations.' }
+        }
 
-        // As per user request: "Admin: Full product... Cannot manage admin users" 
-        // So ONLY Super Admin can invite.
-        if (!isSuper) return { success: false, error: 'Only Super Admins can invite users.' }
+        const allowedRoles = authCheck.access.assignableRoleSlugs || []
+        if (!allowedRoles.includes(roleSlug)) {
+            return {
+                success: false,
+                error: 'Forbidden: Selected role is outside your permitted invitation scope.'
+            }
+        }
 
-        const result = await createAdminInvite(email, role, admin.user.id)
+        const result = await createAdminInvite(email, roleSlug, authCheck.adminUser.user_id)
 
         if (result.success) {
+            await logActivity({
+                admin_id: authCheck.adminUser.user_id,
+                admin_email: authCheck.adminUser.email,
+                action: 'invite_created',
+                resource_type: 'user',
+                resource_id: result.invite?.id,
+                details: {
+                    invited_email: email.trim().toLowerCase(),
+                    invited_name: fullName?.trim() || null,
+                    role: roleSlug,
+                    delegated: !authCheck.access.isSuperAdmin,
+                    email_sent: result.emailSent ?? false
+                }
+            })
             revalidatePath('/admin/settings/users')
         }
 
@@ -793,19 +861,39 @@ export async function inviteAdminUserAction(
 
 /**
  * Get Admin Invites Action
+ * Enforces team.invites.manage or team.invite permission
  */
 export async function getAdminInvitesAction() {
     try {
-        const admin = await getCurrentAdminAction()
-        if (!admin.success || !admin.user) return { success: false, error: 'Not authenticated' }
+        const authCheck = await requireAdmin('staff')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error || 'Not authenticated' }
+        }
 
-        // Only Super Admin can view invites? Or maybe let admins see them?
-        // Let's stick to Super Admin for user management as per rules.
-        if (admin.profile?.role !== 'super_admin') {
+        const permCheck = await requirePermission('team.invites.manage')
+        const invitePermCheck = permCheck.authorized
+            ? permCheck
+            : await requirePermission('team.invite')
+
+        if (!invitePermCheck.authorized) {
             return { success: false, error: 'Unauthorized to view invites' }
         }
 
-        return await getAdminInvites()
+        const res = await getAdminInvites()
+        if (!res.success || !res.data || invitePermCheck.access.isSuperAdmin) {
+            return res
+        }
+
+        // Delegated inviters only see invitations within their assignable role scope or created by them
+        const allowedSet = new Set(invitePermCheck.access.assignableRoleSlugs)
+        const scopedInvites = res.data.filter((inv) => {
+            const targetSlug = inv.target_role_slug || inv.role
+            return (
+                inv.invited_by === invitePermCheck.adminUser.user_id ||
+                allowedSet.has(targetSlug)
+            )
+        })
+        return { success: true, data: scopedInvites }
     } catch (error: any) {
         return { success: false, error: error.message }
     }
@@ -816,16 +904,22 @@ export async function getAdminInvitesAction() {
  */
 export async function revokeAdminInviteAction(inviteId: string) {
     try {
-        const admin = await getCurrentAdminAction()
-        if (!admin.success || !admin.user) return { success: false, error: 'Not authenticated' }
-
-        if (admin.profile?.role !== 'super_admin') {
-            return { success: false, error: 'Unauthorized to revoke invites' }
+        const authCheck = await requirePermission('team.invites.manage')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error || 'Unauthorized to revoke invites' }
         }
 
         const result = await revokeAdminInvite(inviteId)
 
         if (result.success) {
+            await logActivity({
+                admin_id: authCheck.adminUser.user_id,
+                admin_email: authCheck.adminUser.email,
+                action: 'invite_revoked',
+                resource_type: 'user',
+                resource_id: inviteId,
+                details: { invited_email: result.email || null }
+            })
             revalidatePath('/admin/settings/users')
         }
 
@@ -840,16 +934,25 @@ export async function revokeAdminInviteAction(inviteId: string) {
  */
 export async function resendAdminInviteAction(inviteId: string) {
     try {
-        const admin = await getCurrentAdminAction()
-        if (!admin.success || !admin.user) return { success: false, error: 'Not authenticated' }
-
-        if (admin.profile?.role !== 'super_admin') {
-            return { success: false, error: 'Unauthorized to resend invites' }
+        const authCheck = await requirePermission('team.invites.manage')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error || 'Unauthorized to resend invites' }
         }
 
         const result = await resendAdminInvite(inviteId)
 
         if (result.success) {
+            await logActivity({
+                admin_id: authCheck.adminUser.user_id,
+                admin_email: authCheck.adminUser.email,
+                action: 'invite_resent',
+                resource_type: 'user',
+                resource_id: inviteId,
+                details: {
+                    invited_email: result.email || null,
+                    email_sent: result.emailSent ?? false
+                }
+            })
             revalidatePath('/admin/settings/users')
         }
 
@@ -877,19 +980,28 @@ export async function acceptAdminInviteAction(
 }
 
 export async function deleteAdminUserAction(userId: string) {
-    const admin = await getCurrentAdmin()
-    if (!admin?.profile || admin.profile.role !== 'super_admin') {
-        return { success: false, error: 'Unauthorized: Only Super Admins can delete users' }
+    const authCheck = await requireAdmin('super_admin')
+    if (!authCheck.authorized) {
+        return { success: false, error: authCheck.error || 'Unauthorized: Only Super Admins can remove employees' }
     }
 
-    // Prevent deleting self (just partial safety, UI should handle too)
-    if (admin.user.id === userId) {
-        return { success: false, error: 'Cannot delete your own account' }
+    if (authCheck.adminUser.user_id === userId) {
+        return { success: false, error: 'You cannot remove your own account.' }
     }
 
     try {
         const result = await deleteAdminUser(userId)
-        revalidatePath('/admin/settings/users')
+        if (result.success) {
+            await logActivity({
+                admin_id: authCheck.adminUser.user_id,
+                admin_email: authCheck.adminUser.email,
+                action: 'account_removed',
+                resource_type: 'user',
+                resource_id: userId,
+                details: { target_user_id: userId }
+            })
+            revalidatePath('/admin/settings/users')
+        }
         return result
     } catch (error: any) {
         return { success: false, error: error.message }
