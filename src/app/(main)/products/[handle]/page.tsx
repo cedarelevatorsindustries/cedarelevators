@@ -10,6 +10,7 @@ import ProductDetailPage from '@/modules/products/templates/desktop-pdp-page'
 import MobileProductDetailPage from '@/modules/products/templates/mobile-pdp-page'
 import { getProductByHandle, listProducts } from '@/lib/data/products'
 import { getProductReviews } from '@/lib/actions/reviews'
+import { getCanonicalUrl } from '@/lib/config/urls'
 
 interface ProductPageProps {
   params: Promise<{
@@ -34,12 +35,18 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     }
   }
 
+  const canonicalUrl = getCanonicalUrl(`/products/${handle}`)
+
   return {
     title: `${product.title} - Cedar Elevators | Premium Elevator Components`,
     description: product.description || '',
+    alternates: {
+      canonical: canonicalUrl,
+    },
     openGraph: {
       title: product.title || '',
       description: product.description || '',
+      url: canonicalUrl,
       images: product.thumbnail ? [product.thumbnail] : [],
       type: 'website'
     }

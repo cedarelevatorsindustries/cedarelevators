@@ -1,10 +1,14 @@
 import { Metadata } from "next"
 import { Mail, Phone, MapPin, Clock } from "lucide-react"
 import { ContactRouting } from "./contact-routing"
+import { getCanonicalUrl } from "@/lib/config/urls"
 
 export const metadata: Metadata = {
     title: "Contact Us | Cedar Elevators",
     description: "Get in touch with our team via WhatsApp, Email, or Phone.",
+    alternates: {
+        canonical: getCanonicalUrl("/contact"),
+    },
 }
 
 export default function ContactPage() {

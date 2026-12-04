@@ -3,6 +3,7 @@
 import { createServerSupabase } from '@/lib/supabase/server'
 import { requireAdmin, requirePermission, type AdminUserRecord } from '@/lib/auth/require-admin'
 import { createClient } from '@supabase/supabase-js'
+import { getAdminAuthOrigin } from '@/lib/config/urls'
 import {
     getAdminProfile,
     verifySetupKey,
@@ -241,13 +242,7 @@ export async function adminRecoveryAction(
         }
 
         // Security: Dispatch recovery link to the verified email rather than exposing raw action link in HTTP response
-        let adminOrigin = 'http://localhost:3000'
-        if (process.env.ADMIN_DOMAIN) {
-            const domain = process.env.ADMIN_DOMAIN.replace(/^https?:\/\//, '')
-            adminOrigin = `https://${domain}`
-        } else if (process.env.NEXT_PUBLIC_APP_URL) {
-            adminOrigin = process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, '')
-        }
+        const adminOrigin = getAdminAuthOrigin()
 
         const supabase = await createServerSupabase()
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
@@ -621,13 +616,7 @@ export async function adminRequestPasswordRecoveryAction(email: string) {
         }
 
         // Determine base URL dynamically based on environment configuration
-        let adminOrigin = 'http://localhost:3000'
-        if (process.env.ADMIN_DOMAIN) {
-            const domain = process.env.ADMIN_DOMAIN.replace(/^https?:\/\//, '')
-            adminOrigin = `https://${domain}`
-        } else if (process.env.NEXT_PUBLIC_APP_URL) {
-            adminOrigin = process.env.NEXT_PUBLIC_APP_URL.replace(/\/$/, '')
-        }
+        const adminOrigin = getAdminAuthOrigin()
 
         const redirectTo = `${adminOrigin}/api/admin/auth/callback?next=/admin/reset-password`
 

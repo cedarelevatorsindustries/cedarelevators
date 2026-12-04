@@ -11,7 +11,7 @@ interface FloatingActionCardProps {
 }
 
 export function FloatingActionCard({
-  whatsappNumber = "+919876543210",
+  whatsappNumber = "+918220202757",
   showSurvey = false,
   surveyUrl = "/survey"
 }: FloatingActionCardProps) {
@@ -160,7 +160,7 @@ export function FloatingActionCard({
 
 // Simplified version - Just WhatsApp and Back to Top
 export function SimpleFloatingActions({
-  whatsappNumber = "+919876543210"
+  whatsappNumber = "+918220202757"
 }: { whatsappNumber?: string }) {
   const [showBackToTop, setShowBackToTop] = useState(false)
 

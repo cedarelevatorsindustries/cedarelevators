@@ -1,5 +1,6 @@
 import { createServerSupabase } from './supabase/server'
 import { createClient } from '@supabase/supabase-js'
+import { getAdminInviteUrl } from '@/lib/config/urls'
 import { getAdminProfile, type AdminProfile, type AdminSettings, type AdminRole } from './admin-auth-client'
 import crypto from 'crypto'
 import { sendAdminInviteEmail } from './services/email'
@@ -531,15 +532,7 @@ function hashInviteToken(token: string): string {
  * Build admin invite URL consistently
  */
 function buildAdminInviteLink(token: string): string {
-    const isDev = process.env.NODE_ENV === 'development'
-    const adminUrl =
-        process.env.NEXT_PUBLIC_ADMIN_URL ||
-        (process.env.NEXT_PUBLIC_BASE_URL
-            ? `${process.env.NEXT_PUBLIC_BASE_URL.replace(/\/$/, '')}/admin`
-            : isDev
-              ? 'http://localhost:3000/admin'
-              : 'https://admin.cedarelevators.in')
-    return `${adminUrl.replace(/\/$/, '')}/invite/${token}`
+    return getAdminInviteUrl(token)
 }
 
 /**

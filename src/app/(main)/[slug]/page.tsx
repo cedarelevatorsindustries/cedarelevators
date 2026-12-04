@@ -3,6 +3,7 @@ import { getSlugFromPath } from "@/lib/utils/cms-utils"
 import { CMSEmptyState } from "@/components/ui/cms-empty-state"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
+import { getCanonicalUrl } from "@/lib/config/urls"
 
 const VALID_PATHS = [
     "/about",
@@ -34,7 +35,10 @@ export async function generateMetadata({ params }: PolicyPageProps): Promise<Met
 
     return {
         title: page.seo_title || `${page.title} | Cedar Elevator Industries`,
-        description: page.seo_description || page.hero_subtitle || `${page.title} - Cedar Elevator Industries`
+        description: page.seo_description || page.hero_subtitle || `${page.title} - Cedar Elevator Industries`,
+        alternates: {
+            canonical: getCanonicalUrl(path),
+        },
     }
 }
 

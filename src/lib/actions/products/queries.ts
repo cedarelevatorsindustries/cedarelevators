@@ -25,11 +25,78 @@ export async function getProducts(filters: ProductFilters = {}, page = 1, limit 
 async function getProductsUncached(filters: ProductFilters = {}, page = 1, limit = 20) {
     const supabase = createAdminClient()
 
+    // Resolve relation-based filters (Application, Category, Elevator Type) via junction + direct columns
+    const relationSets: Set<string>[] = []
+
+    if (filters.application_id) {
+        const [{ data: junc }, { data: direct }] = await Promise.all([
+            supabase
+                .from('product_applications')
+                .select('product_id')
+                .eq('application_id', filters.application_id),
+            supabase
+                .from('products')
+                .select('id')
+                .eq('application_id', filters.application_id),
+        ])
+        const ids = new Set<string>([
+            ...(junc?.map((r) => r.product_id) || []),
+            ...(direct?.map((r) => r.id) || []),
+        ])
+        relationSets.push(ids)
+    }
+
+    if (filters.category_id) {
+        const [{ data: junc }, { data: direct }] = await Promise.all([
+            supabase
+                .from('product_categories')
+                .select('product_id')
+                .eq('category_id', filters.category_id),
+            supabase
+                .from('products')
+                .select('id')
+                .eq('category_id', filters.category_id),
+        ])
+        const ids = new Set<string>([
+            ...(junc?.map((r) => r.product_id) || []),
+            ...(direct?.map((r) => r.id) || []),
+        ])
+        relationSets.push(ids)
+    }
+
+    if (filters.elevator_type_id) {
+        const { data: junc } = await supabase
+            .from('product_elevator_types')
+            .select('product_id')
+            .eq('elevator_type_id', filters.elevator_type_id)
+        const ids = new Set<string>(junc?.map((r) => r.product_id) || [])
+        relationSets.push(ids)
+    }
+
+    let intersectedRelationIds: string[] | null = null
+    if (relationSets.length > 0) {
+        const [first, ...rest] = relationSets
+        intersectedRelationIds = Array.from(first).filter((id) =>
+            rest.every((set) => set.has(id))
+        )
+        if (intersectedRelationIds.length === 0) {
+            return {
+                products: [] as Product[],
+                total: 0,
+                page,
+                limit,
+                totalPages: 0,
+            }
+        }
+    }
+
     let query = supabase
         .from('products')
         .select('*', { count: 'exact' })
-        .order('created_at', { ascending: false })
-        .range((page - 1) * limit, page * limit - 1)
+
+    if (intersectedRelationIds) {
+        query = query.in('id', intersectedRelationIds)
+    }
 
     if (filters.search) {
         const searchTerm = filters.search.trim()
@@ -59,6 +126,30 @@ async function getProductsUncached(filters: ProductFilters = {}, page = 1, limit
     if (filters.is_featured !== undefined) {
         query = query.eq('is_featured', filters.is_featured)
     }
+
+    switch (filters.sort) {
+        case 'name_asc':
+            query = query.order('name', { ascending: true })
+            break
+        case 'name_desc':
+            query = query.order('name', { ascending: false })
+            break
+        case 'updated_desc':
+            query = query.order('updated_at', { ascending: false })
+            break
+        case 'price_asc':
+            query = query.order('price', { ascending: true, nullsFirst: false })
+            break
+        case 'price_desc':
+            query = query.order('price', { ascending: false, nullsFirst: false })
+            break
+        case 'newest':
+        default:
+            query = query.order('created_at', { ascending: false })
+            break
+    }
+
+    query = query.range((page - 1) * limit, page * limit - 1)
 
     const { data, error, count } = await query
 

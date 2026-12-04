@@ -6,7 +6,7 @@ import { toast } from "sonner"
 export function useProducts(filters: ProductFilters = {}) {
     return useQuery({
         queryKey: ['products', filters],
-        queryFn: () => getProducts(filters, filters.page || 1),
+        queryFn: () => getProducts(filters, filters.page || 1, filters.limit || 20),
         staleTime: 1000 * 60 * 2,  // 2 minutes - product list cache
     })
 }

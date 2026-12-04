@@ -5,6 +5,7 @@ import {
   getAppBaseUrl,
   normalizeEmail,
 } from '@/lib/auth/guest-quote-auth'
+import { getAdminBaseUrl } from '@/lib/config/urls'
 import {
   dispatchQuoteNotification,
   getVerifiedCompanyConfig,
@@ -276,8 +277,7 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
   if (!isDuplicate) {
     const { storeSettings, adminRecipient } = await getVerifiedCompanyConfig()
     const baseUrl = getAppBaseUrl()
-    const adminBaseUrl =
-      process.env.NEXT_PUBLIC_ADMIN_URL?.replace(/\/+$/, '') || `${baseUrl}/admin`
+    const adminBaseUrl = getAdminBaseUrl()
     const submittedDate = new Date().toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',

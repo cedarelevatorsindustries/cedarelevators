@@ -2,6 +2,7 @@ import { Metadata } from "next"
 import { listProducts, listCategories, listApplications, listElevatorTypes } from "@/lib/data"
 import { getCollectionsWithProductsByDisplayContext } from "@/lib/actions/collections-display-context"
 import { getStoreSettings } from "@/lib/services/settings"
+import { getCanonicalUrl } from "@/lib/config/urls"
 import { CompactHero } from "@/components/home/compact-hero"
 import { HomepagePromotionBanner } from "@/components/home/homepage-promotion-banner"
 import { ShopByApplication } from "@/components/home/shop-by-application"
@@ -16,6 +17,9 @@ import { FaqAccordion } from "@/components/home/faq-accordion"
 export const metadata: Metadata = {
   title: "Cedar Elevators - Quality Elevator Components & Spare Parts",
   description: "Explore elevator components, spare parts and solutions for modern vertical transportation. Browse products by application, category, and elevator type.",
+  alternates: {
+    canonical: getCanonicalUrl("/"),
+  },
 }
 
 // Enable Incremental Static Regeneration with 1-hour revalidation

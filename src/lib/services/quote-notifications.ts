@@ -6,6 +6,7 @@ import {
   sendQuoteRejectedEmail,
 } from './email'
 import { getAppBaseUrl, issueAccessTokenForQuote } from '@/lib/auth/guest-quote-auth'
+import { getAdminBaseUrl } from '@/lib/config/urls'
 import { formatINR } from '@/lib/utils/quote-pricing'
 
 export type NotificationEventType =
@@ -273,8 +274,7 @@ export async function retryQuoteNotificationById(notificationId: string): Promis
     if (!recipient) {
       return { success: false, error: 'No admin notification email configured' }
     }
-    const adminBaseUrl =
-      process.env.NEXT_PUBLIC_ADMIN_URL?.replace(/\/+$/, '') || `${baseUrl}/admin`
+    const adminBaseUrl = getAdminBaseUrl()
     sendFn = () =>
       sendAdminNewQuoteAlertEmail(recipient, {
         quoteId: quote.id,

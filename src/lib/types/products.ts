@@ -135,10 +135,22 @@ export interface ProductFormData {
     meta_description?: string
 }
 
+export type ProductSortOption =
+    | 'newest'
+    | 'name_asc'
+    | 'name_desc'
+    | 'updated_desc'
+    | 'price_asc'
+    | 'price_desc'
+
 export interface ProductFilters {
     search?: string
     status?: ProductStatus | 'all'
     category?: string
+    application_id?: string
+    category_id?: string
+    elevator_type_id?: string
+    sort?: ProductSortOption
     is_featured?: boolean
     min_price?: number
     max_price?: number

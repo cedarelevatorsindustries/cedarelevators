@@ -7,8 +7,9 @@ import { generateOrganizationSchema, generateWebSiteSchema } from "@/lib/seo/str
 import { Toaster } from "@/components/ui/sonner"
 import { PwaInstallPrompt } from "@/components/pwa/pwa-install-prompt"
 import { QueryProvider } from "@/components/providers/query-provider"
+import { getSiteUrl } from "@/lib/config/urls"
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://cedarelevators.in'
+const SITE_URL = getSiteUrl()
 
 export const metadata: Metadata = {
   title: {
@@ -21,9 +22,6 @@ export const metadata: Metadata = {
   creator: "Cedar Elevators",
   publisher: "Cedar Elevators",
   metadataBase: new URL(SITE_URL),
-  alternates: {
-    canonical: SITE_URL,
-  },
   openGraph: {
     type: 'website',
     locale: 'en_IN',

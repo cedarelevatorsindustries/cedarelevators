@@ -8,6 +8,7 @@ import { canIssueQuoteStatus } from '@/lib/quote-state-machine'
 import { calculateQuoteTotals, formatINR } from '@/lib/utils/quote-pricing'
 import {
   generateQuotationPdfBuffer,
+  resolveQuotePdfItemThumbnails,
   uploadQuotePdfToPrivateStorage,
 } from '@/lib/services/quote-pdf'
 import {
@@ -346,15 +347,52 @@ export async function issueQuotation(
         ]
 
     // 4. Generate official PDF and verify private storage persistence BEFORE marking 'quoted'
+    const pdfItemsSnapshot = await resolveQuotePdfItemThumbnails(
+      items.length > 0
+        ? items.map((item: any, idx: number) => {
+            const calc = totals.items[idx]
+            return {
+              productName: item.product_name,
+              sku: item.variant_sku || item.product_sku || null,
+              variantTitle: item.variant_title || null,
+              specifications: item.specifications || null,
+              thumbnailUrl: item.product_thumbnail || null,
+              quantity: calc?.quantity ?? item.quantity,
+              unitPrice: calc?.unit_price ?? Number(item.unit_price || 0),
+              discountPercentage: calc?.discount_percentage ?? Number(item.discount_percentage || 0),
+              discountAmount: calc?.discount_amount ?? 0,
+              lineTotal: calc?.net_amount ?? Number(item.total_price || 0),
+            }
+          })
+        : [
+            {
+              productName: 'Custom Engineering / General Quotation',
+              sku: null,
+              variantTitle: null,
+              specifications: null,
+              thumbnailUrl: null,
+              quantity: 1,
+              unitPrice: totals.subtotal,
+              discountPercentage: 0,
+              discountAmount: 0,
+              lineTotal: totals.subtotal,
+            },
+          ]
+    )
+
     const pdfBuffer = generateQuotationPdfBuffer({
       quoteNumber: quote.quote_number,
       revisionNumber: nextRevision,
       issuedAt: issuedAt.toISOString(),
       validUntil: validUntil.toISOString(),
       currency: quote.currency || 'INR',
-      company: companySnapshot,
+      status: 'quoted',
+      company: {
+        ...companySnapshot,
+        website: storeSettings?.website_url || storeSettings?.website || null,
+      },
       customer: customerSnapshot,
-      items: itemsSnapshot,
+      items: pdfItemsSnapshot,
       subtotal: totals.subtotal,
       discountTotal: totals.discount_total,
       taxableAmount: totals.taxable_amount,

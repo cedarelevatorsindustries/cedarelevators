@@ -24,7 +24,7 @@ export default function SupportSection() {
       <MenuItem 
         icon={MessageCircle} 
         label="WhatsApp Support" 
-        href="https://wa.me/911234567890" 
+        href="https://wa.me/918220202757" 
         bgColor="bg-green-100" 
         iconColor="text-green-600" 
       />

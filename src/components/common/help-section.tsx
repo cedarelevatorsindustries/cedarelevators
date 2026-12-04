@@ -40,7 +40,7 @@ export default function HelpSection({
       hoverColor: "hover:bg-green-100"
     },
     ...(showWhatsApp ? [{
-      href: "https://wa.me/911234567890",
+      href: "https://wa.me/918220202757",
       icon: MessageCircle,
       label: "WhatsApp Support",
       description: "Chat with us instantly",

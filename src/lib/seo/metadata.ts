@@ -4,9 +4,10 @@
  */
 
 import { Metadata } from 'next'
+import { getSiteUrl, getCanonicalUrl } from '@/lib/config/urls'
 
 const SITE_NAME = 'Cedar Elevators'
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://cedarelevators.in'
+const SITE_URL = getSiteUrl()
 const SITE_DESCRIPTION = "Quality elevator components and parts for maintenance, repair, and installation. Shop safety gear, controllers, door systems, and more."
 
 export interface SEOConfig {
@@ -108,7 +109,8 @@ export function generateCategoryMetadata(category: {
   return generateMetadata({
     title: category.name,
     description: category.description || `Shop ${category.name} at Cedar Elevators`,
-    url: `${SITE_URL}/categories/${category.slug}`,
+    url: getCanonicalUrl(`/products`),
+    canonical: `${SITE_URL}/products?category=${encodeURIComponent(category.slug)}`,
     keywords: [category.name, 'elevator parts', 'lift components'],
   })
 }

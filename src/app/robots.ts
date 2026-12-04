@@ -4,10 +4,11 @@
  */
 
 import { MetadataRoute } from 'next'
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://cedarelevators.in'
+import { getSiteUrl } from '@/lib/config/urls'
 
 export default function robots(): MetadataRoute.Robots {
+  const siteUrl = getSiteUrl()
+
   return {
     rules: [
       {
@@ -19,8 +20,15 @@ export default function robots(): MetadataRoute.Robots {
           '/dashboard/*',
           '/checkout/*',
           '/cart',
+          '/profile/*',
+          '/quotes/view/*',
+          '/quotes/track/*',
           '/sign-in',
           '/sign-up',
+          '/sso-callback',
+          '/verify-otp',
+          '/forgot-password',
+          '/reset-password',
           '/*.json$',
           '/private/*',
         ],
@@ -33,10 +41,13 @@ export default function robots(): MetadataRoute.Robots {
           '/api/*',
           '/dashboard/*',
           '/checkout/*',
+          '/cart',
+          '/profile/*',
+          '/quotes/view/*',
+          '/quotes/track/*',
         ],
       },
     ],
-    sitemap: `${SITE_URL}/sitemap.xml`,
+    sitemap: `${siteUrl}/sitemap.xml`,
   }
 }
-

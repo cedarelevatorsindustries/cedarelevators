@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import {
   downloadQuotePdfFromStorage,
   generateQuotationPdfBuffer,
+  resolveQuotePdfItemThumbnails,
 } from '@/lib/services/quote-pdf'
 import { getVerifiedCompanyConfig } from '@/lib/services/quote-notifications'
 import { calculateQuoteTotals } from '@/lib/utils/quote-pricing'
@@ -111,12 +112,47 @@ export async function GET(
         Date.now() + Number(storeSettings?.default_quote_validity_days || 30) * 86400000
       ).toISOString()
 
+    const pdfItems =
+      items.length > 0
+        ? await resolveQuotePdfItemThumbnails(
+            items.map((item: any, idx: number) => {
+              const calc = totals.items[idx]
+              return {
+                productName: item.product_name,
+                sku: item.variant_sku || item.product_sku || null,
+                variantTitle: item.variant_title || null,
+                specifications: item.specifications || null,
+                thumbnailUrl: item.product_thumbnail || null,
+                quantity: calc?.quantity ?? item.quantity,
+                unitPrice: calc?.unit_price ?? Number(item.unit_price || 0),
+                discountPercentage: calc?.discount_percentage ?? Number(item.discount_percentage || 0),
+                discountAmount: calc?.discount_amount ?? 0,
+                lineTotal: calc?.net_amount ?? Number(item.total_price || 0),
+              }
+            })
+          )
+        : [
+            {
+              productName: 'Custom Engineering / General Quotation',
+              sku: null,
+              variantTitle: null,
+              specifications: null,
+              thumbnailUrl: null,
+              quantity: 1,
+              unitPrice: totals.subtotal,
+              discountPercentage: 0,
+              discountAmount: 0,
+              lineTotal: totals.subtotal,
+            },
+          ]
+
     const pdfBuffer = generateQuotationPdfBuffer({
       quoteNumber: quote.quote_number,
       revisionNumber: Number(quote.current_revision || 0) + (preview ? 1 : 0) || 1,
       issuedAt: quote.issued_at || new Date().toISOString(),
       validUntil,
       currency: quote.currency || 'INR',
+      status: quote.status || null,
       company: {
         name: (storeSettings?.store_name || 'Cedar Elevators Industries').trim(),
         addressLine1: storeSettings?.address_line1 || '',
@@ -127,6 +163,7 @@ export async function GET(
         country: storeSettings?.country || 'India',
         phone: storeSettings?.support_phone || '',
         email: storeSettings?.support_email || '',
+        website: storeSettings?.website_url || storeSettings?.website || null,
         gstin: taxSettings?.store_gstin || storeSettings?.gst_number || null,
       },
       customer: {
@@ -138,35 +175,7 @@ export async function GET(
         projectName: quote.project_name || null,
         projectLocation: quote.project_location || null,
       },
-      items:
-        items.length > 0
-          ? items.map((item: any, idx: number) => {
-              const calc = totals.items[idx]
-              return {
-                productName: item.product_name,
-                sku: item.variant_sku || item.product_sku || null,
-                variantTitle: item.variant_title || null,
-                specifications: item.specifications || null,
-                quantity: calc?.quantity ?? item.quantity,
-                unitPrice: calc?.unit_price ?? Number(item.unit_price || 0),
-                discountPercentage: calc?.discount_percentage ?? Number(item.discount_percentage || 0),
-                discountAmount: calc?.discount_amount ?? 0,
-                lineTotal: calc?.net_amount ?? Number(item.total_price || 0),
-              }
-            })
-          : [
-              {
-                productName: 'Custom Engineering / General Quotation',
-                sku: null,
-                variantTitle: null,
-                specifications: null,
-                quantity: 1,
-                unitPrice: totals.subtotal,
-                discountPercentage: 0,
-                discountAmount: 0,
-                lineTotal: totals.subtotal,
-              },
-            ],
+      items: pdfItems,
       subtotal: totals.subtotal,
       discountTotal: totals.discount_total,
       taxableAmount: totals.taxable_amount,

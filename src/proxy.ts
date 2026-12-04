@@ -80,6 +80,8 @@ export default clerkMiddleware(async (_auth, request) => {
   ).replace(/^https?:\/\//, '').split(':')[0].toLowerCase()
 
   const isLocalhost = hostWithoutPort === 'localhost' || hostWithoutPort === '127.0.0.1'
+  const isPreviewDeployment =
+    process.env.VERCEL_ENV === 'preview' || hostWithoutPort.endsWith('.vercel.app')
 
   // Admin subdomain identification
   const isAdminSubdomain =
@@ -130,7 +132,7 @@ export default clerkMiddleware(async (_auth, request) => {
   // They are strictly redirected to the dedicated admin subdomain (https://admin.cedarelevators.in).
   // =========================================================================
   if (url.pathname.startsWith('/admin')) {
-    if (!isLocalhost) {
+    if (!isLocalhost && !isPreviewDeployment) {
       // In production: Redirect https://cedarelevators.in/admin -> https://admin.cedarelevators.in/
       const subPath =
         url.pathname === '/admin' || url.pathname === '/admin/' || url.pathname === '/admin/login' || url.pathname === '/admin/login/'

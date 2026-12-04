@@ -1,4 +1,5 @@
 import { Resend } from 'resend'
+import { getAbsoluteUrl } from '@/lib/config/urls'
 
 if (!process.env.RESEND_API_KEY) {
   console.warn('Resend API key missing from environment variables')
@@ -252,7 +253,7 @@ export async function sendVerificationStatus(
               
               ${status === 'approved'
           ? `<div style="text-align: center; margin: 30px 0;">
-                      <a href="${process.env.NEXT_PUBLIC_BASE_URL || ''}/dashboard" 
+                      <a href="${getAbsoluteUrl('/dashboard')}" 
                          style="display: inline-block; background-color: #f97316; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px;">
                         Go to Dashboard
                       </a>
@@ -326,7 +327,7 @@ export async function sendWelcomeEmail(to: string, name: string) {
               </div>
               
               <div style="text-align: center; margin: 30px 0;">
-                <a href="${process.env.NEXT_PUBLIC_BASE_URL || ''}/products" 
+                <a href="${getAbsoluteUrl('/products')}" 
                    style="display: inline-block; background-color: #f97316; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px;">
                   Start Shopping
                 </a>
@@ -480,7 +481,7 @@ export async function sendQuoteApprovedEmail(
               ` : ''}
               
               <div style="text-align: center; margin: 30px 0;">
-                <a href="${process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'}/quotes/${quoteData.quoteId}" 
+                <a href="${getAbsoluteUrl('/quotes/track')}" 
                    style="display: inline-block; background-color: #f97316; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px;">
                   View Quote & Place Order
                 </a>
@@ -561,7 +562,7 @@ export async function sendQuoteRejectedEmail(
               <p>If you have any questions or would like to submit a new quote request, please don't hesitate to contact us.</p>
               
               <div style="text-align: center; margin: 30px 0;">
-                <a href="${process.env.NEXT_PUBLIC_BASE_URL || ''}/contact" 
+                <a href="${getAbsoluteUrl('/contact')}" 
                    style="display: inline-block; background-color: #f97316; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px;">
                   Contact Support
                 </a>
@@ -632,7 +633,7 @@ export async function sendQuoteExpiredEmail(
               <p>If you're still interested, please submit a new quote request and we'll be happy to assist you.</p>
               
               <div style="text-align: center; margin: 30px 0;">
-                <a href="${process.env.NEXT_PUBLIC_BASE_URL || ''}/quotes/new" 
+                <a href="${getAbsoluteUrl('/quotes/new')}" 
                    style="display: inline-block; background-color: #f97316; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px;">
                   Request New Quote
                 </a>

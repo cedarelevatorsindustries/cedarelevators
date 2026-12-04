@@ -4,9 +4,10 @@
  */
 
 import { Organization, Product, BreadcrumbList, LocalBusiness, WebSite } from 'schema-dts'
+import { getSiteUrl } from '@/lib/config/urls'
 
 const SITE_NAME = 'Cedar Elevators'
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://cedarelevators.in'
+const SITE_URL = getSiteUrl()
 
 /**
  * Generate Organization schema
@@ -16,17 +17,19 @@ export function generateOrganizationSchema(): Organization {
     '@type': 'Organization',
     name: SITE_NAME,
     url: SITE_URL,
-    logo: `${SITE_URL}/logo/logo.png`,
-    description: "E-commerce platform offering quality elevator components and spare parts for maintenance, repair, and installation needs.",
+    logo: `${SITE_URL}/logo/cedarelevators.png`,
+    description: "B2B elevator components catalogue and quotation platform offering quality elevator components and spare parts.",
     address: {
       '@type': 'PostalAddress',
+      streetAddress: '67/37 North Mada Street, Padi',
       addressCountry: 'IN',
-      addressLocality: 'Mumbai',
-      addressRegion: 'Maharashtra',
+      addressLocality: 'Chennai',
+      addressRegion: 'Tamil Nadu',
+      postalCode: '600050',
     },
     contactPoint: {
       '@type': 'ContactPoint',
-      telephone: '+91-XXXXXXXXXX',
+      telephone: '+91 8220202757',
       contactType: 'customer service',
       email: 'support@cedarelevators.in',
     },

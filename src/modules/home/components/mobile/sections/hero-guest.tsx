@@ -91,7 +91,7 @@ const HeroSection = () => {
     e.preventDefault()
     if (inputValue.trim()) {
       // Handle search submission - navigate to search results
-      window.location.href = `/catalog?search=${encodeURIComponent(inputValue)}`
+      window.location.href = `/products?search=${encodeURIComponent(inputValue)}`
     }
   }
 

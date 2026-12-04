@@ -16,6 +16,7 @@ export interface QuotePdfCompanySnapshot {
   country: string
   phone: string
   email: string
+  website?: string | null
   gstin?: string | null
 }
 
@@ -34,6 +35,9 @@ export interface QuotePdfItemSnapshot {
   sku?: string | null
   variantTitle?: string | null
   specifications?: Record<string, any> | null
+  thumbnailUrl?: string | null
+  thumbnailDataUrl?: string | null
+  thumbnailFormat?: 'JPEG' | 'PNG'
   quantity: number
   unitPrice: number
   discountPercentage: number
@@ -47,6 +51,8 @@ export interface QuotePdfPayload {
   issuedAt: string
   validUntil: string
   currency: string
+  status?: string | null
+  reference?: string | null
   company: QuotePdfCompanySnapshot
   customer: QuotePdfCustomerSnapshot
   items: QuotePdfItemSnapshot[]
@@ -62,6 +68,54 @@ export interface QuotePdfPayload {
   isDraft?: boolean
 }
 
+function toPdfCompatibleThumbnailUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim()
+  if (trimmed.includes('res.cloudinary.com') && trimmed.includes('/upload/')) {
+    return trimmed.replace('/upload/', '/upload/f_jpg,w_120,h_120,c_fill,q_80/')
+  }
+  return trimmed
+}
+
+function detectImageFormat(buf: Buffer): 'JPEG' | 'PNG' | null {
+  if (buf.length < 4) return null
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'JPEG'
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'PNG'
+  return null
+}
+
+/**
+ * Prefetches product thumbnails as base64 data URLs for synchronous jsPDF rendering.
+ * Never throws; items whose thumbnails fail or use unsupported formats gracefully render without an image.
+ */
+export async function resolveQuotePdfItemThumbnails(
+  items: QuotePdfItemSnapshot[]
+): Promise<QuotePdfItemSnapshot[]> {
+  return Promise.all(
+    items.map(async (item) => {
+      if (item.thumbnailDataUrl || !item.thumbnailUrl) return item
+      try {
+        const fetchUrl = toPdfCompatibleThumbnailUrl(item.thumbnailUrl)
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 3000)
+        const res = await fetch(fetchUrl, { signal: controller.signal })
+        clearTimeout(timer)
+        if (!res.ok) return item
+        const buf = Buffer.from(await res.arrayBuffer())
+        const fmt = detectImageFormat(buf)
+        if (!fmt) return item
+        const mime = fmt === 'JPEG' ? 'image/jpeg' : 'image/png'
+        return {
+          ...item,
+          thumbnailDataUrl: `data:${mime};base64,${buf.toString('base64')}`,
+          thumbnailFormat: fmt,
+        }
+      } catch {
+        return item
+      }
+    })
+  )
+}
+
 function loadCedarLogoBase64(): string | null {
   try {
     const logoPath = path.join(process.cwd(), 'public', 'logo', 'cedarelevators.png')
@@ -70,6 +124,70 @@ function loadCedarLogoBase64(): string | null {
     return `data:image/png;base64,${buf.toString('base64')}`
   } catch {
     return null
+  }
+}
+
+interface GeistFontCache {
+  extralight?: string
+  light?: string
+  regular?: string
+  medium?: string
+}
+
+let cachedGeistFonts: GeistFontCache | null = null
+
+function loadGeistFontsBase64(): GeistFontCache {
+  if (cachedGeistFonts) return cachedGeistFonts
+  const fontDir = path.join(process.cwd(), 'node_modules', 'geist', 'dist', 'fonts', 'geist-sans')
+  const readFont = (file: string): string | undefined => {
+    try {
+      const fullPath = path.join(fontDir, file)
+      if (!fs.existsSync(fullPath)) return undefined
+      return fs.readFileSync(fullPath).toString('base64')
+    } catch {
+      return undefined
+    }
+  }
+
+  cachedGeistFonts = {
+    extralight: readFont('Geist-UltraLight.ttf'),
+    light: readFont('Geist-Light.ttf'),
+    regular: readFont('Geist-Regular.ttf'),
+    medium: readFont('Geist-Medium.ttf'),
+  }
+  return cachedGeistFonts
+}
+
+function registerGeistFonts(doc: jsPDF): {
+  extralight: string
+  light: string
+  regular: string
+  medium: string
+} {
+  const fonts = loadGeistFontsBase64()
+  const fallback = 'helvetica'
+
+  const register = (vfsName: string, family: string, b64?: string): string => {
+    if (!b64) return fallback
+    try {
+      doc.addFileToVFS(vfsName, b64)
+      doc.addFont(vfsName, family, 'normal')
+      return family
+    } catch {
+      return fallback
+    }
+  }
+
+  const regular = register('Geist-Regular.ttf', 'Geist', fonts.regular)
+  const medium = register('Geist-Medium.ttf', 'GeistMedium', fonts.medium)
+  const light = register('Geist-Light.ttf', 'GeistLight', fonts.light)
+  const extralight = register('Geist-UltraLight.ttf', 'GeistExtraLight', fonts.extralight)
+
+  return {
+    extralight: extralight !== fallback ? extralight : regular,
+    light: light !== fallback ? light : regular,
+    regular,
+    medium: medium !== fallback ? medium : regular,
   }
 }
 
@@ -87,7 +205,69 @@ function formatSpecSummary(specs?: Record<string, any> | null): string {
     .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '')
     .slice(0, 4)
     .map(([k, v]) => `${k}: ${String(v)}`)
-  return entries.join(' | ')
+  return entries.join(' · ')
+}
+
+function resolveStatusBadge(data: QuotePdfPayload): {
+  label: string
+  isAccent: boolean
+} {
+  if (data.isDraft) {
+    return { label: 'DRAFT', isAccent: true }
+  }
+  const raw = (data.status || '').toLowerCase().trim()
+  if (raw === 'converted' || raw === 'accepted') {
+    return { label: 'ACCEPTED', isAccent: false }
+  }
+  if (raw === 'expired') {
+    return { label: 'EXPIRED', isAccent: true }
+  }
+  if (raw === 'rejected') {
+    return { label: 'REJECTED', isAccent: true }
+  }
+  return { label: 'SENT', isAccent: false }
+}
+
+function parseStructuredTerms(
+  rawTerms: string
+): Array<{ key?: string; value: string }> {
+  const lines = rawTerms
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+
+  return lines.map((line) => {
+    const clean = line.replace(/^[-•*]\s*/, '')
+    const colonIdx = clean.indexOf(':')
+    if (colonIdx > 1 && colonIdx < 32) {
+      const k = clean.slice(0, colonIdx).trim()
+      const v = clean.slice(colonIdx + 1).trim()
+      if (k && v) {
+        return { key: k, value: v }
+      }
+    }
+    return { value: clean }
+  })
+}
+
+function drawSectionHeading(
+  doc: jsPDF,
+  fonts: ReturnType<typeof registerGeistFonts>,
+  sectionNum: string,
+  title: string,
+  x: number,
+  y: number,
+  cedarOrange: [number, number, number],
+  charcoal: [number, number, number]
+): void {
+  doc.setFont(fonts.medium, 'normal')
+  doc.setFontSize(8.5)
+  doc.setTextColor(...cedarOrange)
+  doc.text(sectionNum, x, y)
+
+  const numWidth = doc.getTextWidth(sectionNum)
+  doc.setTextColor(...charcoal)
+  doc.text(` - ${title}`, x + numWidth, y)
 }
 
 /**
@@ -101,250 +281,288 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
     format: 'a4',
   })
 
+  const fonts = registerGeistFonts(doc)
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
-  const margin = 14
+  const margin = 16
   const contentWidth = pageWidth - margin * 2
 
-  const brandOrange: [number, number, number] = [234, 88, 12]
-  const darkSlate: [number, number, number] = [17, 24, 39]
-  const mutedSlate: [number, number, number] = [107, 114, 128]
-  const borderGray: [number, number, number] = [229, 231, 235]
-  const softBg: [number, number, number] = [249, 250, 251]
+  // Cedar Brand Design System (White, Orange, Black, Blue)
+  const cedarOrange: [number, number, number] = [232, 90, 36] // #E85A24
+  const orangeDark: [number, number, number] = [209, 77, 27] // #D14D1B
+  const subtleOrangeBg: [number, number, number] = [255, 240, 232] // #FFF0E8
+  const cedarBlue: [number, number, number] = [30, 64, 175] // #1E40AF
+  const subtleBlueBg: [number, number, number] = [239, 246, 255] // #EFF6FF
+  const charcoal: [number, number, number] = [17, 17, 17] // #111111
+  const secondaryText: [number, number, number] = [100, 100, 100] // #646464
+  const subtleSurface: [number, number, number] = [248, 250, 252] // #F8FAFC
+  const borderColor: [number, number, number] = [226, 232, 240] // #E2E8F0
 
-  // Top industrial accent strip
-  doc.setFillColor(...brandOrange)
-  doc.rect(0, 0, pageWidth, 4, 'F')
+  const companyName = (data.company.name || 'Cedar Elevators Industries').trim()
 
-  // Header Section
-  let y = 14
+  // -------------------------------------------------------------------------
+  // A. DOCUMENT HEADER
+  // -------------------------------------------------------------------------
+  const headerTopY = 14
   const logoData = loadCedarLogoBase64()
+  let leftBottomY = headerTopY
+
   if (logoData) {
-    doc.addImage(logoData, 'PNG', margin, y, 38, 16)
+    // Larger logo shifted slightly leftwards to compensate for PNG edge padding
+    doc.addImage(logoData, 'PNG', margin - 2.5, headerTopY, 42, 23.1)
+    leftBottomY = headerTopY + 23.1
+  } else {
+    leftBottomY = headerTopY + 8
   }
 
-  // Company details (Left below logo or aligned)
-  const companyX = margin
-  let companyY = logoData ? y + 20 : y + 4
+  // Right side: QUOTATION + Quotation Number + Sharp Status Badge
+  doc.setFont(fonts.medium, 'normal')
+  doc.setFontSize(17)
+  doc.setTextColor(...cedarBlue)
+  doc.text('QUOTATION', pageWidth - margin, headerTopY + 6, { align: 'right' })
 
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(11)
-  doc.setTextColor(...darkSlate)
-  doc.text(data.company.name.trim().toUpperCase(), companyX, companyY)
+  doc.setFont(fonts.medium, 'normal')
+  doc.setFontSize(9.5)
+  doc.setTextColor(...charcoal)
+  doc.text(data.quoteNumber, pageWidth - margin, headerTopY + 12, { align: 'right' })
 
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8.5)
-  doc.setTextColor(...mutedSlate)
-  companyY += 4.5
-  if (data.company.addressLine1) {
-    doc.text(
-      [data.company.addressLine1, data.company.addressLine2].filter(Boolean).join(', '),
-      companyX,
-      companyY
-    )
-    companyY += 4
+  const badge = resolveStatusBadge(data)
+  doc.setFont(fonts.medium, 'normal')
+  doc.setFontSize(7)
+  const badgeTextW = doc.getTextWidth(badge.label)
+  const badgeW = badgeTextW + 7
+  const badgeH = 5.2
+  const badgeX = pageWidth - margin - badgeW
+  const badgeY = headerTopY + 14.5
+
+  if (badge.isAccent) {
+    doc.setFillColor(...subtleOrangeBg)
+    doc.setDrawColor(...cedarOrange)
+  } else {
+    doc.setFillColor(...subtleBlueBg)
+    doc.setDrawColor(...cedarBlue)
   }
-  doc.text(`${data.company.cityStatePin}, ${data.company.country}`, companyX, companyY)
-  companyY += 4
-  doc.text(`Ph: ${data.company.phone}  |  Email: ${data.company.email}`, companyX, companyY)
-  if (data.company.gstin) {
-    companyY += 4
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(...darkSlate)
-    doc.text(`GSTIN: ${data.company.gstin}`, companyX, companyY)
-  }
+  doc.setLineWidth(0.25)
+  doc.rect(badgeX, badgeY, badgeW, badgeH, 'FD')
+  doc.setTextColor(...(badge.isAccent ? orangeDark : cedarBlue))
+  doc.text(badge.label, badgeX + badgeW / 2, badgeY + 3.6, { align: 'center' })
 
-  // Right-side Quotation Title & Metadata Card
-  const metaBoxW = 74
-  const metaBoxX = pageWidth - margin - metaBoxW
-  const metaBoxY = y
-  doc.setFillColor(...softBg)
-  doc.setDrawColor(...borderGray)
-  doc.roundedRect(metaBoxX, metaBoxY, metaBoxW, 38, 2, 2, 'FD')
-
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(15)
-  doc.setTextColor(...brandOrange)
-  doc.text(
-    data.isDraft ? 'DRAFT PREVIEW' : 'QUOTATION',
-    metaBoxX + metaBoxW - 4,
-    metaBoxY + 8,
-    { align: 'right' }
-  )
-
-  const metaRows: Array<[string, string]> = [
-    ['Quote #:', data.quoteNumber],
-    ['Revision:', data.isDraft ? 'Draft (Unissued)' : `Rev ${data.revisionNumber}`],
-    [data.isDraft ? 'Prepared:' : 'Issue Date:', formatDateIN(data.issuedAt)],
-    ['Valid Until:', formatDateIN(data.validUntil)],
-  ]
-
-  let metaRowY = metaBoxY + 15
-  doc.setFontSize(8.5)
-  for (const [label, val] of metaRows) {
-    doc.setFont('helvetica', 'normal')
-    doc.setTextColor(...mutedSlate)
-    doc.text(label, metaBoxX + 4, metaRowY)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(...darkSlate)
-    doc.text(val, metaBoxX + metaBoxW - 4, metaRowY, { align: 'right' })
-    metaRowY += 5.5
-  }
-
-  // Divider
-  y = Math.max(companyY + 6, metaBoxY + 44)
-  doc.setDrawColor(...borderGray)
-  doc.setLineWidth(0.4)
+  let y = Math.max(leftBottomY, badgeY + badgeH) + 5
+  doc.setDrawColor(...borderColor)
+  doc.setLineWidth(0.3)
   doc.line(margin, y, pageWidth - margin, y)
 
-  // Customer & Project Details Card
-  y += 5
-  const custBoxStartY = y
-  const colMid = margin + contentWidth * 0.55
+  // -------------------------------------------------------------------------
+  // B. CUSTOMER & QUOTATION INFORMATION
+  // -------------------------------------------------------------------------
+  y += 7
+  const rightColX = margin + contentWidth * 0.56
+  const leftColWidth = rightColX - margin - 10
 
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(8.5)
-  doc.setTextColor(...mutedSlate)
-  doc.text('QUOTATION PREPARED FOR', margin, y + 4)
-  if (data.customer.projectName || data.customer.projectLocation) {
-    doc.text('PROJECT DETAILS', colMid, y + 4)
+  doc.setFont(fonts.medium, 'normal')
+  doc.setFontSize(7.2)
+  doc.setTextColor(...secondaryText)
+  doc.text('PREPARED FOR', margin, y)
+  doc.text('QUOTATION DETAILS', rightColX, y)
+
+  let custY = y + 5.8
+  const primaryRecipient = data.customer.companyName?.trim() || data.customer.name
+  doc.setFont(fonts.medium, 'normal')
+  doc.setFontSize(10.2)
+  doc.setTextColor(...charcoal)
+  const recipientLines = doc.splitTextToSize(primaryRecipient, leftColWidth)
+  doc.text(recipientLines, margin, custY)
+  custY += recipientLines.length * 4.8
+
+  doc.setFont(fonts.regular, 'normal')
+  doc.setFontSize(8.4)
+  doc.setTextColor(...secondaryText)
+
+  if (data.customer.projectLocation) {
+    const locLines = doc.splitTextToSize(data.customer.projectLocation, leftColWidth)
+    doc.text(locLines, margin, custY)
+    custY += locLines.length * 4.3
   }
-
-  let custY = y + 9.5
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(10)
-  doc.setTextColor(...darkSlate)
-  doc.text(data.customer.name, margin, custY)
-  custY += 4.5
-
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8.5)
-  if (data.customer.companyName) {
-    doc.setFont('helvetica', 'bold')
-    doc.text(data.customer.companyName, margin, custY)
-    doc.setFont('helvetica', 'normal')
-    custY += 4
+  if (data.customer.companyName && data.customer.name) {
+    doc.text(`Contact: ${data.customer.name}`, margin, custY)
+    custY += 4.3
+  }
+  if (data.customer.phone) {
+    doc.text(data.customer.phone, margin, custY)
+    custY += 4.3
+  }
+  if (data.customer.email) {
+    doc.text(data.customer.email, margin, custY)
+    custY += 4.3
   }
   if (data.customer.gstNumber) {
-    doc.text(`Customer GSTIN: ${data.customer.gstNumber}`, margin, custY)
-    custY += 4
-  }
-  doc.setTextColor(...mutedSlate)
-  doc.text(`Email: ${data.customer.email}`, margin, custY)
-  custY += 4
-  doc.text(`Phone: ${data.customer.phone}`, margin, custY)
-
-  let projY = custBoxStartY + 9.5
-  if (data.customer.projectName) {
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(...darkSlate)
-    doc.text(data.customer.projectName, colMid, projY)
-    projY += 4.5
-  }
-  if (data.customer.projectLocation) {
-    doc.setFont('helvetica', 'normal')
-    doc.setTextColor(...mutedSlate)
-    doc.text(`Location: ${data.customer.projectLocation}`, colMid, projY)
-    projY += 4
+    doc.text(`GSTIN: ${data.customer.gstNumber}`, margin, custY)
+    custY += 4.3
   }
 
-  y = Math.max(custY, projY) + 6
+  let detailsY = y + 5.8
+  const detailRows: Array<[string, string]> = [
+    ['Quotation Number', data.quoteNumber],
+    [data.isDraft ? 'Prepared Date' : 'Issue Date', formatDateIN(data.issuedAt)],
+    ['Valid Until', formatDateIN(data.validUntil)],
+  ]
+  const refValue = data.reference?.trim() || data.customer.projectName?.trim()
+  if (refValue) {
+    detailRows.push(['Reference', refValue])
+  } else if (!data.isDraft && data.revisionNumber > 0) {
+    detailRows.push(['Revision', `Rev ${data.revisionNumber}`])
+  }
+  if (data.company.gstin) {
+    detailRows.push(['Company GSTIN', data.company.gstin])
+  }
 
-  // Product Pricing Table
+  for (const [label, val] of detailRows) {
+    doc.setFont(fonts.regular, 'normal')
+    doc.setFontSize(8.3)
+    doc.setTextColor(...secondaryText)
+    doc.text(label, rightColX, detailsY)
+
+    doc.setFont(fonts.medium, 'normal')
+    doc.setTextColor(...charcoal)
+    const valMaxW = pageWidth - margin - (rightColX + 32)
+    const valLines = doc.splitTextToSize(val, Math.max(30, valMaxW))
+    doc.text(valLines, pageWidth - margin, detailsY, { align: 'right' })
+    detailsY += Math.max(1, valLines.length) * 5
+  }
+
+  y = Math.max(custY, detailsY) + 7
+
+  // -------------------------------------------------------------------------
+  // C. 01 — PRODUCT & PRICE DETAILS
+  // -------------------------------------------------------------------------
+  drawSectionHeading(
+    doc,
+    fonts,
+    '01',
+    'PRODUCT & PRICE DETAILS',
+    margin,
+    y,
+    cedarOrange,
+    charcoal
+  )
+  y += 4.2
+
   const tableBody =
     data.items.length > 0
-      ? data.items.map((item, idx) => {
+      ? data.items.map((item) => {
           const specLine = formatSpecSummary(item.specifications)
           const descLines = [item.productName]
-          if (item.variantTitle) descLines.push(`Variant: ${item.variantTitle}`)
+          const metaParts: string[] = []
+          if (item.variantTitle) metaParts.push(item.variantTitle)
+          if (item.sku) metaParts.push(`SKU: ${item.sku}`)
+          if (item.discountPercentage > 0) metaParts.push(`Disc: ${item.discountPercentage}%`)
+          if (metaParts.length > 0) descLines.push(metaParts.join(' · '))
           if (specLine) descLines.push(specLine)
 
           return [
-            (idx + 1).toString(),
             descLines.join('\n'),
-            item.sku || '-',
             item.quantity.toString(),
             formatPDFCurrency(item.unitPrice),
-            item.discountPercentage > 0 ? `${item.discountPercentage}%` : '-',
             formatPDFCurrency(item.lineTotal),
           ]
         })
       : [
           [
-            '1',
             'Custom Engineering / General Quotation Package',
-            '-',
             '1',
             formatPDFCurrency(data.subtotal),
-            '-',
             formatPDFCurrency(data.subtotal),
           ],
         ]
 
+  doc.setLineHeightFactor(1.35)
   autoTable(doc, {
     startY: y,
-    head: [['#', 'Item & Specifications', 'SKU', 'Qty', 'Unit Price', 'Disc', 'Line Total']],
+    head: [['DESCRIPTION', 'QUANTITY', 'UNIT PRICE', 'AMOUNT']],
     body: tableBody,
     theme: 'grid',
     showHead: 'everyPage',
+    rowPageBreak: 'avoid',
+    styles: {
+      font: fonts.regular,
+      fontStyle: 'normal',
+      textColor: charcoal,
+      overflow: 'linebreak',
+      lineColor: borderColor,
+      lineWidth: 0.25,
+    },
     headStyles: {
-      fillColor: darkSlate,
-      textColor: [255, 255, 255],
-      fontStyle: 'bold',
-      fontSize: 8,
-      cellPadding: 3,
+      fillColor: subtleSurface,
+      textColor: cedarBlue,
+      font: fonts.medium,
+      fontStyle: 'normal',
+      fontSize: 7.4,
+      cellPadding: { top: 3.4, right: 3, bottom: 3.4, left: 3 },
+      lineColor: borderColor,
+      lineWidth: 0.25,
     },
     bodyStyles: {
-      fontSize: 8,
-      textColor: darkSlate,
-      cellPadding: 3,
-      lineColor: borderGray,
-      lineWidth: 0.2,
+      fillColor: [255, 255, 255],
+      font: fonts.regular,
+      fontSize: 8.5,
+      textColor: charcoal,
+      cellPadding: { top: 4.4, right: 3, bottom: 4.4, left: 3 },
+      lineColor: borderColor,
+      lineWidth: 0.25,
       valign: 'top',
     },
-    alternateRowStyles: {
-      fillColor: [252, 252, 253],
-    },
     columnStyles: {
-      0: { cellWidth: 9, halign: 'center' },
-      1: { cellWidth: 68, halign: 'left' },
-      2: { cellWidth: 25, halign: 'left' },
-      3: { cellWidth: 12, halign: 'center' },
-      4: { cellWidth: 24, halign: 'right' },
-      5: { cellWidth: 14, halign: 'center' },
-      6: { cellWidth: 30, halign: 'right', fontStyle: 'bold' },
+      0: { cellWidth: contentWidth - 82, halign: 'left' },
+      1: { cellWidth: 22, halign: 'right' },
+      2: { cellWidth: 29, halign: 'right' },
+      3: { cellWidth: 31, halign: 'right', font: fonts.medium },
+    },
+    didParseCell: (hookData) => {
+      if (hookData.section === 'head') {
+        hookData.cell.styles.halign = hookData.column.index >= 1 ? 'right' : 'left'
+      } else if (hookData.section === 'body' && hookData.column.index === 0) {
+        const item = data.items[hookData.row.index]
+        if (item?.thumbnailDataUrl) {
+          hookData.cell.styles.cellPadding = { top: 4.4, right: 3, bottom: 4.4, left: 14.5 }
+          hookData.cell.styles.minCellHeight = 16
+        }
+      }
+    },
+    didDrawCell: (hookData) => {
+      if (hookData.section === 'body' && hookData.column.index === 0) {
+        const item = data.items[hookData.row.index]
+        if (item?.thumbnailDataUrl) {
+          const imgX = hookData.cell.x + 2.5
+          const imgY = hookData.cell.y + 3.5
+          const imgSize = 9.5
+          try {
+            doc.addImage(
+              item.thumbnailDataUrl,
+              item.thumbnailFormat || 'JPEG',
+              imgX,
+              imgY,
+              imgSize,
+              imgSize
+            )
+            doc.setDrawColor(...borderColor)
+            doc.setLineWidth(0.2)
+            doc.rect(imgX, imgY, imgSize, imgSize, 'S')
+          } catch {
+            // Skip malformed image silently
+          }
+        }
+      }
     },
     margin: { left: margin, right: margin, bottom: 26 },
   })
+  doc.setLineHeightFactor(1.15)
 
-  let afterTableY = (doc as any).lastAutoTable.finalY + 6
+  let afterTableY = (doc as any).lastAutoTable.finalY + 7
 
-  // Check if summary + notes fit on current page
-  if (afterTableY > pageHeight - 85) {
-    doc.addPage()
-    afterTableY = 18
-  }
-
-  // Financial Summary (Right aligned) + Customer Notes (Left)
-  const summaryW = 76
-  const summaryX = pageWidth - margin - summaryW
-  const notesW = contentWidth - summaryW - 8
-
-  if (data.customerMessage) {
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...darkSlate)
-    doc.text('Commercial Notes', margin, afterTableY + 3)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(...mutedSlate)
-    const msgLines = doc.splitTextToSize(data.customerMessage, notesW)
-    doc.text(msgLines, margin, afterTableY + 8)
-  }
-
-  doc.setFillColor(...softBg)
-  doc.setDrawColor(...borderGray)
-  const summaryRows: Array<{ label: string; value: string; bold?: boolean; accent?: boolean }> = [
+  // -------------------------------------------------------------------------
+  // D. TOTAL SUMMARY TABLE (Right-aligned) + Optional Customer Note (Left)
+  // -------------------------------------------------------------------------
+  const summaryRows: Array<{ label: string; value: string; isGrandTotal?: boolean }> = [
     { label: 'Subtotal', value: formatPDFCurrency(data.subtotal) },
   ]
   if (data.discountTotal > 0) {
@@ -353,7 +571,12 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
       value: `- ${formatPDFCurrency(data.discountTotal)}`,
     })
   }
-  summaryRows.push({ label: 'Taxable Amount', value: formatPDFCurrency(data.taxableAmount) })
+  if (data.discountTotal > 0 || (data.taxEnabled && data.taxRate > 0)) {
+    summaryRows.push({
+      label: 'Taxable Amount',
+      value: formatPDFCurrency(data.taxableAmount),
+    })
+  }
   if (data.taxEnabled && data.taxRate > 0) {
     summaryRows.push({
       label: `GST (${data.taxRate}%)`,
@@ -363,72 +586,223 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   summaryRows.push({
     label: `Grand Total (${data.currency})`,
     value: formatPDFCurrency(data.grandTotal),
-    bold: true,
-    accent: true,
+    isGrandTotal: true,
   })
 
-  const boxH = summaryRows.length * 6.5 + 8
-  doc.roundedRect(summaryX, afterTableY, summaryW, boxH, 2, 2, 'FD')
-
-  let sy = afterTableY + 6.5
-  for (const row of summaryRows) {
-    if (row.accent) {
-      doc.setDrawColor(...borderGray)
-      doc.line(summaryX + 4, sy - 4, summaryX + summaryW - 4, sy - 4)
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(10)
-      doc.setTextColor(...brandOrange)
-    } else {
-      doc.setFont('helvetica', row.bold ? 'bold' : 'normal')
-      doc.setFontSize(8.5)
-      doc.setTextColor(...mutedSlate)
-    }
-    doc.text(row.label, summaryX + 4, sy)
-    if (!row.accent) {
-      doc.setTextColor(...darkSlate)
-      doc.setFont('helvetica', 'bold')
-    }
-    doc.text(row.value, summaryX + summaryW - 4, sy, { align: 'right' })
-    sy += 6.5
+  const estimatedSummaryH = summaryRows.length * 8 + 8
+  if (afterTableY + estimatedSummaryH > pageHeight - 26) {
+    doc.addPage()
+    afterTableY = 18
   }
 
-  let termsY = afterTableY + boxH + 10
+  const summaryW = 88
+  const summaryX = pageWidth - margin - summaryW
+  const notesW = contentWidth - summaryW - 10
 
-  if (data.termsAndConditions && data.termsAndConditions.trim().length > 0) {
-    if (termsY > pageHeight - 40) {
+  let notesBottomY = afterTableY
+  if (data.customerMessage && data.customerMessage.trim().length > 0) {
+    doc.setFont(fonts.medium, 'normal')
+    doc.setFontSize(7.2)
+    doc.setTextColor(...cedarBlue)
+    doc.text('NOTES', margin, afterTableY + 3)
+
+    doc.setFont(fonts.regular, 'normal')
+    doc.setFontSize(8.2)
+    doc.setTextColor(...secondaryText)
+    const msgLines = doc.splitTextToSize(data.customerMessage.trim(), notesW)
+    doc.text(msgLines, margin, afterTableY + 8)
+    notesBottomY = afterTableY + 8 + msgLines.length * 4.2
+  }
+
+  autoTable(doc, {
+    startY: afterTableY,
+    body: summaryRows.map((r) => [r.label, r.value]),
+    theme: 'grid',
+    showHead: 'never',
+    tableWidth: summaryW,
+    margin: { left: summaryX, right: margin, bottom: 26 },
+    styles: {
+      font: fonts.regular,
+      fontStyle: 'normal',
+      fontSize: 8.5,
+      textColor: charcoal,
+      lineColor: borderColor,
+      lineWidth: 0.25,
+      cellPadding: { top: 2.6, right: 3, bottom: 2.6, left: 3 },
+    },
+    columnStyles: {
+      0: { cellWidth: 46, halign: 'left', textColor: secondaryText },
+      1: { cellWidth: 42, halign: 'right', font: fonts.medium, textColor: charcoal },
+    },
+    didParseCell: (hookData) => {
+      const row = summaryRows[hookData.row.index]
+      if (row?.isGrandTotal) {
+        hookData.cell.styles.fillColor = subtleSurface
+        hookData.cell.styles.font = fonts.medium
+        hookData.cell.styles.cellPadding = { top: 3.2, right: 3, bottom: 3.2, left: 3 }
+        if (hookData.column.index === 0) {
+          hookData.cell.styles.fontSize = 9.8
+          hookData.cell.styles.textColor = charcoal
+        } else {
+          hookData.cell.styles.fontSize = 11.2
+          hookData.cell.styles.textColor = cedarOrange
+        }
+      }
+    },
+  })
+
+  const summaryEndY = (doc as any).lastAutoTable.finalY
+  let cursorY = Math.max(summaryEndY, notesBottomY) + 8
+
+  // -------------------------------------------------------------------------
+  // E. 02 — COMMERCIAL TERMS (Only display populated terms)
+  // -------------------------------------------------------------------------
+  const rawTerms = data.termsAndConditions?.trim() || ''
+  const parsedTerms = rawTerms ? parseStructuredTerms(rawTerms) : []
+  const hasValidityInTerms = /valid(ity)?/i.test(rawTerms)
+  const termEntries = [...parsedTerms]
+  if (!hasValidityInTerms && data.validUntil) {
+    termEntries.push({
+      key: 'Quotation Validity',
+      value: `Valid until ${formatDateIN(data.validUntil)}`,
+    })
+  }
+
+  if (termEntries.length > 0) {
+    const structuredOnly = termEntries.every((t) => Boolean(t.key))
+    const estimatedTermsH = structuredOnly
+      ? 12 + Math.ceil(termEntries.length / 2) * 11
+      : 12 + doc.splitTextToSize(rawTerms, contentWidth).length * 4.3
+
+    if (cursorY + estimatedTermsH > pageHeight - 28) {
       doc.addPage()
-      termsY = 18
+      cursorY = 18
     }
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...darkSlate)
-    doc.text('Terms & Conditions', margin, termsY)
-    termsY += 4.5
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.8)
-    doc.setTextColor(...mutedSlate)
-    const termsLines = doc.splitTextToSize(data.termsAndConditions.trim(), contentWidth)
-    doc.text(termsLines, margin, termsY)
+
+    doc.setDrawColor(...borderColor)
+    doc.setLineWidth(0.25)
+    doc.line(margin, cursorY - 2, pageWidth - margin, cursorY - 2)
+
+    cursorY += 4
+    drawSectionHeading(
+      doc,
+      fonts,
+      '02',
+      'COMMERCIAL TERMS',
+      margin,
+      cursorY,
+      cedarOrange,
+      charcoal
+    )
+    cursorY += 6
+
+    if (structuredOnly) {
+      const colGap = 10
+      const colW = (contentWidth - colGap) / 2
+      for (let i = 0; i < termEntries.length; i += 2) {
+        const pair = [termEntries[i], termEntries[i + 1]].filter(Boolean)
+        let rowMaxH = 0
+        pair.forEach((entry, colIdx) => {
+          const colX = margin + colIdx * (colW + colGap)
+          doc.setFont(fonts.medium, 'normal')
+          doc.setFontSize(7.4)
+          doc.setTextColor(...secondaryText)
+          doc.text((entry.key || '').toUpperCase(), colX, cursorY)
+
+          doc.setFont(fonts.regular, 'normal')
+          doc.setFontSize(8.3)
+          doc.setTextColor(...charcoal)
+          const valLines = doc.splitTextToSize(entry.value, colW)
+          doc.text(valLines, colX, cursorY + 4)
+          rowMaxH = Math.max(rowMaxH, 4 + valLines.length * 4.1)
+        })
+        cursorY += rowMaxH + 3.5
+      }
+    } else {
+      doc.setFont(fonts.regular, 'normal')
+      doc.setFontSize(8.3)
+      doc.setTextColor(...secondaryText)
+      const allLines = doc.splitTextToSize(
+        termEntries.map((t) => (t.key ? `${t.key}: ${t.value}` : t.value)).join('\n'),
+        contentWidth
+      )
+      doc.text(allLines, margin, cursorY)
+      cursorY += allLines.length * 4.3 + 2
+    }
   }
 
-  // Consistent Footer + Page Numbering across every page
+  // -------------------------------------------------------------------------
+  // F. CLOSING INFORMATION
+  // -------------------------------------------------------------------------
+  const closingH = 12
+  if (cursorY + closingH > pageHeight - 24) {
+    doc.addPage()
+    cursorY = 18
+  } else {
+    cursorY += 6
+  }
+
+  doc.setDrawColor(...borderColor)
+  doc.setLineWidth(0.25)
+  doc.line(margin, cursorY, pageWidth - margin, cursorY)
+
+  doc.setFont(fonts.regular, 'normal')
+  doc.setFontSize(8)
+  doc.setTextColor(...secondaryText)
+  doc.text(
+    'For product clarification or quotation assistance, contact our team.',
+    margin,
+    cursorY + 5.5
+  )
+
+  // -------------------------------------------------------------------------
+  // G. FOOTER (Equally distributed info above divider, page number below)
+  // -------------------------------------------------------------------------
+  const footerEmail = data.company.email?.trim() || 'support@cedarelevator.com'
+  const footerPhone = data.company.phone?.trim() || '+91 8220202757'
+  const footerLocation = 'Chennai, Tamil Nadu, 600050, India'
+
   const totalPages = doc.getNumberOfPages()
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p)
-    const footerY = pageHeight - 12
-    doc.setDrawColor(...borderGray)
-    doc.setLineWidth(0.3)
-    doc.line(margin, footerY - 3, pageWidth - margin, footerY - 3)
+    const infoY = pageHeight - 15.5
+    const dividerY = pageHeight - 12.5
+    const pageNumY = pageHeight - 7.5
 
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(...mutedSlate)
-    doc.text(
-      `${data.company.name.trim()} • Official Quotation ${data.quoteNumber} (Rev ${data.revisionNumber}) • Valid until ${formatDateIN(data.validUntil)}`,
-      margin,
-      footerY + 1
-    )
-    doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, footerY + 1, { align: 'right' })
+    // Equally distribute across full width above divider line
+    doc.setFont(fonts.regular, 'normal')
+    doc.setFontSize(7.2)
+    doc.setTextColor(...secondaryText)
+
+    const items = [companyName, footerEmail, footerPhone, footerLocation]
+    const widths = items.map((t) => doc.getTextWidth(t))
+    const totalTextW = widths.reduce((a, b) => a + b, 0)
+    const gap = Math.max(2, (contentWidth - totalTextW) / 3)
+
+    let fx = margin
+    items.forEach((itemText, idx) => {
+      doc.setTextColor(...secondaryText)
+      doc.text(itemText, fx, infoY)
+      if (idx < items.length - 1) {
+        const dotX = fx + widths[idx] + gap / 2
+        doc.setTextColor(...cedarOrange)
+        doc.text('·', dotX, infoY, { align: 'center' })
+      }
+      fx += widths[idx] + gap
+    })
+
+    // Divider line
+    doc.setDrawColor(...borderColor)
+    doc.setLineWidth(0.25)
+    doc.line(margin, dividerY, pageWidth - margin, dividerY)
+
+    // Page number below divider line on right
+    doc.setFont(fonts.medium, 'normal')
+    doc.setFontSize(7.2)
+    doc.setTextColor(...charcoal)
+    doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, pageNumY, {
+      align: 'right',
+    })
   }
 
   return Buffer.from(doc.output('arraybuffer'))
@@ -531,12 +905,28 @@ export async function resolveCustomerIssuedPdfBuffer(quote: any): Promise<{
   const taxTotal = Number(quote.tax_total || 0)
   const grandTotal = Number(quote.estimated_total || taxableAmount + taxTotal)
 
+  const pdfItems = await resolveQuotePdfItemThumbnails(
+    items.map((item: any) => ({
+      productName: item.product_name,
+      sku: item.variant_sku || item.product_sku || null,
+      variantTitle: item.variant_title || null,
+      specifications: item.specifications || null,
+      thumbnailUrl: item.product_thumbnail || null,
+      quantity: item.quantity,
+      unitPrice: Number(item.unit_price || 0),
+      discountPercentage: Number(item.discount_percentage || 0),
+      discountAmount: Number(item.discount_amount || 0),
+      lineTotal: Number(item.line_total ?? item.total_price ?? 0),
+    }))
+  )
+
   const pdfBuffer = generateQuotationPdfBuffer({
     quoteNumber: quote.quote_number,
     revisionNumber: 1,
     issuedAt: quote.issued_at || quote.approved_at || quote.created_at,
     validUntil: quote.valid_until || new Date(Date.now() + 30 * 86400000).toISOString(),
     currency: quote.currency || 'INR',
+    status: quote.status || 'quoted',
     company: {
       name: (storeSettings?.store_name || 'Cedar Elevators Industries').trim(),
       addressLine1: storeSettings?.address_line1 || '',
@@ -547,6 +937,7 @@ export async function resolveCustomerIssuedPdfBuffer(quote: any): Promise<{
       country: storeSettings?.country || 'India',
       phone: storeSettings?.support_phone || '',
       email: storeSettings?.support_email || '',
+      website: storeSettings?.website_url || storeSettings?.website || null,
       gstin: taxSettings?.store_gstin || storeSettings?.gst_number || null,
     },
     customer: {
@@ -558,17 +949,7 @@ export async function resolveCustomerIssuedPdfBuffer(quote: any): Promise<{
       projectName: quote.project_name || null,
       projectLocation: quote.project_location || null,
     },
-    items: items.map((item: any) => ({
-      productName: item.product_name,
-      sku: item.variant_sku || item.product_sku || null,
-      variantTitle: item.variant_title || null,
-      specifications: item.specifications || null,
-      quantity: item.quantity,
-      unitPrice: Number(item.unit_price || 0),
-      discountPercentage: Number(item.discount_percentage || 0),
-      discountAmount: Number(item.discount_amount || 0),
-      lineTotal: Number(item.line_total ?? item.total_price ?? 0),
-    })),
+    items: pdfItems,
     subtotal,
     discountTotal,
     taxableAmount,

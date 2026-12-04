@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import { cookies } from 'next/headers'
 import { createAdminClient } from '@/lib/supabase/server'
+import { getSiteUrl } from '@/lib/config/urls'
 
 export const GUEST_HISTORY_COOKIE = 'cedar_guest_quote_session'
 const QUOTE_ACCESS_TOKEN_TTL_DAYS = 90
@@ -17,12 +18,7 @@ function getServerPepper(): string {
 }
 
 export function getAppBaseUrl(): string {
-  const url =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.NEXT_PUBLIC_BASE_URL ||
-    'http://localhost:3000'
-  return url.replace(/\/+$/, '')
+  return getSiteUrl()
 }
 
 export function normalizeEmail(email: string): string {
