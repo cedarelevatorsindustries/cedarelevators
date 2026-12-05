@@ -127,8 +127,7 @@ export async function getUserType(): Promise<UserType> {
  * Check if user is authenticated
  */
 export async function isAuthenticated(): Promise<boolean> {
-  const user = await currentUser()
-  return !!user
+  return false
 }
 
 /**

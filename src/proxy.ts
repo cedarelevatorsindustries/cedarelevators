@@ -201,7 +201,7 @@ export default async function proxy(request: NextRequest) {
   // 4. ALL OTHER CUSTOMER-FACING STOREFRONT ROUTES: ALLOW THROUGH
   // =========================================================================
   return NextResponse.next()
-})
+}
 
 export const config = {
   matcher: [

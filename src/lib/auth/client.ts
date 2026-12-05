@@ -4,13 +4,13 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 
 export function useClerk() {
-    return { signOut: async () => {} }
+    return { signOut: async (_opts?: any) => {} }
 }
 export function useSignIn() {
-    return { isLoaded: true, signIn: null, setActive: async () => {} }
+    return { isLoaded: true, signIn: null as any, setActive: async (_opts?: any) => {} }
 }
 export function useSignUp() {
-    return { isLoaded: true, signUp: null, setActive: async () => {} }
+    return { isLoaded: true, signUp: null as any, setActive: async (_opts?: any) => {} }
 }
 
 export type UserType = "guest" | "individual" | "business" | "verified"

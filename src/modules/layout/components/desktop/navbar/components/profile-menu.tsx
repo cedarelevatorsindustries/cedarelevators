@@ -19,7 +19,7 @@ export function ProfileMenu({ isTransparent, onHover }: ProfileMenuProps) {
   const [isSwitching, setIsSwitching] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined)
-  const signOut = async () => {}
+  const signOut = async (_opts?: any) => {}
   const { user, clerkUser, switchProfile, createBusinessProfile } = useUser()
 
   const handleMouseEnter = () => {
