@@ -147,7 +147,7 @@ export function useProfile() {
       await clerkUser.reload()
 
       // Update local state with new image URL
-      const newAvatarUrl = clerkUser.imageUrl
+      const newAvatarUrl = clerkUser.imageUrl || ""
       setUser(prev => prev ? { ...prev, avatar_url: newAvatarUrl } : null)
 
       toast.dismiss()
