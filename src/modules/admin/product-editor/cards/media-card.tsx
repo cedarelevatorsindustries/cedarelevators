@@ -18,12 +18,13 @@ import type { ProductImageItem } from "../types"
 interface MediaCardProps {
   images: ProductImageItem[]
   onImagesChange: (images: ProductImageItem[], thumbnailUrl?: string) => void
+  onUploadingChange?: (isUploading: boolean) => void
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
 const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"]
 
-export function MediaCard({ images, onImagesChange }: MediaCardProps) {
+export function MediaCard({ images, onImagesChange, onUploadingChange }: MediaCardProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [dragOver, setDragOver] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -42,14 +43,19 @@ export function MediaCard({ images, onImagesChange }: MediaCardProps) {
     return { list: normalized, thumb: primary?.url }
   }
 
+  const setProcessingState = (uploading: boolean) => {
+    setIsProcessing(uploading)
+    onUploadingChange?.(uploading)
+  }
+
   const processFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return
     setUploadError(null)
-    setIsProcessing(true)
+    setProcessingState(true)
 
     try {
       const files = Array.from(fileList)
-      const added: ProductImageItem[] = []
+      const validFiles: File[] = []
       const errors: string[] = []
 
       for (const file of files) {
@@ -61,21 +67,59 @@ export function MediaCard({ images, onImagesChange }: MediaCardProps) {
           errors.push(`${file.name}: only JPG, PNG, WebP, or GIF allowed`)
           continue
         }
+        validFiles.push(file)
+      }
 
-        const base64 = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onload = () => resolve(String(reader.result || ""))
-          reader.onerror = () => reject(new Error(`Failed to read ${file.name}`))
-          reader.readAsDataURL(file)
+      const added: ProductImageItem[] = []
+
+      if (validFiles.length > 0) {
+        const sigRes = await fetch("/api/upload/cloudinary/signature", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ folder: "products" }),
         })
 
-        added.push({
-          id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          url: base64,
-          alt: file.name.replace(/\.[^.]+$/, ""),
-          isPrimary: images.length === 0 && added.length === 0,
-          base64,
-        })
+        if (!sigRes.ok) {
+          const sigErr = await sigRes.json().catch(() => ({}))
+          throw new Error(sigErr?.error || "Failed to initialize image upload.")
+        }
+
+        const { signature, timestamp, cloudName, apiKey, folder } = await sigRes.json()
+        const uploadUrl = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`
+
+        const results = await Promise.all(
+          validFiles.map(async (file, idx) => {
+            const payload = new FormData()
+            payload.append("file", file)
+            payload.append("api_key", apiKey)
+            payload.append("timestamp", String(timestamp))
+            payload.append("signature", signature)
+            payload.append("folder", folder)
+
+            const res = await fetch(uploadUrl, {
+              method: "POST",
+              body: payload,
+            })
+
+            if (!res.ok) {
+              const errData = await res.json().catch(() => ({}))
+              throw new Error(
+                errData?.error?.message || `Failed to upload ${file.name}`
+              )
+            }
+
+            const data = await res.json()
+            return {
+              id: data.public_id || `img-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+              url: data.secure_url as string,
+              alt: file.name.replace(/\.[^.]+$/, ""),
+              isPrimary: images.length === 0 && idx === 0,
+              public_id: data.public_id as string,
+            } satisfies ProductImageItem
+          })
+        )
+
+        added.push(...results)
       }
 
       if (errors.length > 0) {
@@ -87,9 +131,9 @@ export function MediaCard({ images, onImagesChange }: MediaCardProps) {
         onImagesChange(list, thumb)
       }
     } catch (err: any) {
-      setUploadError(err?.message || "Failed to process selected image(s).")
+      setUploadError(err?.message || "Failed to upload selected image(s).")
     } finally {
-      setIsProcessing(false)
+      setProcessingState(false)
     }
   }
 
@@ -178,7 +222,9 @@ export function MediaCard({ images, onImagesChange }: MediaCardProps) {
                 </button>
               </p>
               <p className="text-[11px] text-[#77736D] mt-0.5">
-                JPG, PNG, WebP, or GIF up to 10MB. Uploaded to Cloudinary on save.
+                {isProcessing
+                  ? "Uploading image(s) to Cloudinary..."
+                  : "JPG, PNG, WebP, or GIF up to 10MB. Uploaded directly to Cloudinary."}
               </p>
             </div>
           </div>

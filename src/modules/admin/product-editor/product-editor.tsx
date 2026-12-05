@@ -206,6 +206,7 @@ export function ProductEditor({
   const [liveVariants, setLiveVariants] = useState<any[]>(initialLiveVariants)
   const [errors, setErrors] = useState<ProductEditorValidationErrors>({})
   const [isSaving, setIsSaving] = useState(false)
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false)
 
   useEffect(() => {
     setFormData(initialData)
@@ -286,6 +287,10 @@ export function ProductEditor({
 
   const handleSave = async () => {
     if (isSaving) return
+    if (isUploadingMedia) {
+      toast.error("Please wait for image uploads to finish before saving.")
+      return
+    }
     const validationErrors = validate()
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors)
@@ -299,10 +304,24 @@ export function ProductEditor({
         ? sanitizeProductSlug(formData.urlHandle)
         : sanitizeProductSlug(formData.title)
 
-      const primaryImageUrl =
+      const sanitizedImages = formData.images
+        .filter((img) => img.url && !img.url.startsWith("data:"))
+        .map((img, index) => ({
+          id: img.id || `img-${index}`,
+          url: img.url,
+          alt: img.alt || formData.title.trim(),
+          is_primary: img.isPrimary,
+          public_id: img.public_id,
+          sort_order: index,
+        }))
+
+      const rawThumb =
         formData.thumbnail_url ||
-        formData.images.find((img) => img.isPrimary)?.url ||
-        formData.images[0]?.url
+        sanitizedImages.find((img) => img.is_primary)?.url ||
+        sanitizedImages[0]?.url
+
+      const primaryImageUrl =
+        rawThumb && !rawThumb.startsWith("data:") ? rawThumb : undefined
 
       const commonPayload: Record<string, any> = {
         name: formData.title.trim(),
@@ -322,15 +341,7 @@ export function ProductEditor({
         low_stock_threshold: parseInt(formData.lowStockThreshold, 10) || 5,
         allow_backorders: formData.allowBackorders,
         show_storefront_price: formData.showStorefrontPrice,
-        images: formData.images.map((img, index) => ({
-          id: img.id || `img-${index}`,
-          url: img.url,
-          alt: img.alt || formData.title.trim(),
-          is_primary: img.isPrimary,
-          base64: img.base64,
-          public_id: img.public_id,
-          sort_order: index,
-        })),
+        images: sanitizedImages,
         thumbnail_url: primaryImageUrl,
         specifications: formData.attributes
           .filter((attr) => attr.key.trim() && attr.value.trim())
@@ -506,6 +517,7 @@ export function ProductEditor({
             onImagesChange={(images, thumbnailUrl) =>
               updateFormData({ images, thumbnail_url: thumbnailUrl })
             }
+            onUploadingChange={setIsUploadingMedia}
           />
 
           <DescriptionSpecsCard
