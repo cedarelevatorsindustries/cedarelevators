@@ -52,8 +52,8 @@ export function DescriptionSpecsCard({
   return (
     <CollapsibleEditorCard
       id="section-description"
-      title="Description & Specifications"
-      subtitle="Detailed technical overview and structured key-value specifications"
+      title="Product Details"
+      subtitle="Technical description and structured component specifications"
       summary={filledSpecsCount > 0 ? `${filledSpecsCount} specs` : undefined}
       defaultOpen={true}
       errorCount={errors.description ? 1 : 0}

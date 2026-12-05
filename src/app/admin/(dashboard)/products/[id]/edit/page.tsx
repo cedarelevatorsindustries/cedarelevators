@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { ProductEditForm } from '@/modules/admin/product-edit/product-edit-form'
 import { getProductWithVariants, getProductVariants, getProductElevatorTypes, getProductCollections } from '@/lib/actions/products'
 import { getApplications, getCollections, getElevatorTypes } from '@/lib/actions/catalog'
+import { getStoreSettings } from '@/lib/services/settings'
 
 interface ProductEditPageProps {
   params: Promise<{ id: string }>
@@ -17,13 +18,20 @@ export default async function ProductEditPage({ params }: ProductEditPageProps) 
     productData,
     applicationsResult,
     collectionsResult,
-    elevatorTypesResult
+    elevatorTypesResult,
+    storeSettings,
   ] = await Promise.all([
     getProductWithVariants(id),
     getApplications(),
     getCollections(),
     getElevatorTypes(),
+    getStoreSettings().catch(() => null),
   ])
+
+  const globalShowPrices = storeSettings?.data?.show_product_prices ?? false
+  const hiddenPriceMessage =
+    storeSettings?.data?.hidden_price_message ||
+    'Price on request. Contact us for a quotation.'
 
   if (!productData) {
     notFound()
@@ -59,6 +67,8 @@ export default async function ProductEditPage({ params }: ProductEditPageProps) 
           collections={collectionsResult.data || []}
           elevatorTypes={elevatorTypesResult.data || []}
           variants={productData.product_variants || []}
+          globalShowPrices={globalShowPrices}
+          hiddenPriceMessage={hiddenPriceMessage}
         />
       </Suspense>
     </div>
