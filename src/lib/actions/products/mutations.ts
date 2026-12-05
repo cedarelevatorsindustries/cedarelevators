@@ -7,6 +7,10 @@ import { cloudinary } from "@/lib/cloudinary/config"
 import { logger } from "@/lib/services/logger"
 import type { ActionResult } from "@/lib/types/action-result"
 import { createAdminNotification } from "@/lib/actions/admin-notifications"
+import { requireAdmin, requirePermission } from "@/lib/auth/require-admin"
+import { invalidateCache } from "@/lib/cache/redis"
+import { CACHE_KEYS } from "@/lib/utils/cache-keys"
+import { generateSKU } from "@/lib/actions/sku-generator"
 
 /**
  * Create new product
@@ -26,7 +30,7 @@ export async function createProduct(productData: ProductFormData): Promise<Actio
             return { success: false, error: 'Product with this URL handle already exists' }
         }
 
-        // Separate junction table IDs and variants from main product data
+        // Separate junction table IDs, variants, and ignore any client-supplied SKU
         const {
             elevator_type_ids,
             collection_ids,
@@ -34,8 +38,17 @@ export async function createProduct(productData: ProductFormData): Promise<Actio
             category_ids,
             subcategory_ids,
             variants,
-            ...mainProductData
+            ...rawMainProductData
         } = productData
+        const { sku: _ignoredSku, ...mainProductData } = rawMainProductData as typeof rawMainProductData & {
+            sku?: string
+        }
+
+        const primaryCategoryId =
+            (Array.isArray(category_ids) && category_ids.length > 0 ? category_ids[0] : null) ||
+            mainProductData.category_id ||
+            null
+        const generatedProductSku = await generateSKU(primaryCategoryId)
 
         // Set is_categorized based on whether product has proper classification
         const is_categorized = !!(
@@ -99,9 +112,10 @@ export async function createProduct(productData: ProductFormData): Promise<Actio
             }]
         }
 
-        // Prepare product data
+        // Prepare product data with server-generated SKU
         const productToInsert = {
             ...mainProductData,
+            sku: generatedProductSku,
             is_categorized,
             thumbnail_url: mainProductData.thumbnail_url || processedImages.find(img => img.is_primary)?.url || processedImages[0]?.url,
             tags: mainProductData.tags || [],
@@ -208,27 +222,30 @@ export async function createProduct(productData: ProductFormData): Promise<Actio
         let variantsToInsert = [];
 
         if (productData.variants && Array.isArray(productData.variants) && productData.variants.length > 0) {
-            variantsToInsert = productData.variants.map((variant: any) => ({
-                product_id: product.id,
-                name: variant.name || 'Default',
-                variant_title: variant.name || null,
-                sku: variant.sku || `${product.sku || 'SKU'}-${Math.random().toString(36).substr(2, 9)}`,
-                price: parseFloat(variant.price) || product.price || 0,
-                compare_at_price: variant.compareAtPrice || variant.mrp ? parseFloat(variant.compareAtPrice || variant.mrp) : null,
-                cost_per_item: variant.cost ? parseFloat(variant.cost) : null,
-                inventory_quantity: parseInt(variant.quantity || variant.stock) || 0,
-                status: variant.status || (variant.active ? 'active' : 'draft'),
-                image_url: variant.image || null,
-                options: variant.combinations ? variant.combinations : null,
-            }));
+            variantsToInsert = await Promise.all(
+                productData.variants.map(async (variant: any) => ({
+                    product_id: product.id,
+                    name: variant.name || 'Default',
+                    variant_title: variant.name || null,
+                    sku: await generateSKU(primaryCategoryId),
+                    price: parseFloat(variant.price) || product.price || 0,
+                    compare_at_price: variant.compareAtPrice || variant.mrp ? parseFloat(variant.compareAtPrice || variant.mrp) : null,
+                    cost_per_item: variant.cost ? parseFloat(variant.cost) : null,
+                    inventory_quantity: parseInt(variant.quantity || variant.stock) || 0,
+                    status: variant.status || (variant.active ? 'active' : 'draft'),
+                    image_url: variant.image || null,
+                    options: variant.combinations ? variant.combinations : null,
+                }))
+            );
         } else {
             // Create a default variant for simple products so inventory is tracked
             logger.info('No variants provided, creating default variant for simple product');
+            const defaultVariantSku = await generateSKU(primaryCategoryId);
             variantsToInsert = [{
                 product_id: product.id,
                 name: 'Default',
                 variant_title: 'Default',
-                sku: product.sku || `SKU-${Math.random().toString(36).substr(2, 9)}`,
+                sku: defaultVariantSku,
                 price: product.price || 0,
                 compare_at_price: product.compare_at_price || null,
                 cost_per_item: product.cost_per_item || null,
@@ -299,6 +316,7 @@ export async function updateProduct(productId: string, productData: any): Promis
             category_ids,
             subcategory_ids,
             images,
+            sku: _ignoredSku,
             ...productToUpdate
         } = productData
 
@@ -569,6 +587,399 @@ export async function bulkUpdateProductStatus(productIds: string[], status: stri
 
     revalidatePath('/admin/products')
     return { success: true }
+}
+
+/**
+ * Update product-level storefront price visibility without touching internal reference prices.
+ */
+export async function updateProductPriceVisibility(
+    productId: string,
+    showStorefrontPrice: boolean
+): Promise<ActionResult<{ show_storefront_price: boolean }>> {
+    try {
+        await requirePermission('products.edit')
+        const supabase = createAdminClient()
+
+        const { error } = await supabase
+            .from('products')
+            .update({
+                show_storefront_price: showStorefrontPrice,
+                updated_at: new Date().toISOString(),
+            })
+            .eq('id', productId)
+
+        if (error) {
+            logger.error('Error updating product storefront price visibility', error)
+            return { success: false, error: error.message }
+        }
+
+        await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
+        revalidatePath('/admin/products')
+        revalidatePath(`/admin/products/${productId}`)
+        revalidatePath('/products')
+
+        return { success: true, data: { show_storefront_price: showStorefrontPrice } }
+    } catch (error: any) {
+        logger.error('Error in updateProductPriceVisibility', error)
+        return { success: false, error: error?.message || 'Failed to update price visibility' }
+    }
+}
+
+/**
+ * Update a single product's status (active | draft | archived).
+ */
+export async function updateProductStatus(
+    productId: string,
+    status: 'active' | 'draft' | 'archived'
+): Promise<ActionResult<{ status: string }>> {
+    try {
+        await requirePermission('products.edit')
+        const supabase = createAdminClient()
+
+        const { error } = await supabase
+            .from('products')
+            .update({
+                status,
+                updated_at: new Date().toISOString(),
+            })
+            .eq('id', productId)
+
+        if (error) {
+            logger.error('Error updating product status', error)
+            return { success: false, error: error.message }
+        }
+
+        await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
+        revalidatePath('/admin/products')
+        revalidatePath(`/admin/products/${productId}`)
+        revalidatePath('/products')
+
+        return { success: true, data: { status } }
+    } catch (error: any) {
+        logger.error('Error in updateProductStatus', error)
+        return { success: false, error: error?.message || 'Failed to update product status' }
+    }
+}
+
+/**
+ * Update a single variant's active/inactive status.
+ */
+export async function updateVariantStatus(
+    productId: string,
+    variantId: string,
+    status: 'active' | 'inactive'
+): Promise<ActionResult<{ status: string }>> {
+    try {
+        await requirePermission('products.edit')
+        const supabase = createAdminClient()
+
+        const { error } = await supabase
+            .from('product_variants')
+            .update({
+                status,
+                updated_at: new Date().toISOString(),
+            })
+            .eq('id', variantId)
+            .eq('product_id', productId)
+
+        if (error) {
+            logger.error('Error updating variant status', error)
+            return { success: false, error: error.message }
+        }
+
+        await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
+        revalidatePath(`/admin/products/${productId}`)
+
+        return { success: true, data: { status } }
+    } catch (error: any) {
+        logger.error('Error in updateVariantStatus', error)
+        return { success: false, error: error?.message || 'Failed to update variant status' }
+    }
+}
+
+/**
+ * Manually update product inventory tracking, available quantity, and low-stock threshold.
+ * Enforces `products.edit` permission and validates non-negative integer inputs server-side.
+ */
+export async function saveProductInventorySettings(
+    productId: string,
+    input: {
+        track_inventory: boolean
+        stock_quantity: number
+        low_stock_threshold: number
+        allow_backorders?: boolean
+    }
+): Promise<
+    ActionResult<{
+        track_inventory: boolean
+        stock_quantity: number
+        low_stock_threshold: number
+        allow_backorders: boolean
+    }>
+> {
+    try {
+        await requirePermission('products.edit')
+
+        const trackInventory = Boolean(input.track_inventory)
+        const allowBackorders = Boolean(input.allow_backorders)
+        const qty = Number(input.stock_quantity)
+        const threshold = Number(input.low_stock_threshold)
+
+        if (!Number.isInteger(qty) || qty < 0) {
+            return { success: false, error: 'Stock quantity must be a non-negative whole number' }
+        }
+        if (!Number.isInteger(threshold) || threshold < 0) {
+            return { success: false, error: 'Low-stock threshold must be a non-negative whole number' }
+        }
+
+        const supabase = createAdminClient()
+
+        const updatePayload: Record<string, any> = {
+            track_inventory: trackInventory,
+            allow_backorders: allowBackorders,
+            updated_at: new Date().toISOString(),
+        }
+
+        if (trackInventory) {
+            updatePayload.stock_quantity = qty
+            updatePayload.low_stock_threshold = threshold
+        }
+
+        const { error } = await supabase
+            .from('products')
+            .update(updatePayload)
+            .eq('id', productId)
+
+        if (error) {
+            logger.error('Error updating product inventory', error)
+            return { success: false, error: error.message }
+        }
+
+        await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
+        revalidatePath('/admin/products')
+        revalidatePath(`/admin/products/${productId}`)
+
+        return {
+            success: true,
+            data: {
+                track_inventory: trackInventory,
+                stock_quantity: qty,
+                low_stock_threshold: threshold,
+                allow_backorders: allowBackorders,
+            },
+        }
+    } catch (error: any) {
+        logger.error('Error in updateProductInventory', error)
+        return { success: false, error: error?.message || 'Failed to update inventory' }
+    }
+}
+
+/**
+ * Update product classifications and tags from the PDP Classification Drawer.
+ */
+export async function updateProductClassifications(
+    productId: string,
+    input: {
+        category_id: string | null
+        subcategory_ids: string[]
+        application_ids: string[]
+        elevator_type_ids: string[]
+        collection_ids: string[]
+        tags: string[]
+    }
+): Promise<ActionResult<any>> {
+    try {
+        await requirePermission('products.edit')
+        const supabase = createAdminClient()
+
+        const categoryId = input.category_id?.trim() || null
+        const categoryIds = categoryId ? [categoryId] : []
+        const subcategoryIds = Array.from(new Set((input.subcategory_ids || []).filter(Boolean)))
+        const applicationIds = Array.from(new Set((input.application_ids || []).filter(Boolean)))
+        const elevatorTypeIds = Array.from(new Set((input.elevator_type_ids || []).filter(Boolean)))
+        const collectionIds = Array.from(new Set((input.collection_ids || []).filter(Boolean)))
+        const tags = Array.from(new Set((input.tags || []).map((t) => t.trim()).filter(Boolean)))
+
+        const { error: prodErr } = await supabase
+            .from('products')
+            .update({
+                category_id: categoryId,
+                is_categorized: applicationIds.length > 0 && categoryIds.length > 0,
+                tags,
+                updated_at: new Date().toISOString(),
+            })
+            .eq('id', productId)
+
+        if (prodErr) {
+            logger.error('Error updating product classifications', prodErr)
+            return { success: false, error: prodErr.message }
+        }
+
+        const syncJunction = async (table: string, col: string, ids: string[]) => {
+            await supabase.from(table).delete().eq('product_id', productId)
+            if (ids.length > 0) {
+                const { error } = await supabase
+                    .from(table)
+                    .insert(ids.map((id) => ({ product_id: productId, [col]: id })))
+                if (error) {
+                    logger.error(`Error syncing ${table}`, error)
+                    throw new Error(`Failed to update ${table}`)
+                }
+            }
+        }
+
+        await Promise.all([
+            syncJunction('product_categories', 'category_id', categoryIds),
+            syncJunction('product_subcategories', 'subcategory_id', subcategoryIds),
+            syncJunction('product_applications', 'application_id', applicationIds),
+            syncJunction('product_elevator_types', 'elevator_type_id', elevatorTypeIds),
+            syncJunction('product_collections', 'collection_id', collectionIds),
+        ])
+
+        await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
+        revalidatePath('/admin/products')
+        revalidatePath(`/admin/products/${productId}`)
+        revalidatePath(`/admin/products/${productId}/edit`)
+
+        return {
+            success: true,
+            data: {
+                category_id: categoryId,
+                tags,
+            },
+        }
+    } catch (error: any) {
+        logger.error('Error in updateProductClassifications', error)
+        return { success: false, error: error?.message || 'Failed to update classifications' }
+    }
+}
+
+/**
+ * Atomic product inventory Set / Adjust action for the PDP Quick Update Stock Drawer.
+ */
+export async function adjustProductInventory(
+    productId: string,
+    input: {
+        track_inventory: boolean
+        mode: 'none' | 'set' | 'adjust'
+        value?: number
+        low_stock_threshold: number
+        allow_backorders: boolean
+        reason?: string
+    }
+): Promise<
+    ActionResult<{
+        track_inventory: boolean
+        stock_quantity: number
+        low_stock_threshold: number
+        allow_backorders: boolean
+    }>
+> {
+    try {
+        await requirePermission('products.edit')
+        const adminCheck = await requireAdmin()
+        const supabase = createAdminClient()
+
+        const trackInventory = Boolean(input.track_inventory)
+        const allowBackorders = Boolean(input.allow_backorders)
+        const threshold = Number(input.low_stock_threshold)
+
+        if (!Number.isInteger(threshold) || threshold < 0) {
+            return { success: false, error: 'Low-stock threshold must be a non-negative whole number' }
+        }
+
+        const { data: product, error: fetchErr } = await supabase
+            .from('products')
+            .select('id, stock_quantity')
+            .eq('id', productId)
+            .maybeSingle()
+
+        if (fetchErr || !product) {
+            return { success: false, error: 'Product not found' }
+        }
+
+        const currentQty = Number(product.stock_quantity ?? 0)
+        let nextQty = currentQty
+
+        if (trackInventory && input.mode !== 'none') {
+            const val = Number(input.value)
+            if (!Number.isInteger(val)) {
+                return { success: false, error: 'Stock value must be a whole number' }
+            }
+            nextQty = input.mode === 'set' ? val : currentQty + val
+            if (nextQty < 0) {
+                return {
+                    success: false,
+                    error: `Resulting stock (${nextQty}) cannot be negative`,
+                }
+            }
+        }
+
+        let query = supabase
+            .from('products')
+            .update({
+                track_inventory: trackInventory,
+                low_stock_threshold: threshold,
+                allow_backorders: allowBackorders,
+                ...(trackInventory && input.mode !== 'none' ? { stock_quantity: nextQty } : {}),
+                updated_at: new Date().toISOString(),
+            })
+            .eq('id', productId)
+
+        if (trackInventory && input.mode !== 'none') {
+            query = query.eq('stock_quantity', currentQty)
+        }
+
+        const { data: updatedRows, error: updateErr } = await query.select('id')
+
+        if (updateErr) {
+            logger.error('Error in adjustProductInventory', updateErr)
+            return { success: false, error: updateErr.message }
+        }
+        if (!updatedRows || updatedRows.length === 0) {
+            return {
+                success: false,
+                error: 'Stock was modified concurrently by another session. Please reopen and try again.',
+            }
+        }
+
+        if (trackInventory && input.mode !== 'none' && nextQty !== currentQty) {
+            const delta = nextQty - currentQty
+            const reasonText = typeof input.reason === 'string' ? input.reason.trim() : ''
+            try {
+                await supabase.from('inventory_adjustments').insert({
+                    product_id: productId,
+                    adjustment_type: input.mode === 'set' ? 'set' : delta >= 0 ? 'add' : 'reduce',
+                    quantity_before: currentQty,
+                    quantity_after: nextQty,
+                    quantity_changed: delta,
+                    reason: reasonText || (input.mode === 'set' ? 'Manual stock set' : 'Manual stock adjustment'),
+                    notes: 'Updated from Product Detail Page',
+                    adjusted_by_name:
+                        (adminCheck.authorized && adminCheck.adminUser?.email) || 'Admin',
+                })
+            } catch {
+                // Non-fatal if audit table schema differs
+            }
+        }
+
+        await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
+        revalidatePath('/admin/products')
+        revalidatePath(`/admin/products/${productId}`)
+
+        return {
+            success: true,
+            data: {
+                track_inventory: trackInventory,
+                stock_quantity: nextQty,
+                low_stock_threshold: threshold,
+                allow_backorders: allowBackorders,
+            },
+        }
+    } catch (error: any) {
+        logger.error('Error in adjustProductInventory', error)
+        return { success: false, error: error?.message || 'Failed to update inventory' }
+    }
 }
 
 

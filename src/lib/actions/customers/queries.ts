@@ -55,7 +55,23 @@ export async function getCustomers(
         // Fetch users to map users.id (UUID) -> clerk_user_id
         const { data: allUsers } = await supabase
             .from('users')
-            .select('id, clerk_user_id, email, name')
+            .select('id, clerk_user_id, email, name, customer_reference')
+
+        // Fetch customer references from customers table
+        const { data: allCustomerRefs } = await supabase
+            .from('customers')
+            .select('email, clerk_user_id, customer_reference')
+
+        const customerRefByClerkId = new Map<string, string>()
+        const customerRefByEmail = new Map<string, string>()
+        allCustomerRefs?.forEach((cr: any) => {
+            if (cr.clerk_user_id && cr.customer_reference) {
+                customerRefByClerkId.set(cr.clerk_user_id, cr.customer_reference)
+            }
+            if (cr.email && cr.customer_reference) {
+                customerRefByEmail.set(String(cr.email).trim().toLowerCase(), cr.customer_reference)
+            }
+        })
 
         // Create user maps
         const usersByUuid = new Map<string, any>()
@@ -146,6 +162,11 @@ export async function getCustomers(
             return {
                 id: c.clerk_user_id,
                 clerk_user_id: c.clerk_user_id,
+                customer_reference:
+                    customerRefByClerkId.get(c.clerk_user_id) ||
+                    (c.email ? customerRefByEmail.get(String(c.email).trim().toLowerCase()) : undefined) ||
+                    usersByClerkId.get(c.clerk_user_id)?.customer_reference ||
+                    null,
                 email: c.email,
                 first_name: c.name?.split(' ')[0] || '',
                 last_name: c.name?.split(' ').slice(1).join(' ') || '',
@@ -256,8 +277,19 @@ export async function getCustomerById(
         // Get user data from users table
         const { data: userData } = await supabase
             .from('users')
-            .select('id, clerk_user_id, email, name')
+            .select('id, clerk_user_id, email, name, customer_reference')
             .eq('clerk_user_id', customerClerkId)
+            .maybeSingle()
+
+        const { data: customerRecord } = await supabase
+            .from('customers')
+            .select('customer_reference')
+            .or(
+                userData?.email
+                    ? `clerk_user_id.eq.${customerClerkId},email.ilike.${userData.email}`
+                    : `clerk_user_id.eq.${customerClerkId}`
+            )
+            .limit(1)
             .maybeSingle()
 
         // Get quotes for this customer
@@ -342,6 +374,11 @@ export async function getCustomerById(
         const customer: Customer = {
             id: customerClerkId,
             clerk_user_id: customerClerkId,
+            customer_reference:
+                customerRecord?.customer_reference ||
+                latestQuote?.customer_reference ||
+                userData?.customer_reference ||
+                null,
             email: customerEmail,
             first_name: customerName?.split(' ')[0] || '',
             last_name: customerName?.split(' ').slice(1).join(' ') || '',

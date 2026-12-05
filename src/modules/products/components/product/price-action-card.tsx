@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { FileText, Minus, Plus, ShieldCheck } from 'lucide-react'
 import { formatPrice } from '@/lib/utils/pricing-utils'
 import { usePriceVisibility } from '@/lib/hooks/use-price-visibility'
+import { isStorefrontPriceVisible } from '@/lib/utils/price-visibility'
 
 interface PriceActionCardProps {
     userState?: any
@@ -16,6 +17,7 @@ interface PriceActionCardProps {
     actionDisabled?: boolean
     productId?: string
     verificationStatus?: string
+    showProductPrice?: boolean
 }
 
 export function PriceActionCard({
@@ -25,9 +27,11 @@ export function PriceActionCard({
     className = '',
     isMobile = false,
     actionDisabled = false,
+    showProductPrice = false,
 }: PriceActionCardProps) {
     const [quantity, setQuantity] = useState(1)
-    const { showPrices, hiddenMessage } = usePriceVisibility()
+    const { showPrices: globalShowPrices, hiddenMessage } = usePriceVisibility()
+    const showPrices = isStorefrontPriceVisible(globalShowPrices, showProductPrice)
 
     const handleQuantityChange = (delta: number) => {
         setQuantity(prev => Math.max(1, prev + delta))

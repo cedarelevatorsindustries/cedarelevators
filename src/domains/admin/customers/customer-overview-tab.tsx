@@ -35,6 +35,20 @@ export function CustomerOverviewTab({ customer }: CustomerOverviewTabProps) {
             <CardTitle>Customer Information</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            {customer.customer_reference && (
+              <>
+                <div className="flex items-center gap-3">
+                  <User className="h-5 w-5 text-muted-foreground" />
+                  <div>
+                    <p className="text-sm font-medium">Customer Reference</p>
+                    <p className="text-sm font-mono text-muted-foreground">
+                      {customer.customer_reference}
+                    </p>
+                  </div>
+                </div>
+                <Separator />
+              </>
+            )}
             <div className="flex items-center gap-3">
               <User className="h-5 w-5 text-muted-foreground" />
               <div>

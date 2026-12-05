@@ -179,16 +179,10 @@ export function VariantsTab({ options, variants, onOptionsChange, onVariantsChan
         return value?.name || ""
       }).join(" / ")
 
-      const sku = `SKU-${options.map(option => {
-        const valueId = combination[option.id]
-        const value = option.values.find(v => v.id === valueId)
-        return value?.name?.toUpperCase().replace(/\s+/g, "-") || ""
-      }).join("-")}`
-
       return {
         id: `variant-${Date.now()}-${index}`,
         name: variantName,
-        sku,
+        sku: "",
         price: "",
         mrp: "",
         stock: "0",

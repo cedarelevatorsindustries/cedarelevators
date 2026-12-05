@@ -19,7 +19,10 @@ export type SubmitQuoteResult =
   | {
     success: true
     quoteId: string
-    quoteNumber: string
+    quoteNumber: string | null
+    enquiryReference: string | null
+    customerReference: string | null
+    referenceNumber: string
     itemsCount: number
     requestType: 'general' | 'single' | 'bulk'
     duplicate: boolean
@@ -266,7 +269,10 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
   }
 
   const quoteId: string = rpcResult.quote_id
-  const quoteNumber: string = rpcResult.quote_number
+  const quoteNumber: string | null = rpcResult.quote_number || null
+  const enquiryReference: string | null = rpcResult.enquiry_reference || null
+  const customerReference: string | null = rpcResult.customer_reference || null
+  const referenceNumber: string = quoteNumber || enquiryReference || ''
   const itemsCount: number = Number(rpcResult.items_count ?? resolvedItems.length)
   const isDuplicate = Boolean(rpcResult.duplicate)
 
@@ -290,12 +296,15 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
         quoteId,
         eventType: 'customer_submission_confirmation',
         recipientEmail: emailNorm,
-        subject: `We received your quotation request - ${quoteNumber}`,
+        subject:
+          requestType === 'general'
+            ? `We received your enquiry - ${referenceNumber}`
+            : `We received your quotation request - ${referenceNumber}`,
         dedupeKey: `customer_submission_confirmation:${quoteId}`,
-        payload: { quoteNumber, requestType, itemsCount },
+        payload: { quoteNumber, enquiryReference, customerReference, referenceNumber, requestType, itemsCount },
         sendFn: () =>
           sendQuoteSubmissionConfirmationEmail(emailNorm, {
-            quoteNumber,
+            quoteNumber: referenceNumber,
             customerName: valid.name.trim(),
             companyName: valid.company_name?.trim() || null,
             submittedDate,
@@ -316,13 +325,16 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
           quoteId,
           eventType: 'admin_new_quote_alert',
           recipientEmail: adminRecipient,
-          subject: `New Quotation Request - ${quoteNumber}`,
+          subject:
+            requestType === 'general'
+              ? `New General Enquiry - ${referenceNumber}`
+              : `New Quotation Request - ${referenceNumber}`,
           dedupeKey: `admin_new_quote_alert:${quoteId}`,
-          payload: { quoteNumber, requestType, itemsCount },
+          payload: { quoteNumber, enquiryReference, customerReference, referenceNumber, requestType, itemsCount },
           sendFn: () =>
             sendAdminNewQuoteAlertEmail(adminRecipient, {
               quoteId,
-              quoteNumber,
+              quoteNumber: referenceNumber,
               customerName: valid.name.trim(),
               companyName: valid.company_name?.trim() || null,
               email: emailNorm,
@@ -348,6 +360,9 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
     success: true,
     quoteId,
     quoteNumber,
+    enquiryReference,
+    customerReference,
+    referenceNumber,
     itemsCount,
     requestType,
     duplicate: isDuplicate,

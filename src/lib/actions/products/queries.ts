@@ -426,5 +426,37 @@ export const updateProductInventory = async (productId: string, quantity: number
     return { success: true, product: data }
 }
 
+/**
+ * Fetch all available classification options and category->subcategory mappings for the PDP drawer.
+ */
+export async function getProductClassificationOptions() {
+    const supabase = createAdminClient()
+
+    const [
+        { data: categories },
+        { data: subcategories },
+        { data: categorySubcategories },
+        { data: applications },
+        { data: elevatorTypes },
+        { data: collections },
+    ] = await Promise.all([
+        supabase.from('categories').select('id, title, slug').order('title'),
+        supabase.from('subcategories').select('id, title, slug').order('title'),
+        supabase.from('category_subcategories').select('category_id, subcategory_id'),
+        supabase.from('applications').select('id, title, handle').order('title'),
+        supabase.from('elevator_types').select('id, title, slug').order('title'),
+        supabase.from('collections').select('id, title, slug').order('title'),
+    ])
+
+    return {
+        categories: categories || [],
+        subcategories: subcategories || [],
+        categorySubcategories: categorySubcategories || [],
+        applications: applications || [],
+        elevatorTypes: elevatorTypes || [],
+        collections: collections || [],
+    }
+}
+
 
 

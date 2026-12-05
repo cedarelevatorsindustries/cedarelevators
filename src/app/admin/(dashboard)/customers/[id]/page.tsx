@@ -64,6 +64,11 @@ export default function CustomerDetailPage() {
               <h1 className="text-3xl font-bold tracking-tight" data-testid="customer-name">
                 {customer.business_profile?.company_name || customer.full_name || customer.email}
               </h1>
+              {customer.customer_reference && (
+                <Badge variant="secondary" className="font-mono text-xs">
+                  {customer.customer_reference}
+                </Badge>
+              )}
               {isBusiness && verificationStatus && (
                 <Badge
                   variant="outline"

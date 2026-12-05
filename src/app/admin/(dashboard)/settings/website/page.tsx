@@ -70,10 +70,10 @@ const SECTION_OPTIONS: Array<{ key: ContentSectionKey; label: string }> = [
   { key: "about_cedar", label: "About Cedar" },
   { key: "why_choose", label: "Why Choose Cedar" },
   { key: "warranty", label: "Warranty Information" },
-  { key: "policy_privacy", label: "Policy — Privacy Policy" },
-  { key: "policy_terms", label: "Policy — Terms & Conditions" },
-  { key: "policy_return", label: "Policy — Return Policy" },
-  { key: "policy_shipping", label: "Policy — Shipping Policy" },
+  { key: "policy_privacy", label: "Policy - Privacy Policy" },
+  { key: "policy_terms", label: "Policy - Terms & Conditions" },
+  { key: "policy_return", label: "Policy - Return Policy" },
+  { key: "policy_shipping", label: "Policy - Shipping Policy" },
 ]
 
 export default function WebsiteSettingsPage() {
@@ -387,18 +387,18 @@ export default function WebsiteSettingsPage() {
           const updatedSections =
             existingPolicy.content && existingPolicy.content.length > 0
               ? [
-                  { ...existingPolicy.content[0], content: editorState.content },
-                  ...existingPolicy.content.slice(1),
-                ]
+                { ...existingPolicy.content[0], content: editorState.content },
+                ...existingPolicy.content.slice(1),
+              ]
               : [
-                  {
-                    id: "main",
-                    title: editorState.heading.trim(),
-                    content: editorState.content,
-                    content_type: "paragraph" as const,
-                    order: 1,
-                  },
-                ]
+                {
+                  id: "main",
+                  title: editorState.heading.trim(),
+                  content: editorState.content,
+                  content_type: "paragraph" as const,
+                  order: 1,
+                },
+              ]
           const res = await upsertPolicyAction(pType, {
             title: editorState.heading.trim(),
             content: updatedSections,
@@ -519,11 +519,10 @@ export default function WebsiteSettingsPage() {
 
             <div className="flex items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
-                  editorState.isPublished
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${editorState.isPublished
                     ? "bg-[#EAF6ED] text-[#27865A] border-[#CDEED5]"
                     : "bg-[#F4F3EE] text-[#77736D] border-[#EAE8E2]"
-                }`}
+                  }`}
               >
                 {editorState.isPublished ? (
                   <>
@@ -677,8 +676,8 @@ export default function WebsiteSettingsPage() {
                     {isUploadingImage
                       ? `Uploading image (${uploadProgress}%)...`
                       : editorState.imageUrl
-                      ? "Image hosted on Cloudinary."
-                      : "Optional featured image (JPG, PNG, WebP up to 5MB)."}
+                        ? "Image hosted on Cloudinary."
+                        : "Optional featured image (JPG, PNG, WebP up to 5MB)."}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <input

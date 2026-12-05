@@ -123,7 +123,7 @@ export async function getAdminQuotes(filters: AdminQuoteFilters): Promise<
     }
 
     if (safeSearch) {
-      const searchExpr = `quote_number.ilike.%${safeSearch}%,guest_email.ilike.%${safeSearch}%,requester_email.ilike.%${safeSearch}%,guest_name.ilike.%${safeSearch}%,requester_name.ilike.%${safeSearch}%,company_name.ilike.%${safeSearch}%,guest_phone.ilike.%${safeSearch}%,requester_phone.ilike.%${safeSearch}%`
+      const searchExpr = `quote_number.ilike.%${safeSearch}%,enquiry_reference.ilike.%${safeSearch}%,customer_reference.ilike.%${safeSearch}%,guest_email.ilike.%${safeSearch}%,requester_email.ilike.%${safeSearch}%,guest_name.ilike.%${safeSearch}%,requester_name.ilike.%${safeSearch}%,company_name.ilike.%${safeSearch}%,guest_phone.ilike.%${safeSearch}%,requester_phone.ilike.%${safeSearch}%`
       query = query.or(searchExpr)
       metricsQuery = metricsQuery.or(searchExpr)
     }
@@ -256,8 +256,75 @@ export async function getAdminQuoteById(quoteId: string): Promise<
       return { success: false, error: error.message }
     }
 
+    // Fetch current product/variant stock as a read-only administrative reference
+    const rawItems = Array.isArray((quote as any)?.items) ? (quote as any).items : []
+    const productIds = Array.from(
+      new Set(rawItems.map((it: any) => it.product_id).filter(Boolean))
+    ) as string[]
+    const variantIds = Array.from(
+      new Set(rawItems.map((it: any) => it.variant_id).filter(Boolean))
+    ) as string[]
+
+    const productStockMap = new Map<
+      string,
+      { track_inventory: boolean; stock_quantity: number | null; low_stock_threshold: number }
+    >()
+    const variantStockMap = new Map<string, number | null>()
+
+    if (productIds.length > 0 || variantIds.length > 0) {
+      const [productsRes, variantsRes] = await Promise.all([
+        productIds.length > 0
+          ? supabase
+              .from('products')
+              .select('id, track_inventory, stock_quantity, low_stock_threshold')
+              .in('id', productIds)
+          : Promise.resolve({ data: [] as any[] }),
+        variantIds.length > 0
+          ? supabase
+              .from('product_variants')
+              .select('id, inventory_quantity')
+              .in('id', variantIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ])
+
+      for (const p of productsRes.data || []) {
+        productStockMap.set(p.id, {
+          track_inventory: p.track_inventory !== false,
+          stock_quantity: typeof p.stock_quantity === 'number' ? p.stock_quantity : 0,
+          low_stock_threshold: typeof p.low_stock_threshold === 'number' ? p.low_stock_threshold : 5,
+        })
+      }
+      for (const v of variantsRes.data || []) {
+        variantStockMap.set(
+          v.id,
+          typeof v.inventory_quantity === 'number' ? v.inventory_quantity : 0
+        )
+      }
+    }
+
+    const itemsWithInventory = rawItems.map((it: any) => {
+      if (!it.product_id) return it
+      const prod = productStockMap.get(it.product_id)
+      if (!prod) {
+        return { ...it, inventory_reference: null }
+      }
+      const variantQty = it.variant_id ? variantStockMap.get(it.variant_id) : undefined
+      return {
+        ...it,
+        inventory_reference: {
+          track_inventory: prod.track_inventory,
+          quantity:
+            prod.track_inventory
+              ? (variantQty !== undefined ? variantQty : prod.stock_quantity)
+              : null,
+          low_stock_threshold: prod.low_stock_threshold,
+        },
+      }
+    })
+
     const enrichedQuote: Quote = {
       ...(quote as Quote),
+      items: itemsWithInventory,
       revisions: (revisions || []) as any[],
       notifications: (notifications || []) as any[],
       admin_responses: (adminResponses || []) as AdminInternalResponse[],

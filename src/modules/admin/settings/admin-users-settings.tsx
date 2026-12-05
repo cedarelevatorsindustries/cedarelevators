@@ -109,9 +109,9 @@ function getInitials(name: string): string {
 }
 
 function formatDate(iso?: string | null): string {
-  if (!iso) return "—"
+  if (!iso) return "-"
   const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return "—"
+  if (Number.isNaN(d.getTime())) return "-"
   return d.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
@@ -179,12 +179,12 @@ export function AdminUsersSettings({
   const [confirmDialog, setConfirmDialog] = useState<{
     open: boolean
     type:
-      | "reactivate"
-      | "deactivate"
-      | "delete"
-      | "revoke_invite"
-      | "resend_invite"
-      | null
+    | "reactivate"
+    | "deactivate"
+    | "delete"
+    | "revoke_invite"
+    | "resend_invite"
+    | null
     userId?: string
     inviteId?: string
     displayName?: string
@@ -238,8 +238,8 @@ export function AdminUsersSettings({
             : null)
         const displayName =
           rawName &&
-          rawName.trim() &&
-          rawName.trim().toLowerCase() !== resolvedEmail.toLowerCase()
+            rawName.trim() &&
+            rawName.trim().toLowerCase() !== resolvedEmail.toLowerCase()
             ? rawName.trim()
             : deriveFallbackName(resolvedEmail)
 
@@ -414,8 +414,7 @@ export function AdminUsersSettings({
           toast.success("Invitation email resent successfully")
         } else {
           toast.warning(
-            `Invitation token refreshed, but email delivery failed${
-              emailError ? `: ${emailError}` : "."
+            `Invitation token refreshed, but email delivery failed${emailError ? `: ${emailError}` : "."
             }`
           )
         }
@@ -546,11 +545,10 @@ export function AdminUsersSettings({
           <button
             type="button"
             onClick={() => setShowManageRoles((prev) => !prev)}
-            className={`h-10 px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-              showManageRoles
+            className={`h-10 px-3.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${showManageRoles
                 ? "border-[#E85A24] bg-[#FFF4EE] text-[#C2410C]"
                 : "border-[#EAE8E2] bg-white hover:bg-[#FAF9F6] text-[#171717]"
-            }`}
+              }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             Manage Roles
@@ -692,22 +690,20 @@ export function AdminUsersSettings({
           <button
             type="button"
             onClick={() => setViewMode("active")}
-            className={`pb-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
-              viewMode === "active"
+            className={`pb-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap ${viewMode === "active"
                 ? "border-[#E85A24] text-[#E85A24]"
                 : "border-transparent text-[#6B6760] hover:text-[#171717]"
-            }`}
+              }`}
           >
             Active Members ({adminUsers.length})
           </button>
           <button
             type="button"
             onClick={() => setViewMode("pending")}
-            className={`pb-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
-              viewMode === "pending"
+            className={`pb-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap ${viewMode === "pending"
                 ? "border-[#E85A24] text-[#E85A24]"
                 : "border-transparent text-[#6B6760] hover:text-[#171717]"
-            }`}
+              }`}
           >
             Pending Invitations ({pendingInvites.length})
           </button>
@@ -1354,11 +1350,10 @@ export function AdminUsersSettings({
                               {getRoleLabel(inviteRoleSlug)}
                             </span>
                             <span
-                              className={`px-2 py-0.5 font-medium rounded-md border ${
-                                isExpired
+                              className={`px-2 py-0.5 font-medium rounded-md border ${isExpired
                                   ? "bg-red-50 text-red-700 border-red-200/80"
                                   : "bg-amber-50 text-amber-800 border-amber-200/80"
-                              }`}
+                                }`}
                             >
                               {isExpired ? "Expired" : "Pending"}
                             </span>
@@ -1465,9 +1460,9 @@ export function AdminUsersSettings({
         )}
         isLastSuperAdmin={Boolean(
           detailEmployee &&
-            detailEmployee.role === "super_admin" &&
-            detailEmployee.is_active &&
-            activeSuperAdminCount <= 1
+          detailEmployee.role === "super_admin" &&
+          detailEmployee.is_active &&
+          activeSuperAdminCount <= 1
         )}
         getRoleLabel={getRoleLabel}
         getRoleBadgeColor={getRoleBadgeColor}

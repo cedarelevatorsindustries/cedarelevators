@@ -10,6 +10,7 @@ import { useWishlist } from "@/lib/hooks/use-wishlist"
 import { useRecentlyViewed } from "@/hooks/use-recently-viewed"
 import { useRouter } from "next/navigation"
 import { usePriceVisibility } from "@/lib/hooks/use-price-visibility"
+import { isStorefrontPriceVisible } from "@/lib/utils/price-visibility"
 
 interface ProductCardProps {
   product: Product
@@ -26,7 +27,8 @@ export default function ProductCard({
   const { isInWishlist, toggleItem } = useWishlist()
   const { trackView } = useRecentlyViewed()
   const router = useRouter()
-  const { showPrices, hiddenMessage } = usePriceVisibility()
+  const { showPrices: globalShowPrices, hiddenMessage } = usePriceVisibility()
+  const showPrices = isStorefrontPriceVisible(globalShowPrices, product.show_storefront_price)
 
   const [mounted, setMounted] = useState(false)
   useEffect(() => {

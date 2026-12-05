@@ -6,6 +6,7 @@ import { Product } from "@/lib/types/domain"
 import { useUser } from "@/lib/auth/client"
 import { useUserPricing } from "@/lib/hooks/useUserPricing"
 import { usePriceVisibility } from "@/lib/hooks/use-price-visibility"
+import { isStorefrontPriceVisible } from "@/lib/utils/price-visibility"
 import { ChevronLeft, Share2, Heart, ShoppingCart, MessageSquare, Package, Check } from "lucide-react"
 import Link from "next/link"
 import { toast } from "sonner"
@@ -110,10 +111,10 @@ export default function MobileProductDetailPage({
 
   // User type and pricing logic - Use hook for correct pricing visibility
   const { userType, isVerified, canSeePrices } = useUserPricing()
-  const { showPrices } = usePriceVisibility()
+  const { showPrices: globalShowPrices } = usePriceVisibility()
   const isGuest = userType === 'guest'
   const isBusiness = userType === 'business'
-  const showPrice = canSeePrices && showPrices
+  const showPrice = canSeePrices && isStorefrontPriceVisible(globalShowPrices, product.show_storefront_price)
 
   const selectedVariant = product.variants?.find((v: any) => {
     if (!v.options || typeof v.options !== 'object') return false

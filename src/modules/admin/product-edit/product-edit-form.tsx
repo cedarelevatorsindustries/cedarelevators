@@ -41,7 +41,6 @@ interface ProductAttribute {
 
 interface ProductFormData {
   title: string
-  sku: string
   shortDescription: string
   status: "draft" | "active" | "archived"
   images: ProductImage[]
@@ -115,7 +114,6 @@ export function ProductEditForm({
 
   const [formData, setFormData] = useState<ProductFormData>({
     title: product.name || "",
-    sku: product.sku || "",
     shortDescription: product.short_description || "",
     status: product.status || "draft",
     images: (product.images || []).map((img: any) => ({
@@ -176,10 +174,16 @@ export function ProductEditForm({
         price: parseFloat(formData.price) || 0,
         compare_at_price: formData.comparePrice ? parseFloat(formData.comparePrice) : undefined,
         cost_per_item: formData.cost ? parseFloat(formData.cost) : undefined,
-        stock_quantity: parseInt(formData.stockQuantity) || 0,
+        stock_quantity: (() => {
+          const parsed = parseInt(formData.stockQuantity, 10)
+          return Number.isFinite(parsed) ? Math.max(0, parsed) : 0
+        })(),
         track_inventory: formData.trackInventory,
         allow_backorders: formData.allowBackorders,
-        low_stock_threshold: parseInt(formData.lowStockThreshold) || 5,
+        low_stock_threshold: (() => {
+          const parsed = parseInt(formData.lowStockThreshold, 10)
+          return Number.isFinite(parsed) ? Math.max(0, parsed) : 5
+        })(),
         images: formData.images.map((img, index) => ({
           id: img.id || `img-${index}`,
           url: img.url,
@@ -196,7 +200,6 @@ export function ProductEditForm({
           })),
         meta_title: formData.metaTitle,
         meta_description: formData.metaDescription,
-        sku: formData.sku,
         taxable: formData.taxable,
         bulk_pricing_available: formData.bulkPricingAvailable,
         bulk_pricing_note: formData.bulkPricingNote,
@@ -279,7 +282,6 @@ export function ProductEditForm({
               <BasicInformationTab
                 formData={{
                   title: formData.title,
-                  sku: formData.sku,
                   shortDescription: formData.shortDescription,
                   status: formData.status
                 }}

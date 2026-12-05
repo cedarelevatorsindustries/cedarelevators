@@ -332,6 +332,7 @@ export default function ProductDetailPage({
                   onRequestQuote={handleRequestQuote}
                   actionDisabled={!allVariantsSelected}
                   productId={product.id}
+                  showProductPrice={product.show_storefront_price}
                 />
 
               </div>

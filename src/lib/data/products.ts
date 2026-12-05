@@ -1,5 +1,19 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { Product } from "@/lib/types/domain"
+import { redactHiddenProductPrices } from "@/lib/utils/price-visibility"
+
+async function getGlobalShowPrices(supabase: NonNullable<ReturnType<typeof createServerSupabaseClient>>): Promise<boolean> {
+  try {
+    const { data } = await supabase
+      .from('store_settings')
+      .select('show_product_prices')
+      .limit(1)
+      .maybeSingle()
+    return data?.show_product_prices ?? true
+  } catch {
+    return true
+  }
+}
 
 
 interface ListProductsParams {
@@ -390,21 +404,25 @@ export async function listProducts(params?: ListProductsParams): Promise<ListPro
       }
     }
 
+    const globalShowPrices = await getGlobalShowPrices(supabase)
+
     const products: Product[] = (data || []).map((p: any) => {
       const parsedImages = typeof p.images === 'string' ? JSON.parse(p.images) : p.images
 
-      return {
+      return redactHiddenProductPrices({
         ...p,
         stock_quantity: p.stock_quantity || 0, // Ensure product-level stock is included
         title: p.name, // Map name to title for compatibility
         handle: p.slug, // Map slug to handle for compatibility
         images: parsedImages,
         thumbnail: p.thumbnail_url || p.thumbnail || (Array.isArray(parsedImages) && parsedImages.length > 0 ? parsedImages[0].url : null),
-        variants: (p.product_variants || []).map((v: any) => ({
-          ...v,
-          title: v.name || v.variant_title,
-          inventory_quantity: v.inventory_quantity || 0
-        })),
+        variants: (p.product_variants || [])
+          .filter((v: any) => v.status !== 'inactive' && v.status !== 'archived')
+          .map((v: any) => ({
+            ...v,
+            title: v.name || v.variant_title,
+            inventory_quantity: v.inventory_quantity || 0
+          })),
         // Extract categories, subcategories, and applications from junction tables
         categories: p.product_categories?.map((pc: any) => ({
           ...pc.category,
@@ -413,7 +431,7 @@ export async function listProducts(params?: ListProductsParams): Promise<ListPro
         })).filter(Boolean) || [],
         subcategories: p.product_subcategories?.map((ps: any) => ps.subcategory).filter(Boolean) || [],
         applications: p.product_applications?.map((pa: any) => pa.application).filter(Boolean) || []
-      }
+      }, globalShowPrices)
     })
 
     return {
@@ -462,20 +480,23 @@ export async function getProductByHandle(handle: string): Promise<Product | null
       return null
     }
 
+    const globalShowPrices = await getGlobalShowPrices(supabase)
     const parsedImages = typeof data.images === 'string' ? JSON.parse(data.images) : data.images
 
-    return {
+    return redactHiddenProductPrices({
       ...data,
       title: data.name, // Map name to title
       handle: data.slug, // Map slug to handle
       images: parsedImages,
       thumbnail: data.thumbnail || (Array.isArray(parsedImages) && parsedImages.length > 0 ? parsedImages[0].url : null),
-      variants: (data.product_variants || []).map((v: any) => ({
-        ...v,
-        title: v.name || v.variant_title,
-        inventory_quantity: v.inventory_quantity || 0
-      })),
-    } as Product
+      variants: (data.product_variants || [])
+        .filter((v: any) => v.status !== 'inactive' && v.status !== 'archived')
+        .map((v: any) => ({
+          ...v,
+          title: v.name || v.variant_title,
+          inventory_quantity: v.inventory_quantity || 0
+        })),
+    }, globalShowPrices) as Product
   } catch (error) {
     console.error("Error in getProductByHandle:", error)
     return null

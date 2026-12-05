@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
 import { IndianRupee, Package, AlertCircle, CheckCircle2 } from "lucide-react"
@@ -246,44 +247,57 @@ export function PricingInventoryTab({ formData, onFormDataChange, hasVariants }:
             </div>
           )}
 
-          <div className="flex items-center space-x-2">
-            <Checkbox
+          <div className="flex items-center justify-between p-3.5 rounded-lg bg-[#FAF9F6] border border-[#EAE8E2]">
+            <div className="space-y-0.5">
+              <Label htmlFor="trackInventory" className="text-sm font-medium text-[#171717] cursor-pointer">
+                Track Inventory
+              </Label>
+              <p className="text-xs text-[#77736D]">
+                Manually maintain available stock quantity and low-stock threshold
+              </p>
+            </div>
+            <Switch
               id="trackInventory"
               checked={formData.trackInventory}
-              onCheckedChange={(checked) => onFormDataChange({ trackInventory: !!checked })}
+              onCheckedChange={(checked) => onFormDataChange({ trackInventory: Boolean(checked) })}
             />
-            <Label htmlFor="trackInventory" className="cursor-pointer">Track inventory for this product</Label>
           </div>
 
-          {formData.trackInventory && (
+          {formData.trackInventory ? (
             <div className="grid gap-4 sm:grid-cols-1 md:grid-cols-2 w-full">
               <div className="space-y-2">
-                <Label htmlFor="stock">Stock Quantity</Label>
+                <Label htmlFor="stock">Available Quantity</Label>
                 <Input
                   id="stock"
                   type="number"
                   placeholder="0"
                   min="0"
+                  step="1"
                   value={formData.stockQuantity}
                   onChange={(e) => onFormDataChange({ stockQuantity: e.target.value })}
                   className="w-full"
                 />
-                <p className="text-xs text-gray-500">Available units in stock</p>
+                <p className="text-xs text-gray-500">Current units available in stock</p>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="lowStock">Low Stock Threshold</Label>
+                <Label htmlFor="lowStock">Low-stock Threshold</Label>
                 <Input
                   id="lowStock"
                   type="number"
                   placeholder="5"
                   min="0"
+                  step="1"
                   value={formData.lowStockThreshold}
                   onChange={(e) => onFormDataChange({ lowStockThreshold: e.target.value })}
                   className="w-full"
                 />
-                <p className="text-xs text-gray-500">Alert when stock falls below</p>
+                <p className="text-xs text-gray-500">Marked as Low Stock at or below this quantity</p>
               </div>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-[#EAE8E2] bg-[#FAF9F6] px-3.5 py-2.5 text-xs text-[#77736D]">
+              Stock is not being tracked for this product. Inventory status will appear as <span className="font-medium text-[#171717]">Not Tracked</span>.
             </div>
           )}
 

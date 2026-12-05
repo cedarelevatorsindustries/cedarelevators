@@ -433,7 +433,7 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   y = Math.max(custY, detailsY) + 7
 
   // -------------------------------------------------------------------------
-  // C. 01 — PRODUCT & PRICE DETAILS
+  // C. 01 - PRODUCT & PRICE DETAILS
   // -------------------------------------------------------------------------
   drawSectionHeading(
     doc,
@@ -450,30 +450,30 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   const tableBody =
     data.items.length > 0
       ? data.items.map((item) => {
-          const specLine = formatSpecSummary(item.specifications)
-          const descLines = [item.productName]
-          const metaParts: string[] = []
-          if (item.variantTitle) metaParts.push(item.variantTitle)
-          if (item.sku) metaParts.push(`SKU: ${item.sku}`)
-          if (item.discountPercentage > 0) metaParts.push(`Disc: ${item.discountPercentage}%`)
-          if (metaParts.length > 0) descLines.push(metaParts.join(' · '))
-          if (specLine) descLines.push(specLine)
+        const specLine = formatSpecSummary(item.specifications)
+        const descLines = [item.productName]
+        const metaParts: string[] = []
+        if (item.variantTitle) metaParts.push(item.variantTitle)
+        if (item.sku) metaParts.push(`SKU: ${item.sku}`)
+        if (item.discountPercentage > 0) metaParts.push(`Disc: ${item.discountPercentage}%`)
+        if (metaParts.length > 0) descLines.push(metaParts.join(' · '))
+        if (specLine) descLines.push(specLine)
 
-          return [
-            descLines.join('\n'),
-            item.quantity.toString(),
-            formatPDFCurrency(item.unitPrice),
-            formatPDFCurrency(item.lineTotal),
-          ]
-        })
-      : [
-          [
-            'Custom Engineering / General Quotation Package',
-            '1',
-            formatPDFCurrency(data.subtotal),
-            formatPDFCurrency(data.subtotal),
-          ],
+        return [
+          descLines.join('\n'),
+          item.quantity.toString(),
+          formatPDFCurrency(item.unitPrice),
+          formatPDFCurrency(item.lineTotal),
         ]
+      })
+      : [
+        [
+          'Custom Engineering / General Quotation Package',
+          '1',
+          formatPDFCurrency(data.subtotal),
+          formatPDFCurrency(data.subtotal),
+        ],
+      ]
 
   doc.setLineHeightFactor(1.35)
   autoTable(doc, {
@@ -655,7 +655,7 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   let cursorY = Math.max(summaryEndY, notesBottomY) + 8
 
   // -------------------------------------------------------------------------
-  // E. 02 — COMMERCIAL TERMS (Only display populated terms)
+  // E. 02 - COMMERCIAL TERMS (Only display populated terms)
   // -------------------------------------------------------------------------
   const rawTerms = data.termsAndConditions?.trim() || ''
   const parsedTerms = rawTerms ? parseStructuredTerms(rawTerms) : []

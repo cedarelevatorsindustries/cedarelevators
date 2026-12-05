@@ -39,7 +39,6 @@ interface ProductAttribute {
 interface ProductFormData {
   // Step 1: Basic Information
   title: string
-  sku: string
   shortDescription: string
   status: "draft" | "active" | "archived"
 
@@ -102,7 +101,6 @@ export default function CreateProductPage() {
   const [formData, setFormData] = useState<ProductFormData>({
     // Step 1: Basic Information
     title: "",
-    sku: "",
     shortDescription: "",
     status: "draft",
 
@@ -233,13 +231,6 @@ export default function CreateProductPage() {
         step: 'basic-information'
       })
     }
-    if (!formData.sku || formData.sku.length < 3) {
-      errors.push({
-        field: 'sku',
-        message: 'SKU is required (minimum 3 characters)',
-        step: 'basic-information'
-      })
-    }
     if (!formData.shortDescription) {
       errors.push({
         field: 'shortDescription',
@@ -348,8 +339,7 @@ export default function CreateProductPage() {
         meta_title: formData.metaTitle,
         meta_description: formData.metaDescription,
 
-        // Other fields
-        sku: formData.sku,
+        // Other fields (SKU is auto-generated server-side)
         taxable: formData.taxable,
         bulk_pricing_available: formData.bulkPricingAvailable,
         bulk_pricing_note: formData.bulkPricingNote,
@@ -490,7 +480,6 @@ export default function CreateProductPage() {
               <BasicInformationTab
                 formData={{
                   title: formData.title,
-                  sku: formData.sku,
                   shortDescription: formData.shortDescription,
                   status: formData.status
                 }}

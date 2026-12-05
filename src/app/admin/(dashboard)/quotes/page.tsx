@@ -155,8 +155,8 @@ export default function AdminQuotesPage() {
       </div>
 
       {/* Search & Filter Controls */}
-      <Card className="border-gray-200 shadow-none">
-        <CardContent className="p-4">
+      <Card className="border-gray-200 shadow-none py-0">
+        <CardContent className="p-3">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             <div className="md:col-span-4 relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -319,10 +319,10 @@ export default function AdminQuotesPage() {
       ) : (
         <>
           {/* Desktop Table */}
-          <Card className="hidden lg:block border-gray-200 shadow-none overflow-hidden">
+          <Card className="hidden lg:block border-gray-200 shadow-none py-0 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-gray-50/80 border-b border-gray-200 text-xs text-gray-500 uppercase tracking-wider">
+                <thead className="bg-[#ECE9E2] border-b border-[#DFDBD2] text-xs text-[#57534E] uppercase tracking-wider">
                   <tr>
                     <th className="text-left px-4 py-3 font-medium">Quote Number</th>
                     <th className="text-left px-4 py-3 font-medium">Customer</th>
@@ -353,6 +353,7 @@ export default function AdminQuotesPage() {
                       null
                     const companyName = quote.company_name || quote.company_details?.company_name || null
                     const submittedDate = new Date(quote.created_at)
+                    const displayRef = quote.quote_number || quote.enquiry_reference || '—'
 
                     return (
                       <tr key={quote.id} className="hover:bg-gray-50/70 transition-colors">
@@ -360,31 +361,43 @@ export default function AdminQuotesPage() {
                           <div className="inline-flex items-center gap-1.5">
                             <Link
                               href={`/admin/quotes/${quote.id}`}
-                              title={quote.quote_number}
+                              title={displayRef}
                               className="font-mono font-medium text-gray-900 hover:text-orange-600 transition-colors"
                             >
-                              {quote.quote_number}
+                              {displayRef}
                             </Link>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyQuoteNumber(quote.id, quote.quote_number)}
-                              title="Copy quotation reference"
-                              aria-label={`Copy ${quote.quote_number}`}
-                              className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
-                            >
-                              {copiedId === quote.id ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                              ) : (
-                                <Copy className="w-3.5 h-3.5" />
-                              )}
-                            </button>
+                            {displayRef !== '—' && (
+                              <button
+                                type="button"
+                                onClick={() => handleCopyQuoteNumber(quote.id, displayRef)}
+                                title="Copy reference"
+                                aria-label={`Copy ${displayRef}`}
+                                className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                              >
+                                {copiedId === quote.id ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            )}
                           </div>
+                          {quote.quote_number && quote.enquiry_reference && (
+                            <p className="text-[11px] font-mono text-gray-500 mt-0.5">
+                              Enq: {quote.enquiry_reference}
+                            </p>
+                          )}
                         </td>
 
                         <td className="px-4 py-3.5">
                           <p className="font-medium text-gray-900">{customerName}</p>
                           {companyName && (
                             <p className="text-xs text-gray-600 mt-0.5">{companyName}</p>
+                          )}
+                          {quote.customer_reference && (
+                            <p className="text-[11px] font-mono text-gray-500 mt-0.5">
+                              {quote.customer_reference}
+                            </p>
                           )}
                         </td>
 
@@ -469,6 +482,7 @@ export default function AdminQuotesPage() {
                 null
               const companyName = quote.company_name || quote.company_details?.company_name || null
               const submittedDate = new Date(quote.created_at)
+              const displayRef = quote.quote_number || quote.enquiry_reference || '—'
 
               return (
                 <Card key={quote.id} className="border-gray-200 shadow-none">
@@ -479,20 +493,22 @@ export default function AdminQuotesPage() {
                           href={`/admin/quotes/${quote.id}`}
                           className="font-mono text-sm font-medium text-gray-900 hover:text-orange-600 truncate"
                         >
-                          {quote.quote_number}
+                          {displayRef}
                         </Link>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyQuoteNumber(quote.id, quote.quote_number)}
-                          aria-label={`Copy ${quote.quote_number}`}
-                          className="p-1 text-gray-400 hover:text-gray-700"
-                        >
-                          {copiedId === quote.id ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                        </button>
+                        {displayRef !== '—' && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyQuoteNumber(quote.id, displayRef)}
+                            aria-label={`Copy ${displayRef}`}
+                            className="p-1 text-gray-400 hover:text-gray-700"
+                          >
+                            {copiedId === quote.id ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
                       </div>
                       <span
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs border shrink-0 ${statusConfig.color}`}

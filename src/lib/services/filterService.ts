@@ -10,6 +10,7 @@
  */
 
 import { SupabaseClient } from '@supabase/supabase-js'
+import { redactHiddenProductPrices } from '@/lib/utils/price-visibility'
 
 // =====================================================
 // TYPES & INTERFACES
@@ -117,6 +118,14 @@ export class FilterService {
     // Apply pagination
     query = query.range(offset, offset + limit - 1)
 
+    // Check global price visibility setting
+    const { data: settingsRow } = await this.supabase
+      .from('store_settings')
+      .select('show_product_prices')
+      .limit(1)
+      .maybeSingle()
+    const globalShowPrices = settingsRow?.show_product_prices ?? true
+
     // Execute query
     const { data: products, error, count } = await query
 
@@ -124,6 +133,10 @@ export class FilterService {
       console.error('Filter query error:', error)
       throw new Error(`Failed to fetch filtered products: ${error.message}`)
     }
+
+    const sanitizedProducts = (products || []).map((p: any) =>
+      redactHiddenProductPrices(p, globalShowPrices)
+    )
 
     const total = count || 0
     const totalPages = Math.ceil(total / limit)
@@ -135,7 +148,7 @@ export class FilterService {
     }
 
     return {
-      products: products || [],
+      products: sanitizedProducts,
       total,
       page,
       limit,

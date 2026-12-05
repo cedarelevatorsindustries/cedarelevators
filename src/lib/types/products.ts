@@ -52,6 +52,7 @@ export interface Product {
     technical_specs?: Record<string, any> // Additional technical specifications as JSON
 
     status: ProductStatus
+    show_storefront_price?: boolean
     thumbnail_url?: string
     images: ProductImage[]
     price?: number

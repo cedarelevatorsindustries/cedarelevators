@@ -79,10 +79,13 @@ export function QuoteHeader({
     Number(quote.estimated_total || 0) > 0 &&
     ['reviewing', 'quoted', 'approved', 'converted'].includes(quote.status)
 
+  const displayRef = quote.quote_number || quote.enquiry_reference || '—'
+
   const handleCopy = () => {
-    navigator.clipboard?.writeText(quote.quote_number)
+    if (displayRef === '—') return
+    navigator.clipboard?.writeText(displayRef)
     setCopied(true)
-    toast.success(`Copied ${quote.quote_number}`)
+    toast.success(`Copied ${displayRef}`)
     setTimeout(() => setCopied(false), 1800)
   }
 
@@ -173,8 +176,13 @@ export function QuoteHeader({
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg sm:text-xl font-semibold text-[#171717] font-mono tracking-tight">
-              #{quote.quote_number}
+              #{displayRef}
             </h1>
+            {quote.quote_number && quote.enquiry_reference && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-[#FAF9F6] text-[#6B6760] border border-[#EAE8E2]">
+                Enq: {quote.enquiry_reference}
+              </span>
+            )}
             <button
               type="button"
               onClick={handleCopy}
@@ -212,6 +220,11 @@ export function QuoteHeader({
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6B6760]">
             <span className="font-medium text-[#171717]">{customerName}</span>
+            {quote.customer_reference && (
+              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[#FAF9F6] border border-[#EAE8E2] text-[#4A4640]">
+                {quote.customer_reference}
+              </span>
+            )}
             <span className="inline-flex items-center gap-1">
               <Calendar className="w-3.5 h-3.5 text-[#8E8B85]" />
               Submitted {format(new Date(quote.created_at), 'dd MMM yyyy, hh:mm a')}
@@ -292,14 +305,14 @@ export function QuoteHeader({
             <XCircle className="w-4 h-4 text-red-600 shrink-0" />
             <span>
               <strong>Request Rejected</strong>
-              {quote.rejected_reason ? ` — ${quote.rejected_reason}` : ''}
+              {quote.rejected_reason ? ` - ${quote.rejected_reason}` : ''}
             </span>
           </div>
         ) : isExpired ? (
           <div className="rounded-lg bg-[#F5F4F0] border border-[#EAE8E2] px-3.5 py-2 flex items-center gap-2 text-xs text-[#57534E]">
             <AlertCircle className="w-4 h-4 text-[#77736D] shrink-0" />
             <span>
-              <strong>Quotation Expired</strong> — validity period elapsed
+              <strong>Quotation Expired</strong> - validity period elapsed
               {quote.valid_until ? ` on ${format(new Date(quote.valid_until), 'dd MMM yyyy')}` : ''}.
             </span>
           </div>

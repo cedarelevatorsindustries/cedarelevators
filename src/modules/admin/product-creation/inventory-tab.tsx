@@ -61,7 +61,7 @@ export function InventoryTab({ inventoryData, onInventoryDataChange, hasVariants
       </Card>
 
       {/* Stock Management */}
-      {inventoryData.trackInventory && (
+      {inventoryData.trackInventory ? (
         <Card className="border-0 shadow-sm bg-gradient-to-b from-white to-orange-50 border-orange-100/50 hover:shadow-md transition-all duration-200">
           <CardHeader>
             <CardTitle className="text-xl font-bold text-gray-900">Stock Management</CardTitle>
@@ -137,6 +137,10 @@ export function InventoryTab({ inventoryData, onInventoryDataChange, hasVariants
             )}
           </CardContent>
         </Card>
+      ) : (
+        <div className="rounded-lg border border-[#EAE8E2] bg-[#FAF9F6] px-4 py-3 text-xs text-[#77736D]">
+          Stock is not being tracked for this product. Inventory status will appear as <span className="font-medium text-[#171717]">Not Tracked</span>.
+        </div>
       )}
 
       {/* Inventory Rules */}

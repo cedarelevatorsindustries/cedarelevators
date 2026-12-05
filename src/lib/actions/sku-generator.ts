@@ -1,101 +1,121 @@
 "use server"
 
-import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { createAdminClient, createServerSupabaseClient } from "@/lib/supabase/server"
+import { isValidSkuFormat } from "@/lib/utils/reference-numbers"
 
-// Helper to ensure supabase client is not null
-function ensureSupabase(client: ReturnType<typeof createServerSupabaseClient>) {
-    if (!client) {
-        throw new Error('Failed to create Supabase client')
+async function resolveCategoryCodeFromDb(categoryId?: string | null): Promise<string | null> {
+  if (!categoryId) return null
+  try {
+    const supabase = createAdminClient()
+    const { data: cat } = await supabase
+      .from("categories")
+      .select("code, title, slug")
+      .eq("id", categoryId)
+      .maybeSingle()
+
+    if (!cat) return null
+    if (cat.code && cat.code.trim()) {
+      return cat.code.trim().toUpperCase()
     }
-    return client
+
+    // Ask DB function to derive and persist/return code if categories.code is not yet set
+    const { data: derived } = await supabase.rpc("derive_category_code", {
+      p_title: cat.title || "",
+      p_slug: cat.slug || null,
+    })
+    return derived ? String(derived) : null
+  } catch {
+    return null
+  }
 }
 
 /**
- * Generate a unique 18-character SKU
- * Format: PROD-XXXXXXXXXXXXXX
- * Uses timestamp + random for uniqueness
+ * Generate a unique sequential SKU in format configured in DB (default: CED-[CAT]-[NUMBER])
+ * Uses atomic database counter RPC `generate_next_sku`.
  */
-export async function generateSKU(): Promise<string> {
-    const supabase = ensureSupabase(createServerSupabaseClient())
+export async function generateSKU(categoryId?: string | null): Promise<string> {
+  const supabase = createAdminClient()
+  const catCode = await resolveCategoryCodeFromDb(categoryId)
 
-    let sku: string
-    let isUnique = false
-    let attempts = 0
-    const maxAttempts = 10
+  const { data, error } = await supabase.rpc("generate_next_sku", {
+    p_category_code: catCode || "GN",
+  })
 
-    while (!isUnique && attempts < maxAttempts) {
-        // Generate SKU: PROD- + 13 characters (timestamp + random)
-        const timestamp = Date.now().toString(36).toUpperCase() // Base36 timestamp
-        const random = Math.random().toString(36).substring(2, 8).toUpperCase() // 6 random chars
-        sku = `PROD-${timestamp}${random}`.substring(0, 18) // Ensure 18 chars total
+  if (error || !data) {
+    console.error("[SKUGenerator] RPC error:", error)
+    throw new Error(`Failed to generate unique SKU: ${error?.message || "null result"}`)
+  }
 
-        // Check uniqueness in database
-        const { data: existingProduct } = await supabase
-            .from('products')
-            .select('id')
-            .eq('sku', sku)
-            .maybeSingle()
+  return String(data)
+}
 
-        const { data: existingVariant } = await supabase
-            .from('product_variants')
-            .select('id')
-            .eq('sku', sku)
-            .maybeSingle()
+/**
+ * Generate a unique SKU for a variant belonging to a product,
+ * resolving the product's primary category from the database.
+ */
+export async function generateSKUForProductId(productId: string): Promise<string> {
+  const supabase = createAdminClient()
 
-        if (!existingProduct && !existingVariant) {
-            isUnique = true
-        }
+  let categoryId: string | null = null
+  const { data: prod } = await supabase
+    .from("products")
+    .select("category_id")
+    .eq("id", productId)
+    .maybeSingle()
 
-        attempts++
-    }
+  if (prod?.category_id) {
+    categoryId = prod.category_id
+  } else {
+    const { data: catLink } = await supabase
+      .from("product_categories")
+      .select("category_id")
+      .eq("product_id", productId)
+      .limit(1)
+      .maybeSingle()
+    categoryId = catLink?.category_id || null
+  }
 
-    if (!isUnique) {
-        throw new Error('Failed to generate unique SKU after maximum attempts')
-    }
-
-    return sku!
+  return generateSKU(categoryId)
 }
 
 /**
  * Generate multiple unique SKUs at once
  */
-export async function generateSKUs(count: number): Promise<string[]> {
-    const skus: string[] = []
-
-    for (let i = 0; i < count; i++) {
-        const sku = await generateSKU()
-        skus.push(sku)
-    }
-
-    return skus
+export async function generateSKUs(count: number, categoryId?: string | null): Promise<string[]> {
+  const skus: string[] = []
+  for (let i = 0; i < count; i++) {
+    skus.push(await generateSKU(categoryId))
+  }
+  return skus
 }
 
 /**
  * Validate SKU format
  */
 export async function isValidSKU(sku: string): Promise<boolean> {
-    // SKU must be 18 characters, start with PROD-, and contain only alphanumeric + hyphen
-    const skuRegex = /^PROD-[A-Z0-9]{13}$/
-    return skuRegex.test(sku)
+  return isValidSkuFormat(sku)
 }
 
 /**
  * Check if SKU already exists in database
  */
 export async function checkSKUExists(sku: string): Promise<boolean> {
-    const supabase = ensureSupabase(createServerSupabaseClient())
+  const supabase = createServerSupabaseClient()
+  if (!supabase) {
+    throw new Error("Failed to create Supabase client")
+  }
 
-    const { data: product } = await supabase
-        .from('products')
-        .select('id')
-        .eq('sku', sku)
-        .maybeSingle()
+  const { data: product } = await supabase
+    .from("products")
+    .select("id")
+    .eq("sku", sku)
+    .maybeSingle()
 
-    const { data: variant } = await supabase
-        .from('product_variants')
-        .select('id')
-        .eq('sku', sku)
-        .maybeSingle()
+  const { data: variant } = await supabase
+    .from("product_variants")
+    .select("id")
+    .eq("sku", sku)
+    .maybeSingle()
 
-    return !!(product || variant)
+  return !!(product || variant)
 }

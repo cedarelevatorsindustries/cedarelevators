@@ -59,6 +59,12 @@ export interface QuoteItem {
   bulk_pricing_requested: boolean
   notes?: string | null
   created_at: string
+  /** Read-only admin reference populated at query time; never persisted */
+  inventory_reference?: {
+    track_inventory: boolean
+    quantity: number | null
+    low_stock_threshold: number
+  } | null
 }
 
 export interface QuoteMessage {
@@ -143,7 +149,10 @@ export interface QuoteNotification {
 
 export interface Quote {
   id: string
-  quote_number: string
+  quote_number: string | null
+  enquiry_reference?: string | null
+  customer_id?: string | null
+  customer_reference?: string | null
   user_id?: string | null
   clerk_user_id?: string
   guest_name?: string | null

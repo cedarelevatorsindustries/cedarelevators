@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { CalculatedQuoteSummary, formatINR } from '@/lib/utils/quote-pricing'
+import { calculateStockStatus } from '@/lib/utils/stock-status'
 
 interface TaxConfigSummary {
   gst_enabled: boolean
@@ -141,8 +142,8 @@ export function QuoteItemsPricing({
                     const specsEntries =
                       !isManual && item.specifications && typeof item.specifications === 'object'
                         ? Object.entries(item.specifications)
-                            .filter(([k]) => k !== 'is_manual' && k !== 'unit')
-                            .slice(0, 3)
+                          .filter(([k]) => k !== 'is_manual' && k !== 'unit')
+                          .slice(0, 3)
                         : []
 
                     return (
@@ -196,6 +197,30 @@ export function QuoteItemsPricing({
                                 {(item.variant_sku || item.product_sku) && (
                                   <p className="text-[11px] font-mono text-[#77736D] mt-0.5">
                                     SKU: {item.variant_sku || item.product_sku}
+                                  </p>
+                                )}
+                                {item.product_id && item.inventory_reference && (() => {
+                                  const stockInfo = calculateStockStatus({
+                                    trackInventory: item.inventory_reference.track_inventory,
+                                    quantity: item.inventory_reference.quantity,
+                                    lowStockThreshold: item.inventory_reference.low_stock_threshold,
+                                  })
+                                  return (
+                                    <div className="mt-1">
+                                      <span
+                                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-medium border tabular-nums ${stockInfo.badgeClassName}`}
+                                      >
+                                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${stockInfo.dotClassName}`} />
+                                        {stockInfo.isTracked
+                                          ? `${stockInfo.label} (${stockInfo.quantity})`
+                                          : stockInfo.label}
+                                      </span>
+                                    </div>
+                                  )
+                                })()}
+                                {item.product_id && item.inventory_reference === null && (
+                                  <p className="text-[10.5px] text-[#A09B94] italic mt-1">
+                                    Product record unavailable
                                   </p>
                                 )}
                                 {specsEntries.length > 0 && (
@@ -295,7 +320,7 @@ export function QuoteItemsPricing({
                         </td>
 
                         <td className="px-3 py-3 text-right font-medium text-[#171717] tabular-nums whitespace-nowrap">
-                          {calc && calc.net_amount > 0 ? formatINR(calc.net_amount) : '—'}
+                          {calc && calc.net_amount > 0 ? formatINR(calc.net_amount) : '-'}
                         </td>
 
                         {canEditPricing && (
@@ -337,11 +362,10 @@ export function QuoteItemsPricing({
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0 flex-1 space-y-1">
                         <span
-                          className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium border ${
-                            isManual
+                          className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium border ${isManual
                               ? 'bg-orange-50 text-[#C2410C] border-orange-200/80'
                               : 'bg-white text-[#6B6760] border-[#EAE8E2]'
-                          }`}
+                            }`}
                         >
                           {isManual ? 'Manual Item' : 'Catalogue'}
                         </span>
@@ -427,7 +451,7 @@ export function QuoteItemsPricing({
                           />
                         ) : (
                           <p className="font-medium text-[#171717]">
-                            {item.unit_price ? formatINR(item.unit_price) : '—'}
+                            {item.unit_price ? formatINR(item.unit_price) : '-'}
                           </p>
                         )}
                       </div>
@@ -461,7 +485,7 @@ export function QuoteItemsPricing({
                     <div className="flex items-center justify-between pt-2 border-t border-[#EAE8E2] text-xs">
                       <span className="text-[#6B6760]">Line Total</span>
                       <span className="font-semibold text-[#171717] tabular-nums">
-                        {calc && calc.net_amount > 0 ? formatINR(calc.net_amount) : '—'}
+                        {calc && calc.net_amount > 0 ? formatINR(calc.net_amount) : '-'}
                       </span>
                     </div>
                   </div>

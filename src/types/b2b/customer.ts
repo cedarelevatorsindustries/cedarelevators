@@ -123,6 +123,7 @@ export type CustomerType = 'lead' | 'customer' | 'business' | 'individual'
 export interface Customer {
   id: string
   clerk_user_id: string
+  customer_reference?: string | null
   email: string
   first_name?: string
   last_name?: string

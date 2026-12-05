@@ -54,6 +54,13 @@ export function BusinessInformation({ quote }: BusinessInformationProps) {
           </div>
 
           <div>
+            <p className="text-[11px] text-[#77736D] mb-0.5">Customer Reference</p>
+            <p className="font-medium">
+              <ValueOrEmpty value={quote.customer_reference} mono />
+            </p>
+          </div>
+
+          <div>
             <p className="text-[11px] text-[#77736D] mb-0.5">Email Address</p>
             <p className="font-medium break-all">
               <ValueOrEmpty value={customerEmail} />

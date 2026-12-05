@@ -119,7 +119,9 @@ export function ReviewPublishTab({ formData, onGoToStep, validationErrors }: Rev
               </div>
               <div>
                 <p className="text-xs text-gray-500">SKU</p>
-                <p className="font-medium text-gray-900">{formData.sku || '-'}</p>
+                <p className="font-medium text-gray-900 font-mono text-xs">
+                  {formData.sku || 'Auto-generated on save'}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-gray-500">Status</p>

@@ -13,6 +13,7 @@ interface PricingBlockSectionProps {
   isMobile?: boolean
   actionDisabled?: boolean
   productId?: string
+  showProductPrice?: boolean
 }
 
 export default function PricingBlockSection({
@@ -23,7 +24,8 @@ export default function PricingBlockSection({
   className = '',
   isMobile = false,
   actionDisabled = false,
-  productId
+  productId,
+  showProductPrice = false
 }: PricingBlockSectionProps) {
   const { user } = useUser()
   const userState = getUserPricingState(user)
@@ -45,6 +47,7 @@ export default function PricingBlockSection({
       actionDisabled={actionDisabled}
       productId={productId}
       verificationStatus={verificationStatus}
+      showProductPrice={showProductPrice}
     />
   )
 }

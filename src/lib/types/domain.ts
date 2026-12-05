@@ -41,6 +41,7 @@ export interface Product {
     brand?: string
     model?: string
     status?: string
+    show_storefront_price?: boolean
     created_at?: string
 }
 

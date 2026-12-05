@@ -17,7 +17,6 @@ import { useEffect, useState } from 'react'
 
 interface BasicInformationData {
   title: string
-  sku: string
   shortDescription: string
   status: "draft" | "active" | "archived"
 }
@@ -30,30 +29,16 @@ interface BasicInformationTabProps {
 export function BasicInformationTab({ formData, onFormDataChange }: BasicInformationTabProps) {
   const [validationState, setValidationState] = useState({
     title: false,
-    sku: false,
     shortDescription: false
   })
-
-  // Auto-generate SKU from title
-  useEffect(() => {
-    if (formData.title && !formData.sku) {
-      const generatedSku = formData.title
-        .toUpperCase()
-        .replace(/[^A-Z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '')
-        .substring(0, 20)
-      onFormDataChange({ sku: `SKU-${generatedSku}` })
-    }
-  }, [formData.title])
 
   // Real-time validation
   useEffect(() => {
     setValidationState({
       title: formData.title.length >= 3,
-      sku: formData.sku.length >= 3,
       shortDescription: formData.shortDescription.length > 0
     })
-  }, [formData.title, formData.sku, formData.shortDescription])
+  }, [formData.title, formData.shortDescription])
 
   return (
     <div className="space-y-6">
@@ -68,7 +53,7 @@ export function BasicInformationTab({ formData, onFormDataChange }: BasicInforma
         <CardHeader>
           <CardTitle className="text-xl font-bold text-gray-900 flex items-center gap-2">
             Product Identity
-            {validationState.title && validationState.sku && (
+            {validationState.title && (
               <CheckCircle2 className="h-5 w-5 text-green-500" />
             )}
           </CardTitle>

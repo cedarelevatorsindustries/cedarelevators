@@ -262,6 +262,22 @@ export async function issueQuotation(
       return { success: false, error: 'Quotation grand total must be greater than 0.' }
     }
 
+    // If this started as a general enquiry without a quotation number, generate a separate quotation number
+    // while preserving the original enquiry_reference.
+    if (!quote.quote_number) {
+      const { data: generatedQtNum, error: convErr } = await supabase.rpc(
+        'convert_enquiry_to_quotation',
+        { p_quote_id: quoteId }
+      )
+      if (convErr || !generatedQtNum) {
+        return {
+          success: false,
+          error: convErr?.message || 'Failed to generate quotation number for enquiry.',
+        }
+      }
+      quote.quote_number = String(generatedQtNum)
+    }
+
     // 3. Determine revision & validity
     const { data: latestRev } = await supabase
       .from('quote_revisions')

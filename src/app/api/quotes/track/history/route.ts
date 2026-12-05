@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       .from('quotes')
       .select(
         `
-        id, quote_number, status, request_type, company_name, created_at,
+        id, quote_number, enquiry_reference, customer_reference, status, request_type, company_name, created_at,
         issued_at, valid_until, current_revision, estimated_total, currency,
         requester_email, guest_email,
         items:quote_items(id, product_name, quantity)
@@ -65,7 +65,9 @@ export async function GET(request: NextRequest) {
 
       return {
         id: q.id,
-        quote_number: q.quote_number,
+        quote_number: q.quote_number || q.enquiry_reference,
+        enquiry_reference: q.enquiry_reference || null,
+        customer_reference: q.customer_reference || null,
         submitted_at: q.created_at,
         company_name: q.company_name || null,
         items_count: items.length,
