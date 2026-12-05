@@ -14,8 +14,6 @@ import {
   Building2,
   Calendar,
   AlertCircle,
-  ChevronLeft,
-  ChevronRight,
   ArrowUpDown,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -23,6 +21,14 @@ import { formatINR } from '@/lib/utils/quote-pricing'
 import { QuotationPageShell, QuotationPageHeader } from './shared/quotation-page-shell'
 import { QuotationStatusBadge } from './shared/quotation-status-badge'
 import { formatIndiaDate } from './shared/quote-confirmation-storage'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { UnifiedPagination } from '@/components/ui/pagination'
 
 interface HistoryQuoteItem {
   id: string
@@ -324,22 +330,27 @@ export function GuestTrackPortal({ initialVerifiedEmail }: GuestTrackPortalProps
           </span>
 
           <div className="inline-flex items-center gap-1.5">
-            <ArrowUpDown className="w-3.5 h-3.5 text-gray-400" />
+            <ArrowUpDown className="w-3.5 h-3.5 text-gray-400 shrink-0" />
             <label htmlFor="track-sort" className="sr-only">
               Sort quotations
             </label>
-            <select
-              id="track-sort"
-              value={sortOrder}
-              onChange={(e) => {
-                setSortOrder(e.target.value === 'oldest' ? 'oldest' : 'newest')
-                setPage(1)
-              }}
-              className="px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs sm:text-sm text-gray-700 outline-none focus:border-orange-500"
-            >
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-            </select>
+            <div className="w-[140px]">
+              <Select
+                value={sortOrder}
+                onValueChange={(value) => {
+                  setSortOrder(value === 'oldest' ? 'oldest' : 'newest')
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger id="track-sort" aria-label="Sort quotations">
+                  <SelectValue placeholder="Newest first" />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="newest">Newest first</SelectItem>
+                  <SelectItem value="oldest">Oldest first</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
       </div>
@@ -566,33 +577,14 @@ export function GuestTrackPortal({ initialVerifiedEmail }: GuestTrackPortalProps
           </div>
 
           {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="mt-5 flex items-center justify-between gap-3 bg-white rounded-xl border border-gray-200/90 px-4 py-3">
-              <p className="text-xs sm:text-sm text-gray-600 tabular-nums">
-                Page {page} of {totalPages}
-              </p>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs sm:text-sm text-gray-700 transition-colors"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>Previous</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed text-xs sm:text-sm text-gray-700 transition-colors"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          )}
+          <UnifiedPagination
+            variant="tracking"
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={total}
+            onPageChange={setPage}
+            className="mt-5 rounded-xl border border-gray-200/90"
+          />
         </>
       )}
     </QuotationPageShell>

@@ -17,6 +17,13 @@ import {
 import { convertToLocale } from "@/lib/utils/currency/money"
 import { logger } from "@/lib/services/logger"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   getOrderStatus,
   getPaymentStatus,
   getStatusBadgeColor,
@@ -161,18 +168,22 @@ export default function OrderHistorySection({ orders, accountType }: OrderHistor
         </div>
 
         {/* Date Filter */}
-        <div className="w-full md:w-auto">
-          <select
-            value={dateFilter || ''}
-            onChange={(e) => setDateFilter(e.target.value ? parseInt(e.target.value) : null)}
-            className="w-full md:w-auto px-4 py-2.5 rounded-lg text-sm font-medium bg-white border border-gray-300 text-gray-700 focus:ring-2 focus:ring-[#F97316] outline-none"
+        <div className="w-full md:w-[170px]">
+          <Select
+            value={dateFilter ? String(dateFilter) : 'all'}
+            onValueChange={(value) => setDateFilter(value === 'all' ? null : parseInt(value, 10))}
           >
-            <option value="">All Time</option>
-            <option value="30">Last 30 days</option>
-            <option value="90">Last 90 days</option>
-            <option value="180">Last 6 months</option>
-            <option value="365">Last year</option>
-          </select>
+            <SelectTrigger className="h-[42px] font-medium">
+              <SelectValue placeholder="All Time" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              <SelectItem value="all">All Time</SelectItem>
+              <SelectItem value="30">Last 30 days</SelectItem>
+              <SelectItem value="90">Last 90 days</SelectItem>
+              <SelectItem value="180">Last 6 months</SelectItem>
+              <SelectItem value="365">Last year</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
 

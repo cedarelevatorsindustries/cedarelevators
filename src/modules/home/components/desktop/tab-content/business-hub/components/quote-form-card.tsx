@@ -1,6 +1,13 @@
 "use client"
 
 import { useState } from "react"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 export default function QuoteFormCard() {
   const [formData, setFormData] = useState({
@@ -11,6 +18,7 @@ export default function QuoteFormCard() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    if (!formData.productType) return
     alert("Quote request submitted successfully!")
   }
 
@@ -22,18 +30,20 @@ export default function QuoteFormCard() {
           <label className="block text-sm font-medium text-gray-700 mb-1">
             Product Type
           </label>
-          <select
+          <Select
             value={formData.productType}
-            onChange={(e) => setFormData({ ...formData, productType: e.target.value })}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            required
+            onValueChange={(value) => setFormData({ ...formData, productType: value })}
           >
-            <option value="">Select product type</option>
-            <option value="commercial">Commercial Elevators</option>
-            <option value="residential">Residential Lifts</option>
-            <option value="hospital">Hospital Lifts</option>
-            <option value="goods">Goods Lifts</option>
-          </select>
+            <SelectTrigger className="h-10">
+              <SelectValue placeholder="Select product type" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="commercial">Commercial Elevators</SelectItem>
+              <SelectItem value="residential">Residential Lifts</SelectItem>
+              <SelectItem value="hospital">Hospital Lifts</SelectItem>
+              <SelectItem value="goods">Goods Lifts</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">

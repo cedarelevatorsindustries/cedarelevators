@@ -4,6 +4,13 @@ import { useState } from 'react'
 import { X, Upload, File } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 interface VerificationUploadProps {
   onClose: () => void
@@ -87,18 +94,18 @@ export default function VerificationUpload({ onClose, onSuccess }: VerificationU
           {/* Document Type Selection */}
           <div>
             <label className="block text-sm font-medium mb-2">Document Type</label>
-            <select
-              value={documentType}
-              onChange={(e) => setDocumentType(e.target.value)}
-              className="w-full border rounded-md px-3 py-2"
-              data-testid="document-type-select"
-            >
-              <option value="gst_certificate">GST Certificate</option>
-              <option value="business_license">Business License</option>
-              <option value="incorporation_certificate">Incorporation Certificate</option>
-              <option value="pan_card">PAN Card</option>
-              <option value="other">Other</option>
-            </select>
+            <Select value={documentType} onValueChange={setDocumentType}>
+              <SelectTrigger data-testid="document-type-select" className="h-10">
+                <SelectValue placeholder="Select document type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="gst_certificate">GST Certificate</SelectItem>
+                <SelectItem value="business_license">Business License</SelectItem>
+                <SelectItem value="incorporation_certificate">Incorporation Certificate</SelectItem>
+                <SelectItem value="pan_card">PAN Card</SelectItem>
+                <SelectItem value="other">Other</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {/* File Upload */}

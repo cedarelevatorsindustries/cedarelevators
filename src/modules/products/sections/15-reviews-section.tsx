@@ -6,6 +6,13 @@ import { toast } from "sonner"
 import { submitReview, markReviewHelpful, Review } from "@/lib/actions/reviews"
 import { format } from "date-fns"
 import { useUser } from "@/lib/auth/client"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 
 
@@ -318,16 +325,19 @@ const ReviewsSection = forwardRef<HTMLDivElement, ReviewsSectionProps>(
 
               {/* Sort Dropdown */}
               <div className="ml-auto flex items-center gap-2">
-                <Filter className="w-4 h-4 text-gray-600" />
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as any)}
-                  className="px-3 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="relevant">Sort by: Most relevant</option>
-                  <option value="recent">Sort by: Most recent</option>
-                  <option value="helpful">Sort by: Most helpful</option>
-                </select>
+                <Filter className="w-4 h-4 text-gray-600 shrink-0" />
+                <div className="w-[190px]">
+                  <Select value={sortBy} onValueChange={(value) => setSortBy(value as any)}>
+                    <SelectTrigger className="font-medium">
+                      <SelectValue placeholder="Sort by: Most relevant" />
+                    </SelectTrigger>
+                    <SelectContent align="end">
+                      <SelectItem value="relevant">Sort by: Most relevant</SelectItem>
+                      <SelectItem value="recent">Sort by: Most recent</SelectItem>
+                      <SelectItem value="helpful">Sort by: Most helpful</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
 

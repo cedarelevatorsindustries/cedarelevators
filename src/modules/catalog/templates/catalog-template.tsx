@@ -4,7 +4,8 @@ import { useState, useMemo, useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Product, ProductCategory } from "@/lib/types/domain"
 import ProductCard from "@/components/ui/product-card"
-import { Pagination, SortControls, type SortOption } from "@/modules/catalog/sections"
+import { SortControls, type SortOption } from "@/modules/catalog/sections"
+import { UnifiedPagination } from "@/components/ui/pagination"
 import { UnifiedFilterSidebar, ActiveFilterChips } from "@/modules/catalog/components/filters"
 import { BannerCarousel } from "@/modules/catalog/components/banner-carousel"
 import { HeroLite } from "@/modules/catalog/components/hero-lite"
@@ -337,11 +338,12 @@ export default function CatalogTemplate({
 
   // Pagination
   const itemsPerPage = catalogType === "application" ? 10 : ITEMS_PER_PAGE
-  const totalPages = Math.ceil(allDisplayProducts.length / itemsPerPage)
+  const totalPages = Math.max(1, Math.ceil(allDisplayProducts.length / itemsPerPage))
+  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages)
   const paginatedProducts = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage
+    const startIndex = (safeCurrentPage - 1) * itemsPerPage
     return allDisplayProducts.slice(startIndex, startIndex + itemsPerPage)
-  }, [allDisplayProducts, currentPage, itemsPerPage])
+  }, [allDisplayProducts, safeCurrentPage, itemsPerPage])
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page)
@@ -651,13 +653,16 @@ export default function CatalogTemplate({
                       )}
 
                       {/* Pagination */}
-                      {totalPages > 1 && (
-                        <Pagination
-                          currentPage={currentPage}
-                          totalPages={totalPages}
-                          onPageChange={handlePageChange}
-                        />
-                      )}
+                      <UnifiedPagination
+                        variant="storefront"
+                        currentPage={safeCurrentPage}
+                        totalPages={totalPages}
+                        totalItems={allDisplayProducts.length}
+                        itemsPerPage={itemsPerPage}
+                        itemLabel="products"
+                        onPageChange={handlePageChange}
+                        className="mt-8 rounded-xl border border-[#EAE8E2]"
+                      />
                     </>
                   ) : (
                     <EmptyState
@@ -708,13 +713,16 @@ export default function CatalogTemplate({
                 </div>
 
                 {/* Pagination */}
-                {totalPages > 1 && (
-                  <Pagination
-                    currentPage={currentPage}
-                    totalPages={totalPages}
-                    onPageChange={handlePageChange}
-                  />
-                )}
+                <UnifiedPagination
+                  variant="storefront"
+                  currentPage={safeCurrentPage}
+                  totalPages={totalPages}
+                  totalItems={allDisplayProducts.length}
+                  itemsPerPage={itemsPerPage}
+                  itemLabel="products"
+                  onPageChange={handlePageChange}
+                  className="mt-8 rounded-xl border border-[#EAE8E2]"
+                />
               </>
             ) : (
               <EmptyState

@@ -8,8 +8,6 @@ import {
   Search,
   LoaderCircle,
   RefreshCw,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   Check,
   AlertCircle,
@@ -21,6 +19,14 @@ import { format, formatDistanceToNow } from 'date-fns'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { UnifiedPagination } from '@/components/ui/pagination'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { getStatusConfig, getRequestTypeBadge } from '@/domains/admin/components'
 import { formatINR } from '@/lib/utils/quote-pricing'
 
@@ -37,7 +43,7 @@ export default function AdminQuotesPage() {
   const [total, setTotal] = useState(0)
   const [metrics, setMetrics] = useState<QuoteListMetrics>(EMPTY_METRICS)
   const [page, setPage] = useState(1)
-  const pageSize = 20
+  const [pageSize, setPageSize] = useState(20)
 
   const [isLoading, setIsLoading] = useState(true)
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -123,8 +129,6 @@ export default function AdminQuotesPage() {
     debouncedSearch.length > 0
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
-  const rangeStart = total === 0 ? 0 : (page - 1) * pageSize + 1
-  const rangeEnd = Math.min(total, page * pageSize)
 
   return (
     <div className="space-y-6" data-testid="admin-quotes-page">
@@ -176,67 +180,87 @@ export default function AdminQuotesPage() {
               )}
             </div>
 
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => {
-                setPage(1)
-                setStatusFilter(e.target.value as QuoteStatus | 'all')
-              }}
-              className="md:col-span-2 h-9 px-3 bg-white border border-gray-300 rounded-lg text-sm text-gray-700 focus:border-orange-500 outline-none"
-            >
-              <option value="all">All Statuses</option>
-              <option value="submitted">Submitted</option>
-              <option value="reviewing">Under Review</option>
-              <option value="quoted">Quoted</option>
-              <option value="rejected">Rejected</option>
-              <option value="expired">Expired</option>
-            </select>
+            <div className="md:col-span-2">
+              <Select
+                value={statusFilter}
+                onValueChange={(value) => {
+                  setPage(1)
+                  setStatusFilter(value as QuoteStatus | 'all')
+                }}
+              >
+                <SelectTrigger aria-label="Filter by status">
+                  <SelectValue placeholder="All Statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Statuses</SelectItem>
+                  <SelectItem value="submitted">Submitted</SelectItem>
+                  <SelectItem value="reviewing">Under Review</SelectItem>
+                  <SelectItem value="quoted">Quoted</SelectItem>
+                  <SelectItem value="rejected">Rejected</SelectItem>
+                  <SelectItem value="expired">Expired</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-            <select
-              aria-label="Filter by request type"
-              value={requestTypeFilter}
-              onChange={(e) => {
-                setPage(1)
-                setRequestTypeFilter(e.target.value as typeof requestTypeFilter)
-              }}
-              className="md:col-span-2 h-9 px-3 bg-white border border-gray-300 rounded-lg text-sm text-gray-700 focus:border-orange-500 outline-none"
-            >
-              <option value="all">All Request Types</option>
-              <option value="general">General Enquiry</option>
-              <option value="single">Single Product</option>
-              <option value="bulk">Multiple Products</option>
-            </select>
+            <div className="md:col-span-2">
+              <Select
+                value={requestTypeFilter}
+                onValueChange={(value) => {
+                  setPage(1)
+                  setRequestTypeFilter(value as typeof requestTypeFilter)
+                }}
+              >
+                <SelectTrigger aria-label="Filter by request type">
+                  <SelectValue placeholder="All Request Types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Request Types</SelectItem>
+                  <SelectItem value="general">General Enquiry</SelectItem>
+                  <SelectItem value="single">Single Product</SelectItem>
+                  <SelectItem value="bulk">Multiple Products</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-            <select
-              aria-label="Filter by submission date"
-              value={dateRange}
-              onChange={(e) => {
-                setPage(1)
-                setDateRange(e.target.value as typeof dateRange)
-              }}
-              className="md:col-span-2 h-9 px-3 bg-white border border-gray-300 rounded-lg text-sm text-gray-700 focus:border-orange-500 outline-none"
-            >
-              <option value="all">All Dates</option>
-              <option value="today">Today</option>
-              <option value="last_7_days">Last 7 Days</option>
-              <option value="last_30_days">Last 30 Days</option>
-              <option value="last_90_days">Last 90 Days</option>
-            </select>
+            <div className="md:col-span-2">
+              <Select
+                value={dateRange}
+                onValueChange={(value) => {
+                  setPage(1)
+                  setDateRange(value as typeof dateRange)
+                }}
+              >
+                <SelectTrigger aria-label="Filter by submission date">
+                  <SelectValue placeholder="All Dates" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Dates</SelectItem>
+                  <SelectItem value="today">Today</SelectItem>
+                  <SelectItem value="last_7_days">Last 7 Days</SelectItem>
+                  <SelectItem value="last_30_days">Last 30 Days</SelectItem>
+                  <SelectItem value="last_90_days">Last 90 Days</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-            <select
-              aria-label="Sort quotations"
-              value={sortBy}
-              onChange={(e) => {
-                setPage(1)
-                setSortBy(e.target.value as typeof sortBy)
-              }}
-              className="md:col-span-2 h-9 px-3 bg-white border border-gray-300 rounded-lg text-sm text-gray-700 focus:border-orange-500 outline-none"
-            >
-              <option value="newest">Newest First</option>
-              <option value="oldest">Oldest First</option>
-              <option value="highest_total">Highest Total</option>
-            </select>
+            <div className="md:col-span-2">
+              <Select
+                value={sortBy}
+                onValueChange={(value) => {
+                  setPage(1)
+                  setSortBy(value as typeof sortBy)
+                }}
+              >
+                <SelectTrigger aria-label="Sort quotations">
+                  <SelectValue placeholder="Newest First" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="newest">Newest First</SelectItem>
+                  <SelectItem value="oldest">Oldest First</SelectItem>
+                  <SelectItem value="highest_total">Highest Total</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           {hasActiveFilters && (
@@ -522,31 +546,20 @@ export default function AdminQuotesPage() {
           </div>
 
           {/* Pagination */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 bg-white rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-600">
-            <span className="tabular-nums">
-              Showing {rangeStart}–{rangeEnd} of {total} quotations (Page {page} of {totalPages})
-            </span>
-            <div className="flex items-center gap-2 self-end sm:self-auto">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                <ChevronLeft className="w-4 h-4 mr-1" />
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              >
-                Next
-                <ChevronRight className="w-4 h-4 ml-1" />
-              </Button>
-            </div>
-          </div>
+          <UnifiedPagination
+            variant="admin"
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={total}
+            itemsPerPage={pageSize}
+            itemLabel="quotations"
+            onPageChange={setPage}
+            onItemsPerPageChange={(nextSize) => {
+              setPageSize(nextSize)
+              setPage(1)
+            }}
+            className="rounded-xl border border-gray-200"
+          />
         </>
       )}
     </div>

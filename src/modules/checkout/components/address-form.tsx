@@ -2,6 +2,13 @@
 
 import { useState } from 'react'
 import type { CheckoutAddress } from '../types'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 interface AddressFormProps {
   initialData?: Partial<CheckoutAddress>
@@ -174,16 +181,19 @@ export default function AddressForm({
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">State *</label>
-          <select
-            value={formData.state}
-            onChange={(e) => handleChange('state', e.target.value)}
-            className={inputClass('state')}
+          <Select
+            value={formData.state || ''}
+            onValueChange={(value) => handleChange('state', value)}
           >
-            <option value="">Select State</option>
-            {INDIAN_STATES.map(state => (
-              <option key={state} value={state}>{state}</option>
-            ))}
-          </select>
+            <SelectTrigger className={`h-10 ${errors.state ? 'border-red-500' : ''}`}>
+              <SelectValue placeholder="Select State" />
+            </SelectTrigger>
+            <SelectContent>
+              {INDIAN_STATES.map(state => (
+                <SelectItem key={state} value={state}>{state}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           {errors.state && <p className="mt-1 text-sm text-red-600">{errors.state}</p>}
         </div>
       </div>

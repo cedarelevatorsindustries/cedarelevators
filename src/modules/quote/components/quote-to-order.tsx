@@ -3,6 +3,13 @@
 import { useState } from 'react'
 import { ShoppingCart, Check, CreditCard, Truck, AlertCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 interface QuoteToOrderProps {
   quoteId: string
@@ -193,15 +200,16 @@ export default function QuoteToOrder({
               {/* Delivery Address */}
               <div>
                 <h3 className="font-semibold text-gray-900 mb-3">Delivery Address</h3>
-                <select
-                  value={selectedAddress}
-                  onChange={(e) => setSelectedAddress(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                >
-                  <option value="1">Office - 123 Business Park, Mumbai, MH 400001</option>
-                  <option value="2">Warehouse - 456 Industrial Area, Pune, MH 411001</option>
-                  <option value="3">Site - 789 Construction Zone, Thane, MH 400601</option>
-                </select>
+                <Select value={selectedAddress} onValueChange={setSelectedAddress}>
+                  <SelectTrigger className="h-11">
+                    <SelectValue placeholder="Select delivery address" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">Office - 123 Business Park, Mumbai, MH 400001</SelectItem>
+                    <SelectItem value="2">Warehouse - 456 Industrial Area, Pune, MH 411001</SelectItem>
+                    <SelectItem value="3">Site - 789 Construction Zone, Thane, MH 400601</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* Delivery Info */}

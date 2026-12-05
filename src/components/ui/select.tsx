@@ -56,6 +56,7 @@ function Select({
   const [internalValue, setInternalValue] = useState(defaultValue)
   const [valueLabel, setValueLabel] = useState<string | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
 
   const value = controlledValue !== undefined ? controlledValue : internalValue
 
@@ -85,11 +86,8 @@ function Select({
 
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node
-      if (triggerRef.current && !triggerRef.current.contains(target)) {
-        const content = document.querySelector('[data-cedar-select-content]')
-        if (content && !content.contains(target)) {
-          setOpen(false)
-        }
+      if (containerRef.current && !containerRef.current.contains(target)) {
+        setOpen(false)
       }
     }
 
@@ -99,7 +97,7 @@ function Select({
 
   return (
     <SelectContext.Provider value={{ open, setOpen, value, onValueChange: handleValueChange, triggerRef, valueLabel, setValueLabel }}>
-      <div className="relative inline-block w-full" data-cedar-select data-disabled={disabled || undefined}>
+      <div ref={containerRef} className="relative inline-block w-full" data-cedar-select data-disabled={disabled || undefined}>
         {children}
       </div>
     </SelectContext.Provider>

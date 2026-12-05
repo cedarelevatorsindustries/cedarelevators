@@ -6,6 +6,13 @@ import { Package, AlertTriangle, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { CalculatedQuoteSummary, formatINR } from '@/lib/utils/quote-pricing'
 
 interface TaxConfigSummary {
@@ -503,20 +510,26 @@ export function QuoteItemsPricing({
                 Overall Quotation Discount
               </label>
               <div className="flex gap-2">
-                <select
-                  value={overallDiscountType}
-                  disabled={!canEditPricing}
-                  onChange={(e) =>
-                    onOverallDiscountChange(
-                      e.target.value as 'fixed' | 'percentage',
-                      overallDiscountValue
-                    )
-                  }
-                  className="h-9 px-2.5 border border-[#EAE8E2] rounded-lg text-xs bg-white focus:outline-none focus:border-[#E85A24]"
-                >
-                  <option value="fixed">Fixed (₹)</option>
-                  <option value="percentage">Percentage (%)</option>
-                </select>
+                <div className="w-[140px]">
+                  <Select
+                    value={overallDiscountType}
+                    disabled={!canEditPricing}
+                    onValueChange={(value) =>
+                      onOverallDiscountChange(
+                        value as 'fixed' | 'percentage',
+                        overallDiscountValue
+                      )
+                    }
+                  >
+                    <SelectTrigger disabled={!canEditPricing} className="text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="fixed">Fixed (₹)</SelectItem>
+                      <SelectItem value="percentage">Percentage (%)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
                 <input
                   type="number"
                   min={0}

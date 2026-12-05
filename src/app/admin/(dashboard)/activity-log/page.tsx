@@ -8,6 +8,7 @@
 import { useState, useEffect } from 'react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { UnifiedPagination } from '@/components/ui/pagination'
 import { Activity, Filter } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatDistanceToNow } from 'date-fns'
@@ -27,19 +28,20 @@ export default function ActivityLogPage() {
   const [stats, setStats] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(0)
+  const [pageSize, setPageSize] = useState(20)
   const [total, setTotal] = useState(0)
 
   useEffect(() => {
     fetchLogs()
     fetchStats()
-  }, [page])
+  }, [page, pageSize])
 
   const fetchLogs = async () => {
     setLoading(true)
 
     try {
       const response = await fetch(
-        `/api/admin/activity-log?limit=50&offset=${page * 50}`
+        `/api/admin/activity-log?limit=${pageSize}&offset=${page * pageSize}`
       )
       const data = await response.json()
 
@@ -179,28 +181,20 @@ export default function ActivityLogPage() {
         )}
 
         {/* Pagination */}
-        {total > 50 && (
-          <div className="flex items-center justify-between mt-6">
-            <p className="text-sm text-muted-foreground">
-              Showing {page * 50 + 1} - {Math.min((page + 1) * 50, total)} of {total}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setPage(page - 1)}
-                disabled={page === 0}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => setPage(page + 1)}
-                disabled={(page + 1) * 50 >= total}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
+        {!loading && (
+          <UnifiedPagination
+            variant="admin"
+            currentPage={page + 1}
+            totalItems={total}
+            itemsPerPage={pageSize}
+            itemLabel="entries"
+            onPageChange={(nextPage) => setPage(nextPage - 1)}
+            onItemsPerPageChange={(nextSize) => {
+              setPageSize(nextSize)
+              setPage(0)
+            }}
+            className="mt-6 rounded-lg border border-[#EAE8E2]"
+          />
         )}
       </Card>
     </div>

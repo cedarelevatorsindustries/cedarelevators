@@ -9,6 +9,7 @@ import { BulkImportDialog } from '@/modules/admin/inventory/bulk-import-dialog'
 import { InventoryEmptyState } from '@/components/common/empty-states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { UnifiedPagination } from '@/components/ui/pagination'
 import { CSVService } from '@/lib/services/csv'
 import { toast } from 'sonner'
 import { Package, AlertTriangle, PackageX, DollarSign, RefreshCw, Plus, Download } from 'lucide-react'
@@ -20,13 +21,14 @@ export default function InventoryPage() {
     stockStatus: 'all',
   })
   const [page, setPage] = useState(1)
+  const [limit, setLimit] = useState(20)
 
   // React Query hooks
   const {
     data: inventory = [],
     isLoading,
     refetch: refetchInventory
-  } = useInventory(filters, page, 50)
+  } = useInventory(filters, page, limit)
 
   const {
     data: stats,
@@ -194,6 +196,25 @@ export default function InventoryPage() {
             inventory={inventory as any}
             isLoading={isLoading}
             onRefresh={refetchInventory}
+          />
+
+          {/* Pagination */}
+          <UnifiedPagination
+            variant="admin"
+            currentPage={page}
+            totalItems={
+              (filters.stockStatus && filters.stockStatus !== 'all') || filters.search
+                ? inventory.length
+                : (stats?.totalItems ?? inventory.length)
+            }
+            itemsPerPage={limit}
+            itemLabel="items"
+            onPageChange={setPage}
+            onItemsPerPageChange={(nextLimit) => {
+              setLimit(nextLimit)
+              setPage(1)
+            }}
+            className="rounded-lg border border-[#EAE8E2]"
           />
         </>
       ) : (

@@ -9,6 +9,13 @@ import { BannerWithSlides } from "@/lib/types/banners"
 import { BannerCarousel } from "../../components/banner-carousel"
 import { EmptyState } from "@/components/ui/empty-state"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   parseCatalogFiltersFromURL,
   buildCatalogFilterSearchParams,
   applyCatalogFilters,
@@ -247,19 +254,21 @@ export default function ProductsTabTemplate({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <select
-                  aria-label="Sort products"
-                  value={urlFilters.sort}
-                  onChange={(e) => handleSortChange(e.target.value)}
-                  className="h-9 px-2.5 text-xs border border-gray-300 rounded-lg bg-white text-gray-700"
-                >
-                  <option value="featured">Featured</option>
-                  <option value="price_asc">Price: Low to High</option>
-                  <option value="price_desc">Price: High to Low</option>
-                  <option value="name_asc">Name: A to Z</option>
-                  <option value="name_desc">Name: Z to A</option>
-                  <option value="newest">Newest</option>
-                </select>
+                <div className="w-[150px]">
+                  <Select value={urlFilters.sort} onValueChange={handleSortChange}>
+                    <SelectTrigger aria-label="Sort products" className="text-xs">
+                      <SelectValue placeholder="Featured" />
+                    </SelectTrigger>
+                    <SelectContent align="end">
+                      <SelectItem value="featured">Featured</SelectItem>
+                      <SelectItem value="price_asc">Price: Low to High</SelectItem>
+                      <SelectItem value="price_desc">Price: High to Low</SelectItem>
+                      <SelectItem value="name_asc">Name: A to Z</SelectItem>
+                      <SelectItem value="name_desc">Name: Z to A</SelectItem>
+                      <SelectItem value="newest">Newest</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
                 <FilterBottomSheet
                   variant="icon"
                   products={products}

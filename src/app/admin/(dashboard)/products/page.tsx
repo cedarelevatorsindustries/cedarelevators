@@ -32,7 +32,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { Pagination } from "@/components/ui/pagination"
+import { UnifiedPagination } from "@/components/ui/pagination"
 import {
   useProducts,
   useProductStats,
@@ -928,12 +928,14 @@ export default function ProductsPage() {
           </section>
 
           {/* 5. Pagination */}
-          {!isLoading && !isError && products.length > 0 && (
-            <Pagination
+          {!isLoading && !isError && (
+            <UnifiedPagination
+              variant="admin"
               currentPage={pagination.page}
               totalPages={pagination.totalPages}
               totalItems={pagination.total}
               itemsPerPage={itemsPerPage}
+              itemLabel="products"
               onPageChange={setCurrentPage}
               onItemsPerPageChange={(newLimit) => {
                 setItemsPerPage(newLimit)

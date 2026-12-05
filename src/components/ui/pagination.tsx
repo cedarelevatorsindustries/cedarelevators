@@ -1,144 +1,241 @@
-import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+"use client"
 
-interface PaginationProps {
-    currentPage: number
-    totalPages: number
-    totalItems: number
-    itemsPerPage: number
-    onPageChange: (page: number) => void
-    onItemsPerPageChange: (itemsPerPage: number) => void
+import * as React from "react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { cn } from "@/lib/utils"
+
+export type PaginationVariant = "admin" | "storefront" | "tracking" | "history"
+
+export interface UnifiedPaginationProps {
+  variant?: PaginationVariant
+  currentPage: number
+  totalPages?: number
+  totalItems: number
+  itemsPerPage?: number
+  onPageChange: (page: number) => void
+  onItemsPerPageChange?: (itemsPerPage: number) => void
+  pageSizeOptions?: number[]
+  itemLabel?: string
+  className?: string
 }
 
-export function Pagination({
-    currentPage,
-    totalPages,
-    totalItems,
-    itemsPerPage,
-    onPageChange,
-    onItemsPerPageChange
-}: PaginationProps) {
-    const startItem = (currentPage - 1) * itemsPerPage + 1
-    const endItem = Math.min(currentPage * itemsPerPage, totalItems)
+const DEFAULT_PAGE_SIZE_OPTIONS = [10, 20, 50, 100]
 
-    // Generate page numbers to display
-    const getPageNumbers = () => {
-        const pages: (number | string)[] = []
-        const maxPagesToShow = 5
+function getPageNumbers(currentPage: number, totalPages: number): (number | "ellipsis")[] {
+  if (totalPages <= 5) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1)
+  }
 
-        if (totalPages <= maxPagesToShow) {
-            // Show all pages if total is small
-            for (let i = 1; i <= totalPages; i++) {
-                pages.push(i)
-            }
-        } else {
-            // Always show first page
-            pages.push(1)
+  const pages: (number | "ellipsis")[] = [1]
+  const start = Math.max(2, currentPage - 1)
+  const end = Math.min(totalPages - 1, currentPage + 1)
 
-            if (currentPage > 3) {
-                pages.push('...')
-            }
+  if (start > 2) {
+    pages.push("ellipsis")
+  }
 
-            // Show pages around current page
-            const start = Math.max(2, currentPage - 1)
-            const end = Math.min(totalPages - 1, currentPage + 1)
+  for (let i = start; i <= end; i++) {
+    pages.push(i)
+  }
 
-            for (let i = start; i <= end; i++) {
-                pages.push(i)
-            }
+  if (end < totalPages - 1) {
+    pages.push("ellipsis")
+  }
 
-            if (currentPage < totalPages - 2) {
-                pages.push('...')
-            }
+  pages.push(totalPages)
+  return pages
+}
 
-            // Always show last page
-            if (totalPages > 1) {
-                pages.push(totalPages)
-            }
-        }
+export function UnifiedPagination({
+  variant = "admin",
+  currentPage,
+  totalPages: providedTotalPages,
+  totalItems,
+  itemsPerPage = 20,
+  onPageChange,
+  onItemsPerPageChange,
+  pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
+  itemLabel = "results",
+  className,
+}: UnifiedPaginationProps) {
+  const safeItemsPerPage = Math.max(1, itemsPerPage || 20)
+  const safeTotalItems = Math.max(0, totalItems || 0)
+  const totalPages = Math.max(
+    1,
+    providedTotalPages && providedTotalPages > 0
+      ? providedTotalPages
+      : Math.ceil(safeTotalItems / safeItemsPerPage)
+  )
+  const safeCurrentPage = Math.min(Math.max(1, currentPage || 1), totalPages)
 
-        return pages
+  const startItem = safeTotalItems === 0 ? 0 : (safeCurrentPage - 1) * safeItemsPerPage + 1
+  const endItem = safeTotalItems === 0 ? 0 : Math.min(safeCurrentPage * safeItemsPerPage, safeTotalItems)
+
+  const hasMultiplePages = totalPages > 1
+  const showNumberedPages = variant === "admin" || variant === "storefront"
+  const showPageSizeSelector = variant === "admin" && typeof onItemsPerPageChange === "function"
+
+  // Tracking variant has no item count metadata; hide entirely on single page
+  if (variant === "tracking" && !hasMultiplePages) {
+    return null
+  }
+
+  const goToPage = (page: number) => {
+    const next = Math.min(Math.max(1, page), totalPages)
+    if (next !== safeCurrentPage) {
+      onPageChange(next)
     }
+  }
 
-    return (
-        <div className="flex items-center justify-between px-6 py-4 bg-white border-t border-gray-200 rounded-b-lg">
-            {/* Left side: Results info and Page size selector */}
-            <div className="flex items-center gap-6">
-                <p className="text-sm text-gray-500">
-                    Showing <span className="font-bold text-gray-900">{startItem}-{endItem}</span> of{' '}
-                    <span className="font-bold text-gray-900">{totalItems}</span> results
-                </p>
-
-                <div className="flex items-center gap-2">
-                    <span className="text-sm text-gray-500">Show:</span>
-                    <Select
-                        value={itemsPerPage.toString()}
-                        onValueChange={(value) => onItemsPerPageChange(Number(value))}
-                    >
-                        <SelectTrigger className="w-[70px] h-9 rounded-lg border-gray-200 bg-white text-sm focus:ring-0">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="20">20</SelectItem>
-                            <SelectItem value="50">50</SelectItem>
-                            <SelectItem value="100">100</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
-            </div>
-
-            {/* Right side: Page navigation */}
-            <div className="flex items-center gap-2">
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onPageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
-                    className="h-9 px-4 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    <ChevronLeft className="h-4 w-4 mr-1" />
-                    Previous
-                </Button>
-
-                <div className="flex items-center gap-1">
-                    {getPageNumbers().map((page, index) => {
-                        if (page === '...') {
-                            return (
-                                <span key={`ellipsis-${index}`} className="px-2 text-gray-400">
-                                    ...
-                                </span>
-                            )
-                        }
-
-                        return (
-                            <Button
-                                key={page}
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => onPageChange(page as number)}
-                                className={`h-9 w-9 p-0 rounded-full font-medium transition-colors ${currentPage === page
-                                    ? "bg-orange-500 hover:bg-orange-600 text-white shadow-sm"
-                                    : "text-gray-600 hover:bg-gray-100"
-                                    }`}
-                            >
-                                {page}
-                            </Button>
-                        )
-                    })}
-                </div>
-
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onPageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages}
-                    className="h-9 px-4 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    Next
-                    <ChevronRight className="h-4 w-4 ml-1" />
-                </Button>
-            </div>
-        </div>
+  const countText =
+    safeTotalItems === 0 ? (
+      <>
+        Showing <span className="font-medium text-[#171717]">0</span> {itemLabel}
+      </>
+    ) : (
+      <>
+        Showing{" "}
+        <span className="font-medium text-[#171717] tabular-nums">
+          {startItem}–{endItem}
+        </span>{" "}
+        of{" "}
+        <span className="font-medium text-[#171717] tabular-nums">
+          {safeTotalItems.toLocaleString()}
+        </span>{" "}
+        {itemLabel}
+      </>
     )
+
+  const pageNumbers = showNumberedPages && hasMultiplePages
+    ? getPageNumbers(safeCurrentPage, totalPages)
+    : []
+
+  return (
+    <nav
+      aria-label="Pagination"
+      className={cn(
+        "flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 sm:px-5 py-3.5 bg-white border-t border-[#EAE8E2]",
+        className
+      )}
+    >
+      {/* Left Metadata */}
+      <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-[#77736D]">
+        {variant === "tracking" ? (
+          <span className="tabular-nums">
+            Page <span className="font-medium text-[#171717]">{safeCurrentPage}</span> of{" "}
+            <span className="font-medium text-[#171717]">{totalPages}</span>
+          </span>
+        ) : (
+          <p>{countText}</p>
+        )}
+
+        {showPageSizeSelector && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-[#77736D]">Show</span>
+            <div className="w-[74px]">
+              <Select
+                value={String(safeItemsPerPage)}
+                onValueChange={(value) => {
+                  const nextSize = Number(value)
+                  if (!Number.isNaN(nextSize) && nextSize > 0) {
+                    onItemsPerPageChange(nextSize)
+                  }
+                }}
+              >
+                <SelectTrigger size="sm" aria-label="Items per page" className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {pageSizeOptions.map((size) => (
+                    <SelectItem key={size} value={String(size)}>
+                      {size}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Right Navigation Controls */}
+      {hasMultiplePages && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => goToPage(safeCurrentPage - 1)}
+            disabled={safeCurrentPage <= 1}
+            aria-label="Previous page"
+            className="inline-flex items-center gap-1 h-8 sm:h-9 px-3 rounded-full border border-[#EAE8E2] bg-white text-xs font-medium text-[#171717] transition-colors hover:bg-[#FAF9F6] hover:border-[#D4895A] disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+            <span>Previous</span>
+          </button>
+
+          {showNumberedPages && (
+            <div className="flex items-center gap-1">
+              {pageNumbers.map((page, index) => {
+                if (page === "ellipsis") {
+                  return (
+                    <span
+                      key={`ellipsis-${index}`}
+                      aria-hidden="true"
+                      className="px-1.5 text-xs text-[#A09B94] select-none"
+                    >
+                      …
+                    </span>
+                  )
+                }
+
+                const isActive = page === safeCurrentPage
+                return (
+                  <button
+                    key={page}
+                    type="button"
+                    onClick={() => goToPage(page)}
+                    aria-label={`Page ${page}`}
+                    aria-current={isActive ? "page" : undefined}
+                    className={cn(
+                      "inline-flex items-center justify-center h-8 w-8 sm:h-9 sm:w-9 rounded-full text-xs font-medium transition-colors cursor-pointer tabular-nums",
+                      isActive
+                        ? "bg-[#E85A24] text-white border border-[#E85A24]"
+                        : "bg-white text-[#171717] border border-[#EAE8E2] hover:bg-[#FAF9F6] hover:border-[#D4895A]"
+                    )}
+                  >
+                    {page}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => goToPage(safeCurrentPage + 1)}
+            disabled={safeCurrentPage >= totalPages}
+            aria-label="Next page"
+            className="inline-flex items-center gap-1 h-8 sm:h-9 px-3 rounded-full border border-[#EAE8E2] bg-white text-xs font-medium text-[#171717] transition-colors hover:bg-[#FAF9F6] hover:border-[#D4895A] disabled:opacity-45 disabled:pointer-events-none cursor-pointer"
+          >
+            <span>Next</span>
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+    </nav>
+  )
+}
+
+export interface PaginationProps extends Omit<UnifiedPaginationProps, "variant"> {
+  variant?: PaginationVariant
+}
+
+export function Pagination({ variant = "admin", ...props }: PaginationProps) {
+  return <UnifiedPagination variant={variant} {...props} />
 }

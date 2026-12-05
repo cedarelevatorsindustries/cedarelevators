@@ -1,6 +1,13 @@
 "use client"
 
 import { SlidersHorizontal, Grid3x3, List } from "lucide-react"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 interface SecondaryFilterBarProps {
   isVisible: boolean
@@ -60,13 +67,20 @@ export function SecondaryFilterBar({
             </div>
 
             {/* Sort Dropdown */}
-            <select className="px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
-              <option>Sort by: Featured</option>
-              <option>Price: Low to High</option>
-              <option>Price: High to Low</option>
-              <option>Newest</option>
-              <option>Best Selling</option>
-            </select>
+            <div className="w-[180px]">
+              <Select defaultValue="featured">
+                <SelectTrigger aria-label="Sort products" className="h-10 font-medium">
+                  <SelectValue placeholder="Sort by: Featured" />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="featured">Sort by: Featured</SelectItem>
+                  <SelectItem value="price-asc">Price: Low to High</SelectItem>
+                  <SelectItem value="price-desc">Price: High to Low</SelectItem>
+                  <SelectItem value="newest">Newest</SelectItem>
+                  <SelectItem value="best-selling">Best Selling</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
       </div>

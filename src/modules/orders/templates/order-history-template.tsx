@@ -5,6 +5,7 @@ import { Package, TrendingUp, Truck, Banknote, ChevronRight, ArrowRight, Buildin
 import Link from 'next/link'
 import Image from 'next/image'
 import OrderStatusBadge from '../components/order-status-badge'
+import { UnifiedPagination } from '@/components/ui/pagination'
 
 interface Order {
   id: string
@@ -38,6 +39,8 @@ export default function OrderHistoryTemplate({
   isVerified,
 }: OrderHistoryTemplateProps) {
   const [activeTab, setActiveTab] = useState<OrderStatus>('all')
+  const [currentPage, setCurrentPage] = useState(1)
+  const itemsPerPage = 10
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-IN', {
@@ -59,6 +62,13 @@ export default function OrderHistoryTemplate({
   const filteredOrders = activeTab === 'all'
     ? orders
     : orders.filter(order => order.order_status?.toLowerCase() === activeTab)
+
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / itemsPerPage))
+  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages)
+  const paginatedOrders = filteredOrders.slice(
+    (safeCurrentPage - 1) * itemsPerPage,
+    safeCurrentPage * itemsPerPage
+  )
 
   const tabs: { id: OrderStatus; label: string; count: number }[] = [
     { id: 'all', label: 'All Orders', count: orders.length },
@@ -146,7 +156,10 @@ export default function OrderHistoryTemplate({
             {tabs.map((tab) => (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  setActiveTab(tab.id)
+                  setCurrentPage(1)
+                }}
                 className={`flex-1 px-1 sm:px-6 py-3 text-[10px] sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 ${activeTab === tab.id
                   ? 'border-orange-500 text-orange-600'
                   : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
@@ -225,7 +238,7 @@ export default function OrderHistoryTemplate({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
-                  {filteredOrders.map((order) => (
+                  {paginatedOrders.map((order) => (
                     <tr key={order.id} className="hover:bg-gray-50 transition-colors">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="text-sm font-medium text-gray-900">
@@ -262,7 +275,7 @@ export default function OrderHistoryTemplate({
 
             {/* Mobile Card View */}
             <div className="md:hidden divide-y divide-gray-200">
-              {filteredOrders.map((order) => (
+              {paginatedOrders.map((order) => (
                 <Link
                   key={order.id}
                   href={`/profile/orders/${order.id}`}
@@ -295,12 +308,17 @@ export default function OrderHistoryTemplate({
         )}
       </div>
 
-      {/* Pagination info */}
-      {filteredOrders.length > 0 && (
-        <p className="text-sm text-gray-500 text-center">
-          Showing 1 to {filteredOrders.length} of {filteredOrders.length} orders
-        </p>
-      )}
+      {/* Pagination */}
+      <UnifiedPagination
+        variant="history"
+        currentPage={safeCurrentPage}
+        totalPages={totalPages}
+        totalItems={filteredOrders.length}
+        itemsPerPage={itemsPerPage}
+        itemLabel="orders"
+        onPageChange={setCurrentPage}
+        className="rounded-xl border border-[#EAE8E2]"
+      />
     </div>
   )
 }

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Pagination } from "@/components/ui/pagination"
+import { UnifiedPagination } from "@/components/ui/pagination"
 import { Plus, Layers, FolderTree, Package, Edit, Trash2, LoaderCircle, RefreshCw, Search, Eye } from "lucide-react"
 import Link from "next/link"
 import { useApplications, useDeleteApplication, useApplicationStats } from "@/hooks/queries/useApplications"
@@ -213,16 +213,18 @@ export default function ApplicationsPage() {
         </Card>
 
         {/* Pagination */}
-        {!isLoading && applications.length > 0 && (
-          <Pagination
+        {!isLoading && (
+          <UnifiedPagination
+            variant="admin"
             currentPage={pagination.page}
             totalPages={pagination.totalPages}
             totalItems={pagination.total}
             itemsPerPage={itemsPerPage}
+            itemLabel="applications"
             onPageChange={setCurrentPage}
             onItemsPerPageChange={(newLimit) => {
               setItemsPerPage(newLimit)
-              setCurrentPage(1) // Reset to page 1 when changing items per page
+              setCurrentPage(1)
             }}
           />
         )}

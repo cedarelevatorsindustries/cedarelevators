@@ -24,6 +24,13 @@ import {
   Layers,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import type {
   DashboardActivityPoint,
   DashboardStatusItem,
@@ -116,21 +123,30 @@ export function UnifiedQuotationAnalytics({
         {/* Dual Controls: Metric Selector + Date Range Selector */}
         <div className="flex flex-wrap items-center gap-2.5 sm:self-start lg:self-auto">
           {/* Metric Selector Dropdown */}
-          <div className="relative inline-flex items-center">
-            <select
-              aria-label="Filter analytics metric"
+          <div className="min-w-[165px]">
+            <Select
               value={metricFilter}
-              onChange={(e) => onMetricFilterChange(e.target.value as DashboardMetricFilter)}
+              onValueChange={(value) => onMetricFilterChange(value as DashboardMetricFilter)}
               disabled={isLoading || isUpdating}
-              className="h-8 pl-3 pr-8 rounded-lg bg-white border border-[#EAE8E2] text-xs font-medium text-[#171717] hover:border-[#D0CCC2] focus:outline-none focus:ring-1 focus:ring-[#E85A24] cursor-pointer shadow-2xs transition-colors appearance-none"
             >
-              {METRIC_FILTER_OPTIONS.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-            <Filter className="absolute right-2.5 h-3.5 w-3.5 text-[#8E8B85] pointer-events-none" />
+              <SelectTrigger
+                aria-label="Filter analytics metric"
+                disabled={isLoading || isUpdating}
+                className="h-8 text-xs font-medium shadow-2xs"
+              >
+                <span className="inline-flex items-center gap-1.5 truncate">
+                  <Filter className="h-3.5 w-3.5 text-[#8E8B85] shrink-0" />
+                  <SelectValue placeholder="All Quotations" />
+                </span>
+              </SelectTrigger>
+              <SelectContent align="end">
+                {METRIC_FILTER_OPTIONS.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Date Range Selector Pill Buttons */}
