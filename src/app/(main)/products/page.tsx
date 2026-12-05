@@ -7,7 +7,6 @@ import CatalogTemplate from "@/modules/catalog/templates/catalog-template"
 import { MobileCatalogTemplate } from "@/modules/catalog/templates/mobile"
 import { getBannersByPlacement, getBannersByCollection } from "@/lib/actions/banners"
 import { BannerWithSlides } from "@/lib/types/banners"
-import { auth } from "@clerk/nextjs/server"
 
 interface ProductsPageProps {
   searchParams: Promise<{
@@ -80,15 +79,7 @@ export async function generateMetadata({ searchParams }: ProductsPageProps): Pro
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {
   const params = await searchParams
 
-  // Check authentication
-  let userId: string | null = null
-  try {
-    const authObj = await auth()
-    userId = authObj?.userId || null
-  } catch {
-    // Auth context fallback
-  }
-  const isAuthenticated = !!userId
+  const isAuthenticated = false
 
   // Build query params based on search params
   const queryParams: any = { limit: 100 }

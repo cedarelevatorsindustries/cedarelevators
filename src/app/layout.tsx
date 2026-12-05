@@ -1,4 +1,3 @@
-import { ClerkProvider } from "@clerk/nextjs"
 import type { Metadata, Viewport } from "next"
 import { GeistSans } from "geist/font/sans"
 import "@/styles/globals.css"
@@ -110,15 +109,6 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <ClerkProvider
-      appearance={{
-        variables: { colorPrimary: "#F97316" }
-      }}
-      signInUrl="/sign-in"
-      signUpUrl="/sign-up"
-      dynamic={true}
-      publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
-    >
       <html lang="en" className={GeistSans.variable} suppressHydrationWarning>
         <head>
           {/* Structured Data */}
@@ -133,7 +123,6 @@ export default function RootLayout({
           {/* Preconnect to external domains */}
           <link rel="preconnect" href="https://fonts.googleapis.com" />
           <link rel="preconnect" href="https://res.cloudinary.com" />
-          <link rel="dns-prefetch" href="https://img.clerk.com" />
 
           {/* Service Worker & Cache Purger to prevent stale bundle retention across browser profiles */}
           <script
@@ -169,7 +158,6 @@ export default function RootLayout({
           <Toaster />
         </body>
       </html>
-    </ClerkProvider>
   )
 }
 

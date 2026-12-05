@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react"
 import { ProductCategory } from "@/lib/types/domain"
-import { useUser } from "@clerk/nextjs"
 import DesktopNavbar from "./components/desktop/navbar"
 import MobileTopBar from "./components/mobile/top-bar"
 import MobileBottomNavigation from "./components/mobile/bottom-nav"
@@ -25,12 +24,11 @@ export default function Layout({
   userType = "guest",
   companyName = null
 }: LayoutProps) {
-  const { user } = useUser()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [userName, setUserName] = useState("John Doe") // TODO: Get from user context
 
   const isBusiness = userType === "business"
-  const customerId = user?.id || null
+  const customerId = null
 
   // Handle body scroll lock when mobile menu is open
   useEffect(() => {

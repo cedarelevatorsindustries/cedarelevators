@@ -11,7 +11,6 @@
 'use client'
 
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
-import { useAuth } from '@clerk/nextjs'
 import { RealtimeChannel } from '@supabase/supabase-js'
 import {
   Cart,
@@ -57,7 +56,8 @@ const CartContext = createContext<CartContextState | undefined>(undefined)
 import { useUserPricing } from '@/lib/hooks/useUserPricing'
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { isSignedIn, userId } = useAuth()
+  const isSignedIn = false
+  const userId: string | null = null
   const { userType: pricingUserType, isVerified } = useUserPricing()
 
   const [cart, setCart] = useState<Cart | null>(null)

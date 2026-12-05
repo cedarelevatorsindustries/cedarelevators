@@ -1,10 +1,17 @@
 "use client"
 
-import { useUser as useClerkUser, useClerk, useSignIn, useSignUp } from "@clerk/nextjs"
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 
-export { useClerk, useSignIn, useSignUp }
+export function useClerk() {
+    return { signOut: async () => {} }
+}
+export function useSignIn() {
+    return { isLoaded: true, signIn: null, setActive: async () => {} }
+}
+export function useSignUp() {
+    return { isLoaded: true, signUp: null, setActive: async () => {} }
+}
 
 export type UserType = "guest" | "individual" | "business" | "verified"
 
@@ -79,7 +86,8 @@ export function invalidateProfileCache() {
  * Enhanced useUser hook with profile management
  */
 export function useUser() {
-    const { user: clerkUser, isLoaded } = useClerkUser()
+    const clerkUser: any = null
+    const isLoaded = true
     const router = useRouter()
     const [enhancedUser, setEnhancedUser] = useState<EnhancedUser | null>(null)
     const [isLoading, setIsLoading] = useState(true)

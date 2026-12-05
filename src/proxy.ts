@@ -1,24 +1,23 @@
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 import { createServerClient } from '@supabase/ssr'
 import { NextRequest, NextResponse } from 'next/server'
 
-// Routes requiring administrative authentication
-const isAdminRoute = createRouteMatcher([
-  '/admin(.*)',
-  '/api/admin(.*)',
-])
+const DORMANT_COMMERCE_PREFIXES = [
+  '/checkout',
+  '/cart',
+  '/profile',
+  '/track',
+  '/order-confirmation',
+  '/choose-type',
+  '/individual-signup',
+  '/business-signup',
+]
 
-// Dormant Phase 2 customer-account and e-commerce routes
-const isDormantCommerceRoute = createRouteMatcher([
-  '/checkout(.*)',
-  '/cart(.*)',
-  '/profile(.*)',
-  '/track(.*)',
-  '/order-confirmation(.*)',
-  '/choose-type(.*)',
-  '/individual-signup(.*)',
-  '/business-signup(.*)',
-])
+function isDormantCommerceRoute(request: NextRequest): boolean {
+  const pathname = request.nextUrl.pathname
+  return DORMANT_COMMERCE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  )
+}
 
 /**
  * Refreshes Supabase Auth session tokens in cookies for admin routes
@@ -66,7 +65,7 @@ async function refreshAdminSupabaseSession(request: NextRequest, response: NextR
   return response
 }
 
-export default clerkMiddleware(async (_auth, request) => {
+export default async function proxy(request: NextRequest) {
   const url = request.nextUrl
   const rawHost =
     request.headers.get("x-forwarded-host") ||

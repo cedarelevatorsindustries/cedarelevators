@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef } from "react"
 import { User, FileText, LogOut, Building2, UserCircle } from "lucide-react"
-import { useClerk } from "@clerk/nextjs"
 import { useUser } from "@/lib/auth/client"
 import LocalizedClientLink from "@/components/ui/localized-client-link"
 import Image from "next/image"
@@ -20,7 +19,7 @@ export function ProfileMenu({ isTransparent, onHover }: ProfileMenuProps) {
   const [isSwitching, setIsSwitching] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const timeoutRef = useRef<NodeJS.Timeout | undefined>(undefined)
-  const { signOut } = useClerk()
+  const signOut = async () => {}
   const { user, clerkUser, switchProfile, createBusinessProfile } = useUser()
 
   const handleMouseEnter = () => {

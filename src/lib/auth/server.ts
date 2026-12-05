@@ -1,4 +1,3 @@
-import { currentUser } from "@clerk/nextjs/server"
 import { getUserWithProfile, type UserWithProfile } from "@/lib/services/auth-sync"
 
 export type UserType = "guest" | "individual" | "business" | "verified"
@@ -45,7 +44,11 @@ export interface EnhancedAuthUser {
  * This is the main auth function - use this instead of getAuthUser
  */
 export async function getAuthUser(): Promise<EnhancedAuthUser | null> {
-  const clerkUser = await currentUser()
+  return null
+}
+
+async function _unusedGetAuthUser(): Promise<EnhancedAuthUser | null> {
+  const clerkUser: any = null
 
   if (!clerkUser) {
     return null
