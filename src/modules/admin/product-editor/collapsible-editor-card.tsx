@@ -33,7 +33,7 @@ export function CollapsibleEditorCard({
     <section
       id={id}
       className={cn(
-        "bg-white rounded-xl border border-[#EAE8E2] overflow-hidden",
+        "bg-white rounded-xl border border-[#EAE8E2]",
         errorCount > 0 && "border-red-300",
         className
       )}

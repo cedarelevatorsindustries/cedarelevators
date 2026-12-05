@@ -344,54 +344,62 @@ export function VariantsCard({
                   key={opt.id}
                   className="rounded-lg border border-[#EAE8E2] bg-[#FAF9F6]/60 p-3 space-y-2.5"
                 >
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+                    <div className="md:col-span-4">
                       <Label className="text-[11px] text-[#77736D]">
                         Option {idx + 1} Name
                       </Label>
                       <Input
                         value={opt.name}
                         onChange={(e) => updateOptionName(opt.id, e.target.value)}
-                        placeholder="e.g., Voltage, Capacity, Finish"
-                        className="h-8 text-xs bg-white border-[#EAE8E2] mt-1"
+                        placeholder="e.g., Voltage, Finish"
+                        className="h-8.5 text-xs bg-white border-[#EAE8E2] mt-1"
                       />
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeOption(opt.id)}
-                      aria-label="Remove option"
-                      className="h-8 w-8 mt-5 text-[#77736D] hover:text-red-600"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
 
-                  <div className="flex items-center gap-2">
-                    <Input
-                      value={optionInput[opt.id] || ""}
-                      onChange={(e) =>
-                        setOptionInput((prev) => ({ ...prev, [opt.id]: e.target.value }))
-                      }
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault()
-                          addOptionValue(opt.id)
-                        }
-                      }}
-                      placeholder="Add option value and press Enter"
-                      className="h-8 text-xs bg-white border-[#EAE8E2] flex-1"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => addOptionValue(opt.id)}
-                      className="h-8 text-xs border-[#EAE8E2] bg-white"
-                    >
-                      Add
-                    </Button>
+                    <div className="md:col-span-7">
+                      <Label className="text-[11px] text-[#77736D]">
+                        Option Values
+                      </Label>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <Input
+                          value={optionInput[opt.id] || ""}
+                          onChange={(e) =>
+                            setOptionInput((prev) => ({ ...prev, [opt.id]: e.target.value }))
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault()
+                              addOptionValue(opt.id)
+                            }
+                          }}
+                          placeholder="Add value and press Enter"
+                          className="h-8.5 text-xs bg-white border-[#EAE8E2] flex-1"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => addOptionValue(opt.id)}
+                          className="h-8.5 text-xs border-[#EAE8E2] bg-white shrink-0"
+                        >
+                          Add
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="md:col-span-1 flex justify-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeOption(opt.id)}
+                        aria-label="Remove option"
+                        className="h-8.5 w-8.5 text-[#77736D] hover:text-red-600"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
                   </div>
 
                   {opt.values.length > 0 && (

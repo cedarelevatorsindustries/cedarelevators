@@ -131,13 +131,15 @@ function buildInitialFormData(mode: ProductEditorMode, product?: any): ProductEd
   }
 }
 
+const EMPTY_VARIANTS: any[] = []
+
 export function ProductEditor({
   mode,
   product,
   applications,
   collections,
   elevatorTypes,
-  variants: initialLiveVariants = [],
+  variants: initialLiveVariants = EMPTY_VARIANTS,
   globalShowPrices = false,
   hiddenPriceMessage = "Price on request. Contact us for a quotation.",
 }: ProductEditorProps) {
@@ -154,7 +156,8 @@ export function ProductEditor({
   useEffect(() => {
     setFormData(initialData)
     setLiveVariants(initialLiveVariants)
-  }, [initialData, initialLiveVariants])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, product?.id])
 
   const isDirty = useMemo(
     () => JSON.stringify(formData) !== JSON.stringify(initialData),
@@ -339,10 +342,10 @@ export function ProductEditor({
 
   return (
     <div className="space-y-5 pb-10" data-testid={`product-editor-${mode}`}>
-      {/* Compact Sticky Header / Action Bar */}
+      {/* Compact Page Header */}
       <div
         ref={topHeaderRef}
-        className="sticky top-3 z-30 bg-white/95 backdrop-blur rounded-xl border border-[#EAE8E2] shadow-sm px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="bg-white rounded-xl border border-[#EAE8E2] px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-1.5 text-xs text-[#6B6760]">
@@ -508,8 +511,8 @@ export function ProductEditor({
           />
         </div>
 
-        {/* RIGHT SIDEBAR (~28-32%, 5 independent cards, sticky on desktop) */}
-        <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-24 min-w-0">
+        {/* RIGHT SIDEBAR (~28-32%, 5 independent cards) */}
+        <aside className="lg:col-span-4 space-y-5 min-w-0">
           <StatusSidebarCard status={formData.status} onChange={updateFormData} />
 
           <PreviewSidebarCard

@@ -481,14 +481,13 @@ export function ProductDetailView({
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-[#77736D]">
-                {product.sku && (
+              {product.sku && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-[#77736D]">
                   <span>
                     SKU: <span className="font-mono text-[#171717]">{product.sku}</span>
                   </span>
-                )}
-                <span className="font-mono text-[#A09B94]">#{product.id.slice(-8)}</span>
-              </div>
+                </div>
+              )}
             </div>
           </div>
 
