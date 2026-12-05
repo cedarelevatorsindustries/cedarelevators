@@ -61,7 +61,7 @@ export interface EnhancedUser {
     userId: string
     email: string | null
     name: string | null
-    imageUrl: string | null
+    imageUrl?: string
     phone?: string | null
     activeProfile: UserProfile | null
     business: Business | null
@@ -75,7 +75,22 @@ export interface EnhancedUser {
     unsafeMetadata: {
         accountType?: string
         is_verified?: boolean
+        [key: string]: any
     }
+    publicMetadata?: Record<string, any>
+    createdAt?: Date | null
+    updatedAt?: Date | null
+    lastSignInAt?: Date | null
+    primaryEmailAddress?: { emailAddress?: string } | null
+    primaryPhoneNumber?: { phoneNumber?: string } | null
+    emailAddresses?: Array<{ emailAddress: string; [key: string]: any }>
+    phoneNumbers?: Array<{ phoneNumber: string; [key: string]: any }>
+    passwordEnabled: boolean
+    twoFactorEnabled: boolean
+    updatePassword: (...args: any[]) => Promise<any>
+    update: (...args: any[]) => Promise<any>
+    setProfileImage: (...args: any[]) => Promise<any>
+    reload: () => Promise<any>
 }
 
 // Request deduplication - prevent multiple simultaneous calls
@@ -254,6 +269,7 @@ export function useUser() {
         user: enhancedUser,
         isLoaded: isLoaded && !isLoading,
         isLoading,
+        isSignedIn: false,
         clerkUser,
         switchProfile,
         createBusinessProfile
