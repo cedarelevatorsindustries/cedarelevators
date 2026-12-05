@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { useUser } from '@clerk/nextjs'
+import { useUser } from '@/lib/auth/client'
 import { useRouter, usePathname } from 'next/navigation'
 import ProfileTopbar from '@/modules/profile/components/profile-topbar'
 import ProfileMobileNew from '@/modules/profile/templates/profile-mobile-template'

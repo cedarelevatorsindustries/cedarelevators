@@ -7,7 +7,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useUser } from '@clerk/nextjs'
+import { useUser } from '@/lib/auth/client'
 import { useUserPricing } from '@/lib/hooks/useUserPricing'
 import {
     ArrowLeft,

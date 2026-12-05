@@ -6,7 +6,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useUser } from '@clerk/nextjs'
+import { useUser } from '@/lib/auth/client'
 import { useCart } from '@/contexts/cart-context'
 import { toast } from 'sonner'
 

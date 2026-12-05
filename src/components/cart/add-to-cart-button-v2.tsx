@@ -13,7 +13,7 @@
 import { useState } from 'react'
 import { ShoppingCart, LoaderCircle, Check } from 'lucide-react'
 import { useCart } from '@/contexts/cart-context'
-import { useAuth } from '@clerk/nextjs'
+import { useAuth } from '@/lib/auth/client'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 

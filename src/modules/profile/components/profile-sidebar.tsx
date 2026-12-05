@@ -3,7 +3,7 @@
 import { ProfileSection, AccountType } from '@/lib/constants/profile'
 import { getProfileNavigation, getInitials } from '@/lib/utils/profile'
 import { UserProfile } from '@/lib/types/profile'
-import { useClerk } from '@clerk/nextjs'
+import { useClerk } from '@/lib/auth/client'
 import {
   User, LayoutDashboard, Settings, Activity, Building2, Lock, CircleHelp, LogOut,
   House, Mail, Phone, MapPin, Bell, Globe, Shield, MessageSquare, Package,

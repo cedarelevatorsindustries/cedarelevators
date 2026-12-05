@@ -1,7 +1,7 @@
 "use client"
 
 import { useCart } from "@/contexts/cart-context"
-import { useAuth, useUser } from "@clerk/nextjs"
+import { useAuth, useUser } from '@/lib/auth/client'
 import { X, Minus, Plus, Trash2, ShoppingBag } from "lucide-react"
 import { UserType, canSeePrice } from "@/types/cart.types"
 import Image from "next/image"

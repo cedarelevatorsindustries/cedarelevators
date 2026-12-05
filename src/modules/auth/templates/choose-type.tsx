@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { useUser } from "@clerk/nextjs"
+import { useUser } from '@/lib/auth/client'
 import { useState, useEffect } from "react"
 import { AuthSplitLayout, AccountTypeSelector } from "../components"
 

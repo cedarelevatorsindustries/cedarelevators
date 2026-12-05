@@ -12,7 +12,7 @@
 'use client'
 
 import { Suspense, lazy, useMemo } from 'react'
-import { useAuth, useUser } from '@clerk/nextjs'
+import { useAuth, useUser } from '@/lib/auth/client'
 import {
   useCartQuery,
   useCartWithPricing,

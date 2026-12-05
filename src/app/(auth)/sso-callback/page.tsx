@@ -1,9 +1,10 @@
 "use client"
 
-import { AuthenticateWithRedirectCallback } from "@clerk/nextjs"
 import { useEffect, useState, Suspense } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useUser } from "@clerk/nextjs"
+import { useUser } from "@/lib/auth/client"
+
+const AuthenticateWithRedirectCallback = (_props: any) => null
 
 function SSOCallbackContent() {
   const router = useRouter()

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from 'react'
-import { useUser } from '@clerk/nextjs'
+import { useUser } from '@/lib/auth/client'
 import { UserProfile, Address, NotificationPreferences } from '@/lib/types/profile'
 import { AccountType, ProfileSection } from '@/lib/constants/profile'
 import { toast } from 'sonner'

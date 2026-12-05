@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useClerk } from '@clerk/nextjs'
+import { useClerk } from '@/lib/auth/client'
 import * as Icons from 'lucide-react'
 import MenuSection from './menu-section'
 import MenuItem from './menu-item'

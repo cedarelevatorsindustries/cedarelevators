@@ -1,6 +1,6 @@
 "use client"
 
-import { useUser } from "@clerk/nextjs"
+import { useUser } from '@/lib/auth/client'
 
 export type AccountType = "individual" | "business"
 

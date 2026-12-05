@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { Eye, EyeOff, Lock, CircleCheck, XCircle, AlertCircle, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { validatePasswordStrength } from '@/lib/utils/profile'
-import { useUser as useClerkUser } from '@clerk/nextjs'
+import { useUser as useClerkUser } from '@/lib/auth/client'
 import { toast } from 'sonner'
 
 interface PasswordSectionProps {

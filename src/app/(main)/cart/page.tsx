@@ -12,7 +12,7 @@
 'use client'
 
 import { useCart } from '@/contexts/cart-context'
-import { useAuth, useUser } from '@clerk/nextjs'
+import { useAuth, useUser } from '@/lib/auth/client'
 import { CartItemCard } from '@/components/cart/cart-item-card'
 import { CartSummary } from '@/components/cart/cart-summary'
 import { QuoteFromCartButton } from '@/components/cart/quote-from-cart-button'

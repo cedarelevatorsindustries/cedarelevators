@@ -1,7 +1,7 @@
 'use client'
 
 import { LogOut } from 'lucide-react'
-import { useClerk } from '@clerk/nextjs'
+import { useClerk } from '@/lib/auth/client'
 import { useRouter } from 'next/navigation'
 
 export default function LogoutButton() {

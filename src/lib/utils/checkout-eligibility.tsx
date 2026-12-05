@@ -10,7 +10,7 @@
 
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { useAuth, useUser } from '@clerk/nextjs'
+import { useAuth, useUser } from '@/lib/auth/client'
 import { useCart } from '@/contexts/cart-context'
 import { UserType, canCheckout } from '@/types/cart.types'
 

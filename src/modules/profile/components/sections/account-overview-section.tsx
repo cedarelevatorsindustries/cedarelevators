@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useUser } from '@/lib/auth/client'
 import { toast } from 'sonner'
-import { useClerk } from '@clerk/nextjs'
+import { useClerk } from '@/lib/auth/client'
 import GoldVerificationBadge from '../gold-verification-badge'
 
 interface AccountOverviewSectionProps {

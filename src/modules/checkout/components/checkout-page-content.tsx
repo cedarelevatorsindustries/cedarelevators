@@ -12,7 +12,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { useUser } from '@clerk/nextjs'
+import { useUser } from '@/lib/auth/client'
 import { useCart } from '@/contexts/cart-context'
 import { CheckoutAddressSection } from './checkout-address-section'
 import { CheckoutOrderSummary } from './checkout-order-summary'

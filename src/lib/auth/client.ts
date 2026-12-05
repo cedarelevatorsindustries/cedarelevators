@@ -4,7 +4,17 @@ import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 
 export function useClerk() {
-    return { signOut: async (_opts?: any) => {} }
+    return { signOut: async (_opts?: any) => {}, openSignIn: () => {}, openSignUp: () => {} }
+}
+export function useAuth() {
+    return {
+        isLoaded: true,
+        isSignedIn: false,
+        userId: null as string | null,
+        sessionId: null as string | null,
+        getToken: async () => null as string | null,
+        signOut: async (_opts?: any) => {},
+    }
 }
 export function useSignIn() {
     return { isLoaded: true, signIn: null as any, setActive: async (_opts?: any) => {} }

@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
-import { useAuth } from '@clerk/nextjs'
+import { useAuth } from '@/lib/auth/client'
 import { useCart } from '@/contexts/cart-context'
 import { useUserPricing } from '@/lib/hooks/useUserPricing'
 import { checkCheckoutEligibility } from '@/lib/actions/checkout'
