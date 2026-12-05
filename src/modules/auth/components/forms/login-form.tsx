@@ -57,7 +57,7 @@ export default function LoginForm() {
       } else if (result.status === "needs_first_factor") {
         // Email verification required
         const emailFactor = result.supportedFirstFactors?.find(
-          (factor) => factor.strategy === "email_code"
+          (factor: any) => factor.strategy === "email_code"
         )
 
         if (emailFactor && 'emailAddressId' in emailFactor) {
