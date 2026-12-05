@@ -12,7 +12,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   try {
     const { id } = await params
     const [product, storeSettings] = await Promise.all([
-      getProductWithVariants(id),
+      getProductWithVariants(id, true),
       getStoreSettings().catch(() => null),
     ])
 

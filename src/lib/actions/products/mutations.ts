@@ -112,23 +112,41 @@ export async function createProduct(productData: ProductFormData): Promise<Actio
             }]
         }
 
-        // Prepare product data with server-generated SKU
+        // Prepare product data with server-generated SKU (never store data: base64 in thumbnail_url)
+        const resolvedThumbnail =
+            processedImages.find(img => img.is_primary)?.url ||
+            processedImages[0]?.url ||
+            (mainProductData.thumbnail_url && !String(mainProductData.thumbnail_url).startsWith('data:')
+                ? mainProductData.thumbnail_url
+                : undefined)
+
         const productToInsert = {
             ...mainProductData,
             sku: generatedProductSku,
             is_categorized,
-            thumbnail_url: mainProductData.thumbnail_url || processedImages.find(img => img.is_primary)?.url || processedImages[0]?.url,
+            thumbnail_url: resolvedThumbnail,
             tags: mainProductData.tags || [],
             technical_specs: mainProductData.technical_specs || {},
             images: processedImages,
         }
 
-        // Insert product
-        const { data: product, error: productError } = await supabase
+        // Insert product (fallback cleanly if show_storefront_price column is not yet migrated)
+        let { data: product, error: productError } = await supabase
             .from('products')
             .insert([productToInsert])
             .select()
             .single()
+
+        if (productError && /show_storefront_price/i.test(productError.message || '')) {
+            const { show_storefront_price: _omit, ...fallbackInsert } = productToInsert as any
+            const retry = await supabase
+                .from('products')
+                .insert([fallbackInsert])
+                .select()
+                .single()
+            product = retry.data
+            productError = retry.error
+        }
 
         if (productError) {
             logger.error('Error creating product', productError)
@@ -359,23 +377,44 @@ export async function updateProduct(productId: string, productData: any): Promis
             })
         )
 
-        // Update main product
-        const { data: updatedProducts, error: productError } = await supabase
+        // Resolve Cloudinary thumbnail URL (never store data: base64 in thumbnail_url)
+        const resolvedUpdateThumbnail =
+            processedImages.find(img => img.is_primary)?.url ||
+            processedImages[0]?.url ||
+            (productToUpdate.thumbnail_url && !String(productToUpdate.thumbnail_url).startsWith('data:')
+                ? productToUpdate.thumbnail_url
+                : undefined)
+
+        const updatePayload: Record<string, any> = {
+            ...productToUpdate,
+            is_categorized: !!(
+                (application_ids && application_ids.length > 0) &&
+                (category_ids && category_ids.length > 0)
+            ),
+            thumbnail_url: resolvedUpdateThumbnail,
+            tags: productToUpdate.tags || [],
+            technical_specs: productToUpdate.technical_specs || {},
+            images: processedImages,
+            updated_at: new Date().toISOString()
+        }
+
+        // Update main product (fallback cleanly if show_storefront_price column is not yet migrated)
+        let { data: updatedProducts, error: productError } = await supabase
             .from('products')
-            .update({
-                ...productToUpdate,
-                is_categorized: !!(
-                    (application_ids && application_ids.length > 0) &&
-                    (category_ids && category_ids.length > 0)
-                ),
-                thumbnail_url: productToUpdate.thumbnail_url || processedImages.find(img => img.is_primary)?.url || processedImages[0]?.url,
-                tags: productToUpdate.tags || [],
-                technical_specs: productToUpdate.technical_specs || {},
-                images: processedImages,
-                updated_at: new Date().toISOString()
-            })
+            .update(updatePayload)
             .eq('id', productId)
             .select()
+
+        if (productError && /show_storefront_price/i.test(productError.message || '')) {
+            const { show_storefront_price: _omit, ...fallbackUpdate } = updatePayload
+            const retry = await supabase
+                .from('products')
+                .update(fallbackUpdate)
+                .eq('id', productId)
+                .select()
+            updatedProducts = retry.data
+            productError = retry.error
+        }
 
         if (productError) {
             logger.error('Error updating product', productError)
@@ -514,8 +553,11 @@ export async function updateProduct(productId: string, productData: any): Promis
             dedupe_key: `product_updated_${updatedProduct.id}_${new Date().toISOString().slice(0, 13)}`,
         }).catch(() => {})
 
+        await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
         revalidatePath('/admin/products')
         revalidatePath(`/admin/products/${productId}`)
+        revalidatePath(`/admin/products/${productId}/edit`)
+        revalidatePath('/products')
 
         return { success: true, data: updatedProduct }
     } catch (error: any) {

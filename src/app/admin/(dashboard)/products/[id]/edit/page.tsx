@@ -21,7 +21,7 @@ export default async function ProductEditPage({ params }: ProductEditPageProps) 
     elevatorTypesResult,
     storeSettings,
   ] = await Promise.all([
-    getProductWithVariants(id),
+    getProductWithVariants(id, true),
     getApplications(),
     getCollections(),
     getElevatorTypes(),

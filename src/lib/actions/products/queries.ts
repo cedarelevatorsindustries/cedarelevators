@@ -191,7 +191,11 @@ export async function getProduct(id: string) {
 /**
  * Fetch product with variants and classifications
  */
-export async function getProductWithVariants(id: string) {
+export async function getProductWithVariants(id: string, bypassCache = false) {
+    if (bypassCache) {
+        return await getProductWithVariantsUncached(id)
+    }
+
     const cacheKey = CACHE_KEYS.PRODUCTS.DETAIL(id)
 
     return getCached(

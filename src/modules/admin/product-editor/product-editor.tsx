@@ -37,6 +37,67 @@ interface ProductEditorProps {
   hiddenPriceMessage?: string
 }
 
+function normalizeEditorImages(product: any) {
+  let rawImages: unknown = product?.images
+  if (typeof rawImages === "string") {
+    try {
+      rawImages = JSON.parse(rawImages)
+    } catch {
+      rawImages = []
+    }
+  }
+
+  const list = Array.isArray(rawImages)
+    ? rawImages
+        .map((img: any, index: number) => {
+          if (typeof img === "string" && img.trim()) {
+            return {
+              id: `img-${index}`,
+              url: img.trim(),
+              alt: product?.name || "Product image",
+              isPrimary: index === 0,
+              sort_order: index,
+            }
+          }
+          if (img && typeof img === "object" && (img.url || img.src)) {
+            return {
+              id: img.id || `img-${index}`,
+              url: String(img.url || img.src).trim(),
+              alt: img.alt || product?.name || "Product image",
+              isPrimary: Boolean(img.isPrimary ?? img.is_primary ?? index === 0),
+              public_id: img.public_id,
+              sort_order: img.sort_order ?? index,
+            }
+          }
+          return null
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x && x.url))
+    : []
+
+  const thumbUrl =
+    typeof product?.thumbnail_url === "string" && product.thumbnail_url.trim()
+      ? product.thumbnail_url.trim()
+      : typeof product?.thumbnail === "string" && product.thumbnail.trim()
+        ? product.thumbnail.trim()
+        : ""
+
+  if (thumbUrl && !list.some((img) => img.url === thumbUrl)) {
+    list.unshift({
+      id: "img-thumb",
+      url: thumbUrl,
+      alt: product?.name || "Product image",
+      isPrimary: true,
+      sort_order: 0,
+    })
+  }
+
+  if (list.length > 0 && !list.some((img) => img.isPrimary)) {
+    list[0].isPrimary = true
+  }
+
+  return list
+}
+
 function buildInitialFormData(mode: ProductEditorMode, product?: any): ProductEditorFormData {
   if (mode === "edit" && product) {
     return {
@@ -46,14 +107,7 @@ function buildInitialFormData(mode: ProductEditorMode, product?: any): ProductEd
         product.status === "active" || product.status === "archived"
           ? product.status
           : "draft",
-      images: (product.images || []).map((img: any, index: number) => ({
-        id: img.id || `img-${index}`,
-        url: img.url || "",
-        alt: img.alt || product.name || "Product image",
-        isPrimary: Boolean(img.isPrimary ?? img.is_primary ?? index === 0),
-        public_id: img.public_id,
-        sort_order: img.sort_order ?? index,
-      })),
+      images: normalizeEditorImages(product),
       thumbnail_url: product.thumbnail_url || undefined,
       description: product.description || "",
       attributes: Array.isArray(product.specifications)
