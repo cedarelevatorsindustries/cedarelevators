@@ -242,7 +242,7 @@ export function GeneralSettingsForm() {
                 <Label htmlFor="supportPhone">Support Phone</Label>
                 <Input
                   id="supportPhone"
-                  placeholder="+91 8220202757"
+                  placeholder="+91 7871731844"
                   value={formData.support_phone}
                   onChange={(e) => updateField("support_phone", e.target.value)}
                 />
@@ -255,7 +255,7 @@ export function GeneralSettingsForm() {
                 </Label>
                 <Input
                   id="secondaryPhone"
-                  placeholder="+91 90000 00000"
+                  placeholder="+04431622669"
                   value={formData.secondary_phone}
                   onChange={(e) => updateField("secondary_phone", e.target.value)}
                 />
@@ -265,7 +265,7 @@ export function GeneralSettingsForm() {
                 <Label htmlFor="whatsappNumber">WhatsApp Number</Label>
                 <Input
                   id="whatsappNumber"
-                  placeholder="+91 82202 02757"
+                  placeholder="+91 7871731844"
                   value={formData.whatsapp_number}
                   onChange={(e) => updateField("whatsapp_number", e.target.value)}
                 />
@@ -357,7 +357,7 @@ export function GeneralSettingsForm() {
                 <Label htmlFor="addressLine1">Address Line 1</Label>
                 <Input
                   id="addressLine1"
-                  placeholder="67/37, N Mada St, Padi"
+                  placeholder="20, Ground Floor, Vinayagar Koil Street"
                   value={formData.address_line1}
                   onChange={(e) => updateField("address_line1", e.target.value)}
                 />
@@ -367,7 +367,7 @@ export function GeneralSettingsForm() {
                 <Label htmlFor="addressLine2">Address Line 2</Label>
                 <Input
                   id="addressLine2"
-                  placeholder="D.S. Complex"
+                  placeholder="Kalaivanar Nagar, Padi"
                   value={formData.address_line2}
                   onChange={(e) => updateField("address_line2", e.target.value)}
                 />

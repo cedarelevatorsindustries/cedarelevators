@@ -6,7 +6,7 @@ import { getStoreSettings } from "@/lib/services/settings"
 
 export default function FooterLite() {
   const [contactEmail, setContactEmail] = useState<string>("contact@cedarelevators.in") // Fallback
-  const [contactPhone, setContactPhone] = useState<string>("+91 90037 90037") // Fallback
+  const [contactPhone, setContactPhone] = useState<string>("+91 7871731844") // Fallback
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {

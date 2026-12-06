@@ -80,7 +80,7 @@ export default function MobileSidebar({ isOpen, isLoggedIn, userName, onClose }:
                 </svg>
               </a>
               <a
-                href="https://wa.me/918220202757"
+                href="https://wa.me/917871731844"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Cedar Elevators on WhatsApp"

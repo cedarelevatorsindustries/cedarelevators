@@ -62,8 +62,8 @@ export default function GuestProfileMobile() {
                     <h3 className="font-bold text-gray-900 text-lg">Contact Sales Team</h3>
                 </div>
                 <div className="flex flex-col">
-                    <MenuItem icon={Phone} label="Call Sales" href="tel:+911234567890" bgColor="bg-gray-100" iconColor="text-gray-600" />
-                    <MenuItem icon={MessageCircle} label="WhatsApp Sales" href="https://wa.me/918220202757" bgColor="bg-gray-100" iconColor="text-gray-600" />
+                    <MenuItem icon={Phone} label="Call Sales" href="tel:+917871731844" bgColor="bg-gray-100" iconColor="text-gray-600" />
+                    <MenuItem icon={MessageCircle} label="WhatsApp Sales" href="https://wa.me/917871731844" bgColor="bg-gray-100" iconColor="text-gray-600" />
                 </div>
             </div>
 

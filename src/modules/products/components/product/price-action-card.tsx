@@ -130,7 +130,7 @@ export function PriceActionCard({
 
                     {/* Secondary Button: WhatsApp Inquiry */}
                     <a
-                        href={`https://wa.me/918220202757?text=${encodeURIComponent(
+                        href={`https://wa.me/917871731844?text=${encodeURIComponent(
                             `Hi Cedar Elevators, I am interested in inquiring about ${quantity} unit(s) of this product.`
                         )}`}
                         target="_blank"

@@ -12,12 +12,12 @@ interface FooterProps {
 }
 
 export default function Footer({ isAuthenticated = false }: FooterProps) {
-  const [contactPhone, setContactPhone] = useState<string>("+91 8220202757")
+  const [contactPhone, setContactPhone] = useState<string>("+91 7871731844")
   const [contactEmail, setContactEmail] = useState<string>("support@cedarelevators.in")
   const [socialMedia, setSocialMedia] = useState<Record<string, string> | null>(null)
   const [whatsappNumber, setWhatsappNumber] = useState<string | null>(null)
   const [address, setAddress] = useState({
-    line1: "67/37, N Mada St, Padi",
+    line1: "20, Ground Floor, Vinayagar Koil Street, Kalaivanar Nagar, Padi",
     line2: "Chennai - Tamil Nadu - 600050, India"
   })
 

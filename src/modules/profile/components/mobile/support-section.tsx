@@ -17,14 +17,14 @@ export default function SupportSection() {
       <MenuItem 
         icon={Phone} 
         label="Contact Sales" 
-        href="tel:+911234567890" 
+        href="tel:+917871731844" 
         bgColor="bg-green-100" 
         iconColor="text-green-600" 
       />
       <MenuItem 
         icon={MessageCircle} 
         label="WhatsApp Support" 
-        href="https://wa.me/918220202757" 
+        href="https://wa.me/917871731844" 
         bgColor="bg-green-100" 
         iconColor="text-green-600" 
       />

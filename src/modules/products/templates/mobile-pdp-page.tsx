@@ -645,7 +645,7 @@ export default function MobileProductDetailPage({
               {/* Phase 1 Action Buttons */}
               <div className="flex gap-2">
                 <a
-                  href={`https://wa.me/918220202757?text=${encodeURIComponent(
+                  href={`https://wa.me/917871731844?text=${encodeURIComponent(
                     `Hi Cedar Elevators, I am inquiring about product: ${product.title}`
                   )}`}
                   target="_blank"

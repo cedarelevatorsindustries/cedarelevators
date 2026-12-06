@@ -1,8 +1,10 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { QuoteItem } from '@/types/b2b/quote'
-import { Package, AlertTriangle, Plus, Trash2 } from 'lucide-react'
+import { Package, AlertTriangle, Plus, Trash2, Copy, Check } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
@@ -63,6 +65,22 @@ function getItemUnit(item: QuoteItem): string {
   return typeof unit === 'string' && unit.trim() ? unit.trim() : 'Unit'
 }
 
+function getNonRedundantSpecs(item: QuoteItem): Array<[string, unknown]> {
+  if (!item.specifications || typeof item.specifications !== 'object') return []
+  const variantNorm = (item.variant_title || '').trim().toLowerCase()
+  return Object.entries(item.specifications)
+    .filter(([k, v]) => {
+      if (k === 'is_manual' || k === 'unit') return false
+      if (v === null || v === undefined || String(v).trim() === '') return false
+      if (variantNorm) {
+        const valNorm = String(v).trim().toLowerCase()
+        if (valNorm === variantNorm || variantNorm.includes(valNorm)) return false
+      }
+      return true
+    })
+    .slice(0, 3)
+}
+
 export function QuoteItemsPricing({
   items,
   submittedQuantities = {},
@@ -84,12 +102,27 @@ export function QuoteItemsPricing({
   onAddManualItem,
   onRemoveManualItem,
 }: QuoteItemsPricingProps) {
+  const [copiedItemId, setCopiedItemId] = useState<string | null>(null)
   const taxSettingsMissing = !taxConfig
   const taxRateInvalid = taxEnabled && (!Number.isFinite(taxRate) || taxRate <= 0)
   const itemDiscountSum = calculatedTotals.items.reduce(
     (sum, i) => sum + (Number(i.discount_amount) || 0),
     0
   )
+
+  const handleCopySku = async (e: React.MouseEvent, sku: string, itemId: string) => {
+    e.stopPropagation()
+    try {
+      await navigator.clipboard.writeText(sku)
+      setCopiedItemId(itemId)
+      toast.success('SKU copied to clipboard', { description: sku })
+      setTimeout(() => {
+        setCopiedItemId((prev) => (prev === itemId ? null : prev))
+      }, 1800)
+    } catch {
+      toast.error('Failed to copy SKU')
+    }
+  }
 
   return (
     <section className="bg-white border border-[#EAE8E2] rounded-xl overflow-hidden">
@@ -118,40 +151,53 @@ export function QuoteItemsPricing({
 
       <div className="p-4 sm:p-5 space-y-6">
         {items.length > 0 ? (
-          <>
-            {/* Desktop Line Items Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-xs sm:text-[13px]">
-                <thead className="bg-[#FAF9F6] border-b border-[#EAE8E2] text-[11px] text-[#6B6760] uppercase tracking-wider">
-                  <tr>
-                    <th className="text-left px-3 py-2.5 font-medium">Item &amp; Details</th>
-                    <th className="text-center px-2.5 py-2.5 font-medium">Qty / Unit</th>
-                    <th className="text-right px-2.5 py-2.5 font-medium">Unit Price (₹)</th>
-                    <th className="text-right px-2.5 py-2.5 font-medium">Disc (%)</th>
-                    <th className="text-right px-3 py-2.5 font-medium">Line Total</th>
-                    {canEditPricing && <th className="w-9 px-1" />}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F0EDE6]">
-                  {items.map((item, idx) => {
-                    const calc = calculatedTotals.items[idx]
-                    const isManual = isManualLineItem(item)
-                    const itemUnit = getItemUnit(item)
-                    const origQty = submittedQuantities[item.id] ?? item.quantity
-                    const qtyModified = !isManual && origQty !== item.quantity
-                    const specsEntries =
-                      !isManual && item.specifications && typeof item.specifications === 'object'
-                        ? Object.entries(item.specifications)
-                          .filter(([k]) => k !== 'is_manual' && k !== 'unit')
-                          .slice(0, 3)
-                        : []
+          <div className="space-y-3">
+            {items.map((item, idx) => {
+              const calc = calculatedTotals.items[idx]
+              const isManual = isManualLineItem(item)
+              const itemUnit = getItemUnit(item)
+              const origQty = submittedQuantities[item.id] ?? item.quantity
+              const qtyModified = !isManual && origQty !== item.quantity
+              const sku = item.variant_sku || item.product_sku || ''
+              const isCopied = copiedItemId === item.id
+              const specsEntries = !isManual ? getNonRedundantSpecs(item) : []
+              const stockInfo =
+                !isManual && item.product_id && item.inventory_reference
+                  ? calculateStockStatus({
+                      trackInventory: item.inventory_reference.track_inventory,
+                      quantity: item.inventory_reference.quantity,
+                      lowStockThreshold: item.inventory_reference.low_stock_threshold,
+                    })
+                  : null
 
-                    return (
-                      <tr key={item.id} className="hover:bg-[#FAF9F6]/60 align-top">
-                        <td className="px-3 py-3">
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-[#EAE8E2] bg-white overflow-hidden transition-colors hover:border-[#DCD8CF]"
+                >
+                  {/* Row 1: Product Identity & Information */}
+                  <div className="p-3.5 sm:px-4 sm:py-3.5 flex items-start gap-3.5">
+                    {!isManual && (
+                      item.product_thumbnail ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={item.product_thumbnail}
+                          alt={item.product_name}
+                          className="w-12 h-12 rounded-lg border border-[#EAE8E2] object-cover shrink-0 bg-[#FAF9F6]"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-lg border border-[#EAE8E2] bg-[#FAF9F6] flex items-center justify-center shrink-0">
+                          <Package className="w-5 h-5 text-[#8E8B85]" />
+                        </div>
+                      )
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap min-w-0">
                           {isManual ? (
-                            <div className="space-y-1.5">
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-orange-50 text-[#C2410C] border border-orange-200/80">
+                            <>
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-orange-50 text-[#C2410C] border border-orange-200/80 shrink-0">
                                 Manual Item
                               </span>
                               {canEditPricing ? (
@@ -162,251 +208,103 @@ export function QuoteItemsPricing({
                                     onItemChange(item.id, 'product_name', e.target.value)
                                   }
                                   placeholder="Enter item or service description..."
-                                  className="w-full h-8 px-2.5 border border-[#EAE8E2] rounded-md text-xs text-[#171717] bg-white focus:outline-none focus:border-[#E85A24]"
+                                  className="w-full sm:w-80 h-8 px-2.5 border border-[#EAE8E2] rounded-md text-xs font-medium text-[#171717] bg-white focus:outline-none focus:border-[#E85A24]"
                                 />
                               ) : (
-                                <p className="font-medium text-[#171717]">{item.product_name}</p>
+                                <p className="text-sm font-semibold text-[#171717] truncate">
+                                  {item.product_name}
+                                </p>
                               )}
-                            </div>
+                            </>
                           ) : (
-                            <div className="flex items-start gap-2.5">
-                              {item.product_thumbnail ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={item.product_thumbnail}
-                                  alt={item.product_name}
-                                  className="w-9 h-9 rounded-md border border-[#EAE8E2] object-cover shrink-0"
-                                />
-                              ) : (
-                                <div className="w-9 h-9 rounded-md border border-[#EAE8E2] bg-[#FAF9F6] flex items-center justify-center shrink-0">
-                                  <Package className="w-4 h-4 text-[#8E8B85]" />
-                                </div>
+                            <>
+                              <p className="text-sm font-semibold text-[#171717] leading-snug">
+                                {item.product_name}
+                              </p>
+                              {item.variant_title && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#F4F3EF] text-[#3F3D39] border border-[#E5E2DA]">
+                                  {item.variant_title}
+                                </span>
                               )}
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <p className="font-medium text-[#171717]">{item.product_name}</p>
-                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#FAF9F6] text-[#6B6760] border border-[#EAE8E2]">
-                                    Catalogue
-                                  </span>
-                                </div>
-                                {item.variant_title && (
-                                  <p className="text-[11px] text-[#6B6760] mt-0.5">
-                                    Variant: {item.variant_title}
-                                  </p>
-                                )}
-                                {(item.variant_sku || item.product_sku) && (
-                                  <p className="text-[11px] font-mono text-[#77736D] mt-0.5">
-                                    SKU: {item.variant_sku || item.product_sku}
-                                  </p>
-                                )}
-                                {item.product_id && item.inventory_reference && (() => {
-                                  const stockInfo = calculateStockStatus({
-                                    trackInventory: item.inventory_reference.track_inventory,
-                                    quantity: item.inventory_reference.quantity,
-                                    lowStockThreshold: item.inventory_reference.low_stock_threshold,
-                                  })
-                                  return (
-                                    <div className="mt-1">
-                                      <span
-                                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10.5px] font-medium border tabular-nums ${stockInfo.badgeClassName}`}
-                                      >
-                                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${stockInfo.dotClassName}`} />
-                                        {stockInfo.isTracked
-                                          ? `${stockInfo.label} (${stockInfo.quantity})`
-                                          : stockInfo.label}
-                                      </span>
-                                    </div>
-                                  )
-                                })()}
-                                {item.product_id && item.inventory_reference === null && (
-                                  <p className="text-[10.5px] text-[#A09B94] italic mt-1">
-                                    Product record unavailable
-                                  </p>
-                                )}
-                                {specsEntries.length > 0 && (
-                                  <p className="text-[11px] text-[#77736D] mt-0.5">
-                                    {specsEntries.map(([k, v]) => `${k}: ${String(v)}`).join(' · ')}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] font-medium bg-[#FAF9F6] text-[#6B6760] border border-[#EAE8E2]">
+                                Catalogue
+                              </span>
+                            </>
                           )}
-                        </td>
+                        </div>
 
-                        <td className="px-2.5 py-3 text-center">
-                          <div className="inline-flex items-center gap-1.5">
-                            {canEditPricing ? (
-                              <input
-                                type="number"
-                                min={1}
-                                max={10000}
-                                value={item.quantity}
-                                onChange={(e) =>
-                                  onItemChange(
-                                    item.id,
-                                    'quantity',
-                                    Math.min(10000, Math.max(1, Number(e.target.value) || 1))
-                                  )
-                                }
-                                className="w-14 h-8 px-1.5 text-center border border-[#EAE8E2] rounded-md text-xs tabular-nums bg-white focus:outline-none focus:border-[#E85A24]"
-                              />
-                            ) : (
-                              <span className="font-medium tabular-nums">{item.quantity}</span>
-                            )}
-
-                            {isManual && canEditPricing ? (
-                              <input
-                                type="text"
-                                value={itemUnit}
-                                onChange={(e) => onItemChange(item.id, 'unit', e.target.value)}
-                                placeholder="Unit"
-                                className="w-16 h-8 px-2 border border-[#EAE8E2] rounded-md text-xs bg-white focus:outline-none focus:border-[#E85A24]"
-                              />
-                            ) : (
-                              <span className="text-[11px] text-[#77736D]">{itemUnit}</span>
-                            )}
-                          </div>
-                          {qtyModified && (
-                            <p className="text-[10px] text-amber-700 mt-1 whitespace-nowrap">
-                              Requested: {origQty}
-                            </p>
-                          )}
-                        </td>
-
-                        <td className="px-2.5 py-3 text-right">
-                          {canEditPricing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              step="0.01"
-                              value={item.unit_price ?? ''}
-                              onChange={(e) =>
-                                onItemChange(
-                                  item.id,
-                                  'unit_price',
-                                  Math.max(0, Number(e.target.value) || 0)
-                                )
-                              }
-                              className="w-28 h-8 px-2.5 text-right border border-[#EAE8E2] focus:border-[#E85A24] rounded-md text-xs tabular-nums bg-white outline-none"
-                              placeholder="0.00"
-                            />
-                          ) : (
-                            <span className="font-medium text-[#171717] tabular-nums">
-                              {item.unit_price ? formatINR(item.unit_price) : 'Not priced'}
-                            </span>
-                          )}
-                        </td>
-
-                        <td className="px-2.5 py-3 text-right">
-                          {canEditPricing ? (
-                            <input
-                              type="number"
-                              min={0}
-                              max={100}
-                              step="0.5"
-                              value={item.discount_percentage ?? 0}
-                              onChange={(e) =>
-                                onItemChange(
-                                  item.id,
-                                  'discount_percentage',
-                                  Math.min(100, Math.max(0, Number(e.target.value) || 0))
-                                )
-                              }
-                              className="w-16 h-8 px-2 text-right border border-[#EAE8E2] rounded-md text-xs tabular-nums bg-white focus:outline-none focus:border-[#E85A24]"
-                            />
-                          ) : (
-                            <span className="tabular-nums">{item.discount_percentage || 0}%</span>
-                          )}
-                        </td>
-
-                        <td className="px-3 py-3 text-right font-medium text-[#171717] tabular-nums whitespace-nowrap">
-                          {calc && calc.net_amount > 0 ? formatINR(calc.net_amount) : '-'}
-                        </td>
-
-                        {canEditPricing && (
-                          <td className="px-1 py-3 text-right">
-                            {isManual && (
-                              <button
-                                type="button"
-                                onClick={() => onRemoveManualItem(item.id)}
-                                title="Remove manual line item"
-                                aria-label="Remove manual line item"
-                                className="p-1.5 rounded-md text-[#8E8B85] hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
-                          </td>
-                        )}
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile Pricing Cards */}
-            <div className="md:hidden space-y-3">
-              {items.map((item, idx) => {
-                const calc = calculatedTotals.items[idx]
-                const isManual = isManualLineItem(item)
-                const itemUnit = getItemUnit(item)
-                const origQty = submittedQuantities[item.id] ?? item.quantity
-                const qtyModified = !isManual && origQty !== item.quantity
-
-                return (
-                  <div
-                    key={item.id}
-                    className="rounded-lg border border-[#EAE8E2] bg-[#FAF9F6]/40 p-3.5 space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-2.5">
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <span
-                          className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium border ${isManual
-                              ? 'bg-orange-50 text-[#C2410C] border-orange-200/80'
-                              : 'bg-white text-[#6B6760] border-[#EAE8E2]'
-                            }`}
-                        >
-                          {isManual ? 'Manual Item' : 'Catalogue'}
-                        </span>
-                        {isManual && canEditPricing ? (
-                          <input
-                            type="text"
-                            value={item.product_name}
-                            onChange={(e) =>
-                              onItemChange(item.id, 'product_name', e.target.value)
-                            }
-                            placeholder="Item description..."
-                            className="w-full h-8 px-2.5 border border-[#EAE8E2] rounded-md text-xs bg-white"
-                          />
-                        ) : (
-                          <p className="text-xs font-medium text-[#171717]">
-                            {item.product_name}
-                          </p>
-                        )}
-                        {(item.variant_sku || item.product_sku) && (
-                          <p className="text-[11px] font-mono text-[#77736D]">
-                            SKU: {item.variant_sku || item.product_sku}
-                          </p>
+                        {isManual && canEditPricing && (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveManualItem(item.id)}
+                            title="Remove manual line item"
+                            aria-label="Remove manual line item"
+                            className="p-1.5 rounded-md text-[#8E8B85] hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         )}
                       </div>
 
-                      {isManual && canEditPricing && (
-                        <button
-                          type="button"
-                          onClick={() => onRemoveManualItem(item.id)}
-                          className="p-1.5 rounded-md text-red-600 hover:bg-red-50 shrink-0"
-                          aria-label="Remove item"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                      {/* Secondary Metadata: SKU with Copy + Stock Status + Non-redundant Specs */}
+                      {!isManual && (sku || stockInfo || item.inventory_reference === null || specsEntries.length > 0) && (
+                        <div className="mt-1.5 flex items-center gap-x-3 gap-y-1.5 flex-wrap">
+                          {sku && (
+                            <div className="inline-flex items-center gap-1.5 text-xs text-[#6B6760]">
+                              <span className="font-mono text-[11.5px]">SKU: {sku}</span>
+                              <button
+                                type="button"
+                                onClick={(e) => handleCopySku(e, sku, item.id)}
+                                title={isCopied ? 'Copied!' : 'Copy SKU'}
+                                aria-label={`Copy SKU ${sku}`}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-medium text-[#6B6760] hover:text-[#171717] hover:bg-[#F4F3EF] transition-colors cursor-pointer"
+                              >
+                                {isCopied ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-emerald-600" />
+                                    <span className="text-emerald-700">Copied</span>
+                                  </>
+                                ) : (
+                                  <Copy className="w-3 h-3" />
+                                )}
+                              </button>
+                            </div>
+                          )}
+
+                          {stockInfo && (
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border tabular-nums ${stockInfo.badgeClassName}`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${stockInfo.dotClassName}`} />
+                              {stockInfo.isTracked
+                                ? `${stockInfo.label} (${stockInfo.quantity})`
+                                : stockInfo.label}
+                            </span>
+                          )}
+
+                          {item.product_id && item.inventory_reference === null && (
+                            <span className="text-[11px] text-[#A09B94] italic">
+                              Product record unavailable
+                            </span>
+                          )}
+
+                          {specsEntries.length > 0 && (
+                            <span className="text-[11px] text-[#77736D]">
+                              {specsEntries.map(([k, v]) => `${k}: ${String(v)}`).join(' · ')}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
+                  </div>
 
-                    <div className="grid grid-cols-3 gap-2 text-xs">
-                      <div>
-                        <label className="block text-[11px] text-[#77736D] mb-1">
-                          Qty ({itemUnit})
+                  {/* Row 2: Commercial Details (5 aligned columns) */}
+                  <div className="px-3.5 sm:px-4 py-2.5 bg-[#FAF9F6]/70 border-t border-[#F0EDE6]">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-12 gap-3 items-end">
+                      {/* 1. Quantity */}
+                      <div className="md:col-span-2">
+                        <label className="block text-[10.5px] font-medium uppercase tracking-wider text-[#77736D] mb-1">
+                          Quantity
                         </label>
                         {canEditPricing ? (
                           <input
@@ -421,78 +319,121 @@ export function QuoteItemsPricing({
                                 Math.min(10000, Math.max(1, Number(e.target.value) || 1))
                               )
                             }
-                            className="w-full h-8 px-2 border border-[#EAE8E2] rounded-md text-xs tabular-nums bg-white"
+                            className="w-full h-8 px-2.5 border border-[#EAE8E2] rounded-md text-xs font-medium text-[#171717] tabular-nums bg-white focus:outline-none focus:border-[#E85A24]"
                           />
                         ) : (
-                          <p className="font-medium text-[#171717]">{item.quantity}</p>
+                          <div className="h-8 flex items-center text-xs font-medium text-[#171717] tabular-nums">
+                            {item.quantity}
+                          </div>
                         )}
                         {qtyModified && (
-                          <p className="text-[10px] text-amber-700 mt-0.5">Req: {origQty}</p>
-                        )}
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] text-[#77736D] mb-1">Unit (₹)</label>
-                        {canEditPricing ? (
-                          <input
-                            type="number"
-                            min={0}
-                            step="0.01"
-                            value={item.unit_price ?? ''}
-                            onChange={(e) =>
-                              onItemChange(
-                                item.id,
-                                'unit_price',
-                                Math.max(0, Number(e.target.value) || 0)
-                              )
-                            }
-                            placeholder="0.00"
-                            className="w-full h-8 px-2 border border-[#EAE8E2] rounded-md text-xs tabular-nums bg-white"
-                          />
-                        ) : (
-                          <p className="font-medium text-[#171717]">
-                            {item.unit_price ? formatINR(item.unit_price) : '-'}
+                          <p className="text-[10px] text-amber-700 mt-0.5 whitespace-nowrap">
+                            Requested: {origQty}
                           </p>
                         )}
                       </div>
 
-                      <div>
-                        <label className="block text-[11px] text-[#77736D] mb-1">Disc (%)</label>
-                        {canEditPricing ? (
+                      {/* 2. Unit */}
+                      <div className="md:col-span-2">
+                        <label className="block text-[10.5px] font-medium uppercase tracking-wider text-[#77736D] mb-1">
+                          Unit
+                        </label>
+                        {isManual && canEditPricing ? (
                           <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            step="0.5"
-                            value={item.discount_percentage ?? 0}
-                            onChange={(e) =>
-                              onItemChange(
-                                item.id,
-                                'discount_percentage',
-                                Math.min(100, Math.max(0, Number(e.target.value) || 0))
-                              )
-                            }
-                            className="w-full h-8 px-2 border border-[#EAE8E2] rounded-md text-xs tabular-nums bg-white"
+                            type="text"
+                            value={itemUnit}
+                            onChange={(e) => onItemChange(item.id, 'unit', e.target.value)}
+                            placeholder="Unit"
+                            className="w-full h-8 px-2.5 border border-[#EAE8E2] rounded-md text-xs text-[#171717] bg-white focus:outline-none focus:border-[#E85A24]"
                           />
                         ) : (
-                          <p className="font-medium text-[#171717]">
+                          <div className="h-8 flex items-center text-xs text-[#57534E] font-medium">
+                            {itemUnit}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 3. Unit Price (₹) */}
+                      <div className="md:col-span-3">
+                        <label className="block text-[10.5px] font-medium uppercase tracking-wider text-[#77736D] mb-1">
+                          Unit Price (₹)
+                        </label>
+                        {canEditPricing ? (
+                          <div className="relative">
+                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-[#8E8B85] pointer-events-none">
+                              ₹
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              step="0.01"
+                              value={item.unit_price ?? ''}
+                              onChange={(e) =>
+                                onItemChange(
+                                  item.id,
+                                  'unit_price',
+                                  Math.max(0, Number(e.target.value) || 0)
+                                )
+                              }
+                              className="w-full h-8 pl-6 pr-2.5 text-right border border-[#EAE8E2] focus:border-[#E85A24] rounded-md text-xs font-medium text-[#171717] tabular-nums bg-white outline-none"
+                              placeholder="0.00"
+                            />
+                          </div>
+                        ) : (
+                          <div className="h-8 flex items-center text-xs font-medium text-[#171717] tabular-nums">
+                            {item.unit_price ? formatINR(item.unit_price) : 'Not priced'}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 4. Discount (%) */}
+                      <div className="md:col-span-2">
+                        <label className="block text-[10.5px] font-medium uppercase tracking-wider text-[#77736D] mb-1">
+                          Discount (%)
+                        </label>
+                        {canEditPricing ? (
+                          <div className="relative">
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step="0.5"
+                              value={item.discount_percentage ?? 0}
+                              onChange={(e) =>
+                                onItemChange(
+                                  item.id,
+                                  'discount_percentage',
+                                  Math.min(100, Math.max(0, Number(e.target.value) || 0))
+                                )
+                              }
+                              className="w-full h-8 pl-2.5 pr-6 text-right border border-[#EAE8E2] rounded-md text-xs font-medium text-[#171717] tabular-nums bg-white focus:outline-none focus:border-[#E85A24]"
+                            />
+                            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[#8E8B85] pointer-events-none">
+                              %
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="h-8 flex items-center text-xs font-medium text-[#171717] tabular-nums">
                             {item.discount_percentage || 0}%
-                          </p>
+                          </div>
                         )}
                       </div>
-                    </div>
 
-                    <div className="flex items-center justify-between pt-2 border-t border-[#EAE8E2] text-xs">
-                      <span className="text-[#6B6760]">Line Total</span>
-                      <span className="font-semibold text-[#171717] tabular-nums">
-                        {calc && calc.net_amount > 0 ? formatINR(calc.net_amount) : '-'}
-                      </span>
+                      {/* 5. Line Total */}
+                      <div className="col-span-2 sm:col-span-3 md:col-span-3 text-right">
+                        <label className="block text-[10.5px] font-medium uppercase tracking-wider text-[#77736D] mb-1">
+                          Line Total
+                        </label>
+                        <div className="h-8 flex items-center justify-end text-sm font-semibold text-[#171717] tabular-nums whitespace-nowrap">
+                          {calc && calc.net_amount > 0 ? formatINR(calc.net_amount) : '-'}
+                        </div>
+                      </div>
                     </div>
                   </div>
-                )
-              })}
-            </div>
-          </>
+                </div>
+              )
+            })}
+          </div>
         ) : (
           <div className="bg-[#FAF9F6] border border-[#EAE8E2] rounded-xl p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">

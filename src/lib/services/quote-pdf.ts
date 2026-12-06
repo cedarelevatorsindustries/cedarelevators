@@ -132,6 +132,8 @@ interface GeistFontCache {
   light?: string
   regular?: string
   medium?: string
+  semibold?: string
+  bold?: string
 }
 
 let cachedGeistFonts: GeistFontCache | null = null
@@ -154,6 +156,8 @@ function loadGeistFontsBase64(): GeistFontCache {
     light: readFont('Geist-Light.ttf'),
     regular: readFont('Geist-Regular.ttf'),
     medium: readFont('Geist-Medium.ttf'),
+    semibold: readFont('Geist-SemiBold.ttf'),
+    bold: readFont('Geist-Bold.ttf'),
   }
   return cachedGeistFonts
 }
@@ -163,6 +167,8 @@ function registerGeistFonts(doc: jsPDF): {
   light: string
   regular: string
   medium: string
+  semibold: string
+  bold: string
 } {
   const fonts = loadGeistFontsBase64()
   const fallback = 'helvetica'
@@ -180,6 +186,8 @@ function registerGeistFonts(doc: jsPDF): {
 
   const regular = register('Geist-Regular.ttf', 'Geist', fonts.regular)
   const medium = register('Geist-Medium.ttf', 'GeistMedium', fonts.medium)
+  const semibold = register('Geist-SemiBold.ttf', 'GeistSemiBold', fonts.semibold)
+  const bold = register('Geist-Bold.ttf', 'GeistBold', fonts.bold)
   const light = register('Geist-Light.ttf', 'GeistLight', fonts.light)
   const extralight = register('Geist-UltraLight.ttf', 'GeistExtraLight', fonts.extralight)
 
@@ -188,6 +196,8 @@ function registerGeistFonts(doc: jsPDF): {
     light: light !== fallback ? light : regular,
     regular,
     medium: medium !== fallback ? medium : regular,
+    semibold: semibold !== fallback ? semibold : medium !== fallback ? medium : regular,
+    bold: bold !== fallback ? bold : semibold !== fallback ? semibold : regular,
   }
 }
 
@@ -206,26 +216,6 @@ function formatSpecSummary(specs?: Record<string, any> | null): string {
     .slice(0, 4)
     .map(([k, v]) => `${k}: ${String(v)}`)
   return entries.join(' · ')
-}
-
-function resolveStatusBadge(data: QuotePdfPayload): {
-  label: string
-  isAccent: boolean
-} {
-  if (data.isDraft) {
-    return { label: 'DRAFT', isAccent: true }
-  }
-  const raw = (data.status || '').toLowerCase().trim()
-  if (raw === 'converted' || raw === 'accepted') {
-    return { label: 'ACCEPTED', isAccent: false }
-  }
-  if (raw === 'expired') {
-    return { label: 'EXPIRED', isAccent: true }
-  }
-  if (raw === 'rejected') {
-    return { label: 'REJECTED', isAccent: true }
-  }
-  return { label: 'SENT', isAccent: false }
 }
 
 function parseStructuredTerms(
@@ -253,21 +243,15 @@ function parseStructuredTerms(
 function drawSectionHeading(
   doc: jsPDF,
   fonts: ReturnType<typeof registerGeistFonts>,
-  sectionNum: string,
   title: string,
   x: number,
   y: number,
-  cedarOrange: [number, number, number],
   charcoal: [number, number, number]
 ): void {
-  doc.setFont(fonts.medium, 'normal')
-  doc.setFontSize(8.5)
-  doc.setTextColor(...cedarOrange)
-  doc.text(sectionNum, x, y)
-
-  const numWidth = doc.getTextWidth(sectionNum)
+  doc.setFont(fonts.bold, 'normal')
+  doc.setFontSize(9.5)
   doc.setTextColor(...charcoal)
-  doc.text(` - ${title}`, x + numWidth, y)
+  doc.text(title, x, y)
 }
 
 /**
@@ -303,10 +287,11 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   // -------------------------------------------------------------------------
   // A. DOCUMENT HEADER (Official Letterpad Heading)
   // -------------------------------------------------------------------------
-  const headerTopY = 12
+  const headerTopY = 11
   const letterpadBlue: [number, number, number] = [10, 114, 214] // #0A72D6
   const logoData = loadCedarLogoBase64()
 
+  const headerTitle = 'CEDAR ELEVATORS INDUSTRIES'
   const headerLines = [
     '20, GROUND FLOOR,',
     'VINAYAGAR KOIL STREET KALAIVANAR NAGAR',
@@ -316,78 +301,82 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
     '+91 7871731844, +04431622669',
   ]
 
-  const titleHeight = 5.5
-  const linesHeight = headerLines.length * 4.1
-  const rightBlockHeight = titleHeight + 2.5 + linesHeight
-  const logoWidth = 54
-  const logoHeight = 29.7
-  const headerContentHeight = Math.max(logoHeight, rightBlockHeight)
-
-  // Left side: Cedar logo vertically centered
-  if (logoData) {
-    const logoY = headerTopY + (headerContentHeight - logoHeight) / 2
-    doc.addImage(logoData, 'PNG', margin - 2, logoY, logoWidth, logoHeight)
+  // Measure widest line in right block so it sits cleanly at the far right
+  doc.setFont(fonts.bold, 'normal')
+  doc.setFontSize(11.5)
+  let maxRightBlockW = doc.getTextWidth(headerTitle)
+  doc.setFont(fonts.regular, 'normal')
+  doc.setFontSize(8.1)
+  for (const line of headerLines) {
+    maxRightBlockW = Math.max(maxRightBlockW, doc.getTextWidth(line))
   }
 
+  const lineSpacing = 4.7
+  const titleGap = 6.5
+  const rightBlockHeight = 4.5 + titleGap + (headerLines.length - 1) * lineSpacing + 2
+  const logoWidth = 56
+  const logoHeight = 30.8
+  const logoY = headerTopY - 5
+
+  // Left side: Cedar logo moved upwards & flush to far left
+  let leftBottomY = logoY + 8
+  if (logoData) {
+    doc.addImage(logoData, 'PNG', margin - 7, logoY, logoWidth, logoHeight)
+    leftBottomY = logoY + logoHeight
+  }
+
+  // Right side: Company heading & letterpad address/GSTIN/phone aligned to far right
+  const rightTextX = pageWidth - margin - maxRightBlockW
+  const dividerX = rightTextX - 7
+
   // Vertical blue divider line
-  const dividerX = margin + 68
   doc.setDrawColor(...letterpadBlue)
   doc.setLineWidth(0.55)
-  doc.line(dividerX, headerTopY + 1, dividerX, headerTopY + headerContentHeight - 1)
+  doc.line(dividerX, headerTopY + 1, dividerX, headerTopY + rightBlockHeight)
 
-  // Right side: Company heading & letterpad address/GSTIN/phone
-  const rightTextX = dividerX + 9
   let textY = headerTopY + 4.5
 
-  doc.setFont(fonts.medium, 'normal')
+  doc.setFont(fonts.bold, 'normal')
   doc.setFontSize(11.5)
   doc.setTextColor(...letterpadBlue)
-  doc.text('CEDAR ELEVATORS INDUSTRIES', rightTextX, textY)
+  doc.text(headerTitle, rightTextX, textY)
 
-  textY += 5.8
+  textY += titleGap
   doc.setFont(fonts.regular, 'normal')
   doc.setFontSize(8.1)
   doc.setTextColor(...charcoal)
   headerLines.forEach((line) => {
     doc.text(line, rightTextX, textY)
-    textY += 4.1
+    textY += lineSpacing
   })
 
-  // Solid black bottom border under the letterpad header
-  let y = headerTopY + headerContentHeight + 3.5
-  doc.setDrawColor(...charcoal)
-  doc.setLineWidth(0.6)
-  doc.line(margin, y, pageWidth - margin, y)
-
-  // Document title & status badge row below letterpad
-  y += 7
+  // Position divider line below header, and place QUOTATION + DRAFT close to the line
+  let y = Math.max(leftBottomY + 10, headerTopY + rightBlockHeight + 4.5)
+  const quotationY = y - 3.5
   doc.setFont(fonts.medium, 'normal')
-  doc.setFontSize(14.5)
+  doc.setFontSize(16.5)
   doc.setTextColor(...cedarBlue)
-  doc.text('QUOTATION', margin, y)
+  doc.text('QUOTATION', margin, quotationY)
 
-  const badge = resolveStatusBadge(data)
-  doc.setFont(fonts.medium, 'normal')
-  doc.setFontSize(7)
-  const badgeTextW = doc.getTextWidth(badge.label)
-  const badgeW = badgeTextW + 7
-  const badgeH = 5.2
-  const badgeX = pageWidth - margin - badgeW
-  const badgeY = y - 4.2
+  if (data.isDraft) {
+    const quotationW = doc.getTextWidth('QUOTATION')
+    doc.setFont(fonts.medium, 'normal')
+    doc.setFontSize(7)
+    const draftText = 'DRAFT'
+    const badgeW = doc.getTextWidth(draftText) + 7
+    const badgeH = 5.2
+    const badgeX = margin + quotationW + 4
+    const badgeY = quotationY - 4.7
 
-  if (badge.isAccent) {
     doc.setFillColor(...subtleOrangeBg)
     doc.setDrawColor(...cedarOrange)
-  } else {
-    doc.setFillColor(...subtleBlueBg)
-    doc.setDrawColor(...cedarBlue)
+    doc.setLineWidth(0.25)
+    doc.rect(badgeX, badgeY, badgeW, badgeH, 'FD')
+    doc.setTextColor(...orangeDark)
+    doc.text(draftText, badgeX + badgeW / 2, badgeY + 3.6, { align: 'center' })
   }
-  doc.setLineWidth(0.25)
-  doc.rect(badgeX, badgeY, badgeW, badgeH, 'FD')
-  doc.setTextColor(...(badge.isAccent ? orangeDark : cedarBlue))
-  doc.text(badge.label, badgeX + badgeW / 2, badgeY + 3.6, { align: 'center' })
 
-  y += 3.5
+  // Subtle divider below header
   doc.setDrawColor(...borderColor)
   doc.setLineWidth(0.25)
   doc.line(margin, y, pageWidth - margin, y)
@@ -399,9 +388,9 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   const rightColX = margin + contentWidth * 0.56
   const leftColWidth = rightColX - margin - 10
 
-  doc.setFont(fonts.medium, 'normal')
-  doc.setFontSize(7.2)
-  doc.setTextColor(...secondaryText)
+  doc.setFont(fonts.semibold, 'normal')
+  doc.setFontSize(8.2)
+  doc.setTextColor(...charcoal)
   doc.text('PREPARED FOR', margin, y)
   doc.text('QUOTATION DETAILS', rightColX, y)
 
@@ -473,16 +462,14 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   y = Math.max(custY, detailsY) + 7
 
   // -------------------------------------------------------------------------
-  // C. 01 - PRODUCT & PRICE DETAILS
+  // C. PRODUCT & PRICE DETAILS
   // -------------------------------------------------------------------------
   drawSectionHeading(
     doc,
     fonts,
-    '01',
     'PRODUCT & PRICE DETAILS',
     margin,
     y,
-    cedarOrange,
     charcoal
   )
   y += 4.2
@@ -727,11 +714,9 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
     drawSectionHeading(
       doc,
       fonts,
-      '02',
       'COMMERCIAL TERMS',
       margin,
       cursorY,
-      cedarOrange,
       charcoal
     )
     cursorY += 6
@@ -796,29 +781,29 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   )
 
   // -------------------------------------------------------------------------
-  // G. FOOTER (Company name on left, page number on right)
+  // G. FOOTER (Full-width blue bar with company name on left, page number on right)
   // -------------------------------------------------------------------------
   const totalPages = doc.getNumberOfPages()
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p)
-    const dividerY = pageHeight - 13
-    const footerY = pageHeight - 8
+    const barHeight = 10
+    const barY = pageHeight - barHeight
+    const footerY = pageHeight - 3.8
 
-    // Divider line
-    doc.setDrawColor(...borderColor)
-    doc.setLineWidth(0.25)
-    doc.line(margin, dividerY, pageWidth - margin, dividerY)
+    // Full-width blue footer bar
+    doc.setFillColor(...letterpadBlue)
+    doc.rect(0, barY, pageWidth, barHeight, 'F')
 
-    // Company name on left
-    doc.setFont(fonts.regular, 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(...secondaryText)
-    doc.text(companyName, margin, footerY)
-
-    // Page number on right
+    // Company name on left in white
     doc.setFont(fonts.medium, 'normal')
     doc.setFontSize(7.5)
-    doc.setTextColor(...charcoal)
+    doc.setTextColor(255, 255, 255)
+    doc.text(companyName, margin, footerY)
+
+    // Page number on right in white
+    doc.setFont(fonts.medium, 'normal')
+    doc.setFontSize(7.5)
+    doc.setTextColor(255, 255, 255)
     doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, footerY, {
       align: 'right',
     })

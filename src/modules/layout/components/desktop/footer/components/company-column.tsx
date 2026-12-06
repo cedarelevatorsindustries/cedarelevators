@@ -7,10 +7,10 @@ import LocalizedClientLink from "@components/ui/localized-client-link"
 import { getStoreSettings } from "@/lib/services/settings"
 
 export function CompanyColumn() {
-  const [contactPhone, setContactPhone] = useState<string>("8220202757") // Fallback
+  const [contactPhone, setContactPhone] = useState<string>("+91 7871731844") // Fallback
   const [contactEmail, setContactEmail] = useState<string>("contact@cedarelevators.in") // Fallback
   const [address, setAddress] = useState({
-    line1: "67/37 North Mada Street, Padi,",
+    line1: "20, Ground Floor, Vinayagar Koil Street, Kalaivanar Nagar, Padi,",
     line2: "Chennai - 600050, Tamil Nadu, India"
   })
   const [isLoading, setIsLoading] = useState(true)

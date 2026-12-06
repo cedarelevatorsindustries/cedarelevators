@@ -21,7 +21,7 @@ export function generateOrganizationSchema(): Organization {
     description: "B2B elevator components catalogue and quotation platform offering quality elevator components and spare parts.",
     address: {
       '@type': 'PostalAddress',
-      streetAddress: '67/37 North Mada Street, Padi',
+      streetAddress: '20, Ground Floor, Vinayagar Koil Street, Kalaivanar Nagar, Padi',
       addressCountry: 'IN',
       addressLocality: 'Chennai',
       addressRegion: 'Tamil Nadu',
@@ -29,7 +29,7 @@ export function generateOrganizationSchema(): Organization {
     },
     contactPoint: {
       '@type': 'ContactPoint',
-      telephone: '+91 8220202757',
+      telephone: '+91 7871731844',
       contactType: 'customer service',
       email: 'support@cedarelevators.in',
     },
