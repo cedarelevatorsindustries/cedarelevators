@@ -212,7 +212,7 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             {/* Copyright Notice */}
             <div className="text-sm text-gray-700">
-              © 2026 Cedar Elevators Industries. All Rights Reserved.
+              © {new Date().getFullYear()} Cedar Elevators Industries. All Rights Reserved.
             </div>
 
             {/* Right: Back to Top + Credit */}

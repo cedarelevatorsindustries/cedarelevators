@@ -3,13 +3,14 @@
 import { useEffect } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { Building2, FolderTree, Layers, PanelsTopLeft } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export const CATALOGUE_NAV_ITEMS = [
-  { title: "Applications", href: "/admin/applications" },
-  { title: "Elevator Types", href: "/admin/elevator-types" },
-  { title: "Collections", href: "/admin/collections" },
-  { title: "Categories", href: "/admin/categories" },
+  { title: "Categories", href: "/admin/categories", icon: FolderTree },
+  { title: "Applications", href: "/admin/applications", icon: PanelsTopLeft },
+  { title: "Elevator Types", href: "/admin/elevator-types", icon: Building2 },
+  { title: "Collections", href: "/admin/collections", icon: Layers },
 ] as const
 
 export const LAST_CATALOGUE_ROUTE_KEY = "cedar_last_catalogue_route"
@@ -53,13 +54,14 @@ export function AdminMobileCatalogueTabs({
     >
       {CATALOGUE_NAV_ITEMS.map((item) => {
         const active = pathname.startsWith(item.href)
+        const Icon = item.icon
         return (
           <Link
             key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex-1 justify-center text-center !px-2 sm:!px-3 !py-1.5 !text-[11px] sm:!text-xs",
+              "flex-1 justify-center text-center inline-flex items-center gap-1 !px-2 sm:!px-3 !py-1.5 !text-[11px] sm:!text-xs",
               isScrolled
                 ? cn(
                     "cedar-admin-sticky-tab",
@@ -72,6 +74,7 @@ export function AdminMobileCatalogueTabs({
                   )
             )}
           >
+            <Icon className="h-3.5 w-3.5 shrink-0" />
             <span>{item.title}</span>
           </Link>
         )

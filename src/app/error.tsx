@@ -16,7 +16,7 @@ export default function Error({
   }, [error])
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8f7f6]">
+    <div data-error-page="true" className="fixed inset-0 z-[9999] min-h-screen overflow-y-auto flex flex-col bg-[#f8f7f6]">
       {/* Main Content */}
       <main className="flex-1 flex flex-col items-center justify-center px-4 md:px-10 lg:px-40 py-10 w-full">
         <div className="w-full max-w-[960px] flex flex-col gap-10">
@@ -74,31 +74,6 @@ export default function Error({
           </div>
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="w-full bg-white border-t border-[#e6dbd1] mt-auto">
-        <div className="px-4 md:px-10 lg:px-40 flex justify-center py-8">
-          <div className="flex flex-col gap-6 max-w-[960px] w-full text-center">
-            <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
-              <Link href="/privacy" className="text-[#897961] hover:text-orange-500 transition-colors text-sm font-medium">
-                Privacy Policy
-              </Link>
-              <Link href="/terms" className="text-[#897961] hover:text-orange-500 transition-colors text-sm font-medium">
-                Terms of Service
-              </Link>
-              <Link href="/contact" className="text-[#897961] hover:text-orange-500 transition-colors text-sm font-medium">
-                Support
-              </Link>
-              <Link href="/sitemap" className="text-[#897961] hover:text-orange-500 transition-colors text-sm font-medium">
-                Sitemap
-              </Link>
-            </div>
-            <p className="text-[#6e6150] text-sm">
-              © 2024 Cedar Elevators Industries. All rights reserved.
-            </p>
-          </div>
-        </div>
-      </footer>
     </div>
   )
 }

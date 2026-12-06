@@ -34,11 +34,24 @@ export async function getCollections(filters?: CollectionFilters) {
         let query = supabase
             .from('collections')
             .select('*', { count: 'exact' })
-            .order('display_order', { ascending: true })
-            .order('title', { ascending: true })
+
+        const sortBy = filters?.sortBy || 'display_order'
+        const ascending = (filters?.sortOrder || 'asc') === 'asc'
+
+        if (sortBy === 'title') {
+            query = query.order('title', { ascending })
+        } else if (sortBy === 'updated_at') {
+            query = query.order('updated_at', { ascending })
+        } else {
+            query = query
+                .order('display_order', { ascending })
+                .order('title', { ascending: true })
+        }
 
         // Apply filters
-        if (filters?.is_active !== undefined) {
+        if (filters?.status) {
+            query = query.eq('status', filters.status)
+        } else if (filters?.is_active !== undefined) {
             query = query.eq('is_active', filters.is_active)
         }
 
@@ -66,20 +79,36 @@ export async function getCollections(filters?: CollectionFilters) {
 
         if (error) throw error
 
-        // Get product counts for each collection
-        const collectionsWithCounts = await Promise.all(
-            (data || []).map(async (collection) => {
-                const { count } = await supabase
-                    .from('product_collections')
-                    .select('*', { count: 'exact', head: true })
-                    .eq('collection_id', collection.id)
+        // Batch fetch product counts and preview thumbnails (eliminates N+1 queries)
+        const collectionIds = (data || []).map((c) => c.id)
+        const { data: collectionProducts } = collectionIds.length > 0
+            ? await supabase
+                .from('product_collections')
+                .select('collection_id, position, product:products(thumbnail_url)')
+                .in('collection_id', collectionIds)
+                .order('position', { ascending: true })
+            : { data: [] as any[] }
 
-                return {
-                    ...collection,
-                    product_count: count || 0
+        const countsByCollection: Record<string, number> = {}
+        const previewsByCollection: Record<string, string[]> = {}
+
+        for (const row of collectionProducts || []) {
+            const cid = row.collection_id
+            countsByCollection[cid] = (countsByCollection[cid] || 0) + 1
+            const thumb = (row.product as any)?.thumbnail_url
+            if (thumb && !String(thumb).startsWith('blob:')) {
+                if (!previewsByCollection[cid]) previewsByCollection[cid] = []
+                if (previewsByCollection[cid].length < 4 && !previewsByCollection[cid].includes(thumb)) {
+                    previewsByCollection[cid].push(thumb)
                 }
-            })
-        )
+            }
+        }
+
+        const collectionsWithCounts = (data || []).map((collection) => ({
+            ...collection,
+            product_count: countsByCollection[collection.id] || 0,
+            preview_images: previewsByCollection[collection.id] || [],
+        }))
 
         const globalStats = await getCollectionStats()
 

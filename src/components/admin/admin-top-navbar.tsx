@@ -12,9 +12,6 @@ import {
   FileText,
   Package,
   Layers,
-  FolderTree,
-  Tag,
-  Store,
   Image as ImageIcon,
   Command,
   RefreshCw,
@@ -41,10 +38,7 @@ const navItems: NavItemConfig[] = [
   { title: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { title: "Quotes", href: "/admin/quotes", icon: FileText, badge: true },
   { title: "Products", href: "/admin/products", icon: Package },
-  { title: "Applications", href: "/admin/applications", icon: Layers },
-  { title: "Categories", href: "/admin/categories", icon: FolderTree },
-  { title: "Elevator Types", href: "/admin/elevator-types", icon: Tag },
-  { title: "Collections", href: "/admin/collections", icon: Store },
+  { title: "Catalog", href: "/admin/catalog", icon: Layers },
   { title: "Banners", href: "/admin/banners", icon: ImageIcon },
 ]
 
@@ -167,6 +161,9 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
     const norm = pathname ? pathname.replace(/\/$/, "") : "/admin"
     if (href === "/admin") {
       return norm === "/admin" || norm === "" || norm === "/admin/login"
+    }
+    if (href === "/admin/catalog") {
+      return norm === "/admin/catalog" || isCataloguePathname(norm)
     }
     return norm === href || norm.startsWith(`${href}/`)
   }
@@ -332,11 +329,13 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
             >
               {navItems.map((item) => {
                 const active = isRouteActive(item.href)
+                const Icon = item.icon
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     className={cn(
+                      "inline-flex items-center gap-1.5",
                       isScrolled
                         ? cn(
                           "cedar-admin-sticky-tab",
@@ -349,6 +348,7 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
                         )
                     )}
                   >
+                    {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
                     <span>{item.title}</span>
                     {/* Quotes Notification Badge (Soft Pastel Bubble) */}
                     {item.badge && newQuotesCount > 0 && (

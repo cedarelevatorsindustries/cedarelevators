@@ -30,6 +30,7 @@ export interface Collection {
 
 export interface CollectionWithProducts extends Collection {
     product_count: number
+    preview_images?: string[]
     products?: ProductInCollection[]
 }
 
@@ -70,11 +71,14 @@ export interface CollectionFormData {
 
 export interface CollectionFilters {
     is_active?: boolean
+    status?: CollectionStatus
     search?: string
     // Context Filters
     collection_type?: CollectionContextType
     category_id?: string
     is_business_only?: boolean
+    sortBy?: 'display_order' | 'title' | 'updated_at'
+    sortOrder?: 'asc' | 'desc'
     // Pagination
     page?: number
     limit?: number

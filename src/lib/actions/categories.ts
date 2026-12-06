@@ -50,12 +50,31 @@ async function getCategoriesUncached(filters?: CategoryFilters) {
     let query = supabase
       .from('categories')
       .select('*', { count: 'exact' })
-      .order('categories_card_position', { ascending: true, nullsFirst: false })
-      .order('title', { ascending: true })
+
+    const sortBy = filters?.sortBy || 'position'
+    const ascending = (filters?.sortOrder || 'asc') === 'asc'
+
+    if (sortBy === 'name') {
+      query = query.order('title', { ascending })
+    } else if (sortBy === 'updated_at') {
+      query = query.order('updated_at', { ascending })
+    } else {
+      query = query
+        .order('categories_card_position', { ascending, nullsFirst: false })
+        .order('title', { ascending: true })
+    }
 
     // Apply filters
+    if (filters?.parent_id) {
+      query = query.eq('id', filters.parent_id)
+    }
+
     if (filters?.status) {
-      query = query.eq('status', filters.status)
+      if (filters.status === 'inactive') {
+        query = query.eq('is_active', false)
+      } else {
+        query = query.eq('status', filters.status)
+      }
     }
 
     if (filters?.is_active !== undefined) {
@@ -87,32 +106,89 @@ async function getCategoriesUncached(filters?: CategoryFilters) {
 
     // Fetch all counts in parallel with 3 queries instead of N queries per category
     const [subcategoryData, productData, applicationData] = await Promise.all([
-      supabase
-        .from('category_subcategories')
-        .select('category_id')
-        .in('category_id', categoryIds),
-      supabase
-        .from('product_categories')
-        .select('category_id')
-        .in('category_id', categoryIds),
-      supabase
-        .from('application_categories')
-        .select('category_id')
-        .in('category_id', categoryIds)
+      categoryIds.length > 0
+        ? supabase
+            .from('category_subcategories')
+            .select('category_id, subcategory_id')
+            .in('category_id', categoryIds)
+        : Promise.resolve({ data: [] as Array<{ category_id: string; subcategory_id: string }> }),
+      categoryIds.length > 0
+        ? supabase
+            .from('product_categories')
+            .select('category_id')
+            .in('category_id', categoryIds)
+        : Promise.resolve({ data: [] as Array<{ category_id: string }> }),
+      categoryIds.length > 0
+        ? supabase
+            .from('application_categories')
+            .select('category_id')
+            .in('category_id', categoryIds)
+        : Promise.resolve({ data: [] as Array<{ category_id: string }> })
     ])
 
-    const subcategoryCounts = countByKey(subcategoryData.data || [], 'category_id')
+    const subcategoryLinks = (subcategoryData.data || []) as Array<{ category_id: string; subcategory_id: string }>
+    const subcategoryCounts = countByKey(subcategoryLinks, 'category_id')
     const productCounts = countByKey(productData.data || [], 'category_id')
     const applicationCounts = countByKey(applicationData.data || [], 'category_id')
 
+    // Optionally batch-fetch nested subcategories for hierarchical catalog listing
+    const subcategoriesByCategoryId: Record<string, any[]> = {}
+    if (filters?.includeSubcategories && subcategoryLinks.length > 0) {
+      const uniqueSubIds = [...new Set(subcategoryLinks.map(l => l.subcategory_id).filter(Boolean))]
+      if (uniqueSubIds.length > 0) {
+        const [subsRes, subProductRes] = await Promise.all([
+          supabase
+            .from('subcategories')
+            .select('*')
+            .in('id', uniqueSubIds)
+            .order('categories_card_position', { ascending: true, nullsFirst: false })
+            .order('title', { ascending: true }),
+          supabase
+            .from('product_subcategories')
+            .select('subcategory_id')
+            .in('subcategory_id', uniqueSubIds)
+        ])
+
+        const subProductCounts = countByKey(subProductRes.data || [], 'subcategory_id')
+        const subMap = new Map(
+          (subsRes.data || []).map((sub: any) => [
+            sub.id,
+            {
+              ...sub,
+              name: sub.title,
+              product_count: subProductCounts[sub.id] || 0,
+            },
+          ])
+        )
+
+        for (const link of subcategoryLinks) {
+          const sub = subMap.get(link.subcategory_id)
+          if (!sub) continue
+          if (!subcategoriesByCategoryId[link.category_id]) {
+            subcategoriesByCategoryId[link.category_id] = []
+          }
+          subcategoriesByCategoryId[link.category_id].push(sub)
+        }
+      }
+    }
+
     // Map counts to categories
-    const categoriesWithStats = (data || []).map(category => ({
+    let categoriesWithStats = (data || []).map(category => ({
       ...category,
       name: category.title,
       subcategory_count: subcategoryCounts[category.id] || 0,
       product_count: productCounts[category.id] || 0,
-      application_count: applicationCounts[category.id] || 0
+      application_count: applicationCounts[category.id] || 0,
+      ...(filters?.includeSubcategories
+        ? { subcategories: subcategoriesByCategoryId[category.id] || [] }
+        : {})
     }))
+
+    if (sortBy === 'product_count') {
+      categoriesWithStats = [...categoriesWithStats].sort((a, b) =>
+        ascending ? a.product_count - b.product_count : b.product_count - a.product_count
+      )
+    }
 
     const stats = await getCategoryStats()
 

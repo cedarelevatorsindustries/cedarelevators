@@ -11,7 +11,7 @@ import {
   getElevatorTypeStats,
   getProductsForElevatorType
 } from '@/lib/actions/elevator-types'
-import type { ElevatorTypeFormData } from '@/lib/types/elevator-types'
+import type { ElevatorTypeFilters, ElevatorTypeFormData } from '@/lib/types/elevator-types'
 
 // Query Keys
 const elevatorTypeKeys = {
@@ -40,10 +40,10 @@ const elevatorTypeKeys = {
 // QUERIES
 // =============================================
 
-export function useElevatorTypes() {
+export function useElevatorTypes(filters?: ElevatorTypeFilters) {
   return useQuery({
-    queryKey: elevatorTypeKeys.lists(),
-    queryFn: () => getElevatorTypes(),
+    queryKey: filters ? elevatorTypeKeys.list(filters) : elevatorTypeKeys.lists(),
+    queryFn: () => getElevatorTypes(filters),
   })
 }
 

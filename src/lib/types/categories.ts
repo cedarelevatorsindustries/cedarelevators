@@ -38,9 +38,25 @@ export interface Category {
 }
 
 export interface CategoryWithChildren extends Category {
+    title?: string
     children?: CategoryWithChildren[]
+    subcategories?: Array<{
+        id: string
+        title: string
+        name?: string
+        slug?: string | null
+        handle?: string | null
+        description?: string | null
+        thumbnail?: string | null
+        thumbnail_image?: string | null
+        status: string
+        updated_at: string
+        product_count?: number
+        categories_card_position?: number | null
+    }>
     product_count?: number
     subcategory_count?: number
+    application_count?: number
     level?: CategoryLevel
 }
 
@@ -74,6 +90,10 @@ export interface CategoryFilters {
     is_active?: boolean
     search?: string
     level?: CategoryLevel
+    hierarchy?: 'all' | 'categories' | 'subcategories'
+    sortBy?: 'position' | 'name' | 'updated_at' | 'product_count'
+    sortOrder?: 'asc' | 'desc'
+    includeSubcategories?: boolean
     // Pagination
     page?: number
     limit?: number

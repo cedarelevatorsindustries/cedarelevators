@@ -38,9 +38,19 @@ export async function getApplications(filters?: ApplicationFilters) {
     let query = supabase
       .from('applications')
       .select('*, slug:handle, thumbnail_image:thumbnail, banner_image:banner_url, meta_title:seo_meta_title, meta_description:seo_meta_description, card_position:product_card_position', { count: 'exact' })
-      // Filter by type in metadata instead since type column doesn't exist
-      .order('product_card_position', { ascending: true })
-      .order('title', { ascending: true })
+
+    const sortBy = filters?.sortBy || 'position'
+    const ascending = (filters?.sortOrder || 'asc') === 'asc'
+
+    if (sortBy === 'name') {
+      query = query.order('title', { ascending })
+    } else if (sortBy === 'updated_at') {
+      query = query.order('updated_at', { ascending })
+    } else {
+      query = query
+        .order('product_card_position', { ascending })
+        .order('title', { ascending: true })
+    }
 
     // Apply filters
     if (filters?.status) {
@@ -62,52 +72,67 @@ export async function getApplications(filters?: ApplicationFilters) {
 
     if (error) throw error
 
-    // Enhance with stats for each application
-    const applicationsWithStats: ApplicationWithStats[] = await Promise.all(
-      (data || []).map(async (app) => {
-        // Count categories via junction table
-        const { count: categoryCount } = await supabase
+    // Batch fetch category and product counts (eliminates N+1 queries)
+    const appIds = (data || []).map(app => app.id)
+    const { data: appCategoriesData } = appIds.length > 0
+      ? await supabase
           .from('application_categories')
-          .select('*', { count: 'exact', head: true })
-          .eq('application_id', app.id)
+          .select('application_id, category_id')
+          .in('application_id', appIds)
+      : { data: [] as Array<{ application_id: string; category_id: string }> }
 
-        // Count products via product_categories (products can belong to categories)
-        // Get all category IDs for this application
-        const { data: appCategories } = await supabase
-          .from('application_categories')
-          .select('category_id')
-          .eq('application_id', app.id)
+    const categoryIdsByApp = new Map<string, Set<string>>()
+    const allCategoryIds = new Set<string>()
+    for (const row of appCategoriesData || []) {
+      if (!categoryIdsByApp.has(row.application_id)) {
+        categoryIdsByApp.set(row.application_id, new Set())
+      }
+      categoryIdsByApp.get(row.application_id)!.add(row.category_id)
+      allCategoryIds.add(row.category_id)
+    }
 
-        let productCount = 0
-        if (appCategories && appCategories.length > 0) {
-          const categoryIds = appCategories.map(ac => ac.category_id)
+    const uniqueCategoryIds = [...allCategoryIds]
+    const { data: productCategoriesData } = uniqueCategoryIds.length > 0
+      ? await supabase
+          .from('product_categories')
+          .select('category_id, product_id')
+          .in('category_id', uniqueCategoryIds)
+      : { data: [] as Array<{ category_id: string; product_id: string }> }
 
-          // Count unique products in these categories
-          const { data: productCategories } = await supabase
-            .from('product_categories')
-            .select('product_id')
-            .in('category_id', categoryIds)
+    const productIdsByCategory = new Map<string, Set<string>>()
+    for (const row of productCategoriesData || []) {
+      if (!productIdsByCategory.has(row.category_id)) {
+        productIdsByCategory.set(row.category_id, new Set())
+      }
+      productIdsByCategory.get(row.category_id)!.add(row.product_id)
+    }
 
-          // Get unique product IDs
-          const uniqueProductIds = [...new Set((productCategories || []).map(pc => pc.product_id))]
-          productCount = uniqueProductIds.length
+    const applicationsWithStats: ApplicationWithStats[] = (data || []).map((app) => {
+      const appCatSet = categoryIdsByApp.get(app.id)
+      const categoryCount = appCatSet ? appCatSet.size : 0
+      const uniqueProducts = new Set<string>()
+      if (appCatSet) {
+        for (const catId of appCatSet) {
+          const prodSet = productIdsByCategory.get(catId)
+          if (prodSet) {
+            for (const prodId of prodSet) uniqueProducts.add(prodId)
+          }
         }
+      }
 
-        // Parse metadata to enrich properties if needed
-        const metadata = app.metadata || {}
+      const metadata = app.metadata || {}
 
-        return {
-          ...app,
-          category_count: categoryCount || 0,
-          product_count: productCount,
-          image_alt: metadata.image_alt,
-          icon: metadata.icon,
-          badge_text: metadata.badge_text,
-          badge_color: metadata.badge_color,
-          image_url: metadata.image_url || app.image_url // fallback to column if exists
-        }
-      })
-    )
+      return {
+        ...app,
+        category_count: categoryCount,
+        product_count: uniqueProducts.size,
+        image_alt: metadata.image_alt,
+        icon: metadata.icon,
+        badge_text: metadata.badge_text,
+        badge_color: metadata.badge_color,
+        image_url: metadata.image_url || app.image_url
+      }
+    })
 
     return {
       applications: applicationsWithStats,

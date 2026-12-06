@@ -10,7 +10,7 @@ export function FooterBottom() {
         <div className="flex items-center justify-start gap-6">
           {/* Copyright Notice */}
           <div className="text-sm text-gray-700">
-            © 2025 Cedar Elevators Industries. All Rights Reserved.
+            © {new Date().getFullYear()} Cedar Elevators Industries. All Rights Reserved.
           </div>
           
           {/* Pipeline Symbol */}

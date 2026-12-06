@@ -5,7 +5,7 @@ import { Home, Package } from 'lucide-react'
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#f8f7f5]">
+    <div data-error-page="true" className="fixed inset-0 z-[9999] min-h-screen overflow-y-auto flex flex-col bg-[#f8f7f5]">
       {/* Main Content */}
       <main className="flex-grow flex flex-col items-center justify-center py-16 px-4 sm:px-6">
         <div className="w-full max-w-3xl flex flex-col items-center text-center space-y-8">
@@ -58,24 +58,6 @@ export default function NotFound() {
           </div>
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="bg-white border-t border-[#e6dbd1] py-8">
-        <div className="max-w-[1440px] mx-auto px-6 lg:px-10 flex flex-col md:flex-row justify-between items-center gap-4">
-          <p className="text-sm text-gray-500">© 2024 Cedar Elevators Industries. All rights reserved.</p>
-          <div className="flex gap-6">
-            <Link href="/privacy" className="text-sm text-gray-500 hover:text-orange-500 transition-colors">
-              Privacy Policy
-            </Link>
-            <Link href="/terms" className="text-sm text-gray-500 hover:text-orange-500 transition-colors">
-              Terms of Service
-            </Link>
-            <Link href="/contact" className="text-sm text-gray-500 hover:text-orange-500 transition-colors">
-              Contact
-            </Link>
-          </div>
-        </div>
-      </footer>
     </div>
   )
 }

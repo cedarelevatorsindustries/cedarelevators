@@ -2,42 +2,92 @@
 
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/server'
-import type { ElevatorType, ElevatorTypeFormData, ElevatorTypeWithStats } from '@/lib/types/elevator-types'
+import type {
+  ElevatorType,
+  ElevatorTypeFilters,
+  ElevatorTypeFormData,
+  ElevatorTypeWithStats
+} from '@/lib/types/elevator-types'
 
 // =============================================
 // GET ALL ELEVATOR TYPES
 // =============================================
 
-export async function getElevatorTypes() {
+export async function getElevatorTypes(filters?: ElevatorTypeFilters) {
   try {
     const supabase = createAdminClient()
 
-    const { data, error } = await supabase
+    const page = filters?.page || 1
+    const limit = filters?.limit || 50
+    const offset = (page - 1) * limit
+
+    let query = supabase
       .from('elevator_types')
-      .select('*')
-      .order('title', { ascending: true })
+      .select('*', { count: 'exact' })
+
+    const sortBy = filters?.sortBy || 'name'
+    const ascending = (filters?.sortOrder || 'asc') === 'asc'
+
+    if (sortBy === 'updated_at') {
+      query = query.order('updated_at', { ascending })
+    } else {
+      query = query.order('title', { ascending })
+    }
+
+    if (filters?.status) {
+      query = query.eq('status', filters.status)
+    }
+
+    if (filters?.search) {
+      query = query.or(
+        `title.ilike.%${filters.search}%,subtitle.ilike.%${filters.search}%,description.ilike.%${filters.search}%`
+      )
+    }
+
+    if (filters?.page || filters?.limit) {
+      query = query.range(offset, offset + limit - 1)
+    }
+
+    const { data, error, count } = await query
 
     if (error) throw error
 
-    // Enhance with product counts from junction table
-    const elevatorTypesWithStats: ElevatorTypeWithStats[] = await Promise.all(
-      (data || []).map(async (type) => {
-        const { count } = await supabase
+    const typeIds = (data || []).map((t) => t.id)
+    const { data: junctionRows } = typeIds.length > 0
+      ? await supabase
           .from('product_elevator_types')
-          .select('*', { count: 'exact', head: true })
-          .eq('elevator_type_id', type.id)
+          .select('elevator_type_id')
+          .in('elevator_type_id', typeIds)
+      : { data: [] as Array<{ elevator_type_id: string }> }
 
-        return {
-          ...type,
-          product_count: count || 0
-        }
-      })
-    )
+    const countMap: Record<string, number> = {}
+    for (const row of junctionRows || []) {
+      countMap[row.elevator_type_id] = (countMap[row.elevator_type_id] || 0) + 1
+    }
 
-    return { elevatorTypes: elevatorTypesWithStats, success: true }
+    const elevatorTypesWithStats: ElevatorTypeWithStats[] = (data || []).map((type) => ({
+      ...type,
+      product_count: countMap[type.id] || 0
+    }))
+
+    return {
+      elevatorTypes: elevatorTypesWithStats,
+      success: true,
+      pagination: {
+        page,
+        limit,
+        total: count || elevatorTypesWithStats.length,
+        totalPages: Math.max(1, Math.ceil((count || elevatorTypesWithStats.length) / limit))
+      }
+    }
   } catch (error) {
     console.error('Error fetching elevator types:', error)
-    return { elevatorTypes: [], error: 'Failed to fetch elevator types', success: false }
+    return {
+      elevatorTypes: [],
+      error: 'Failed to fetch elevator types',
+      success: false,
+      pagination: { page: 1, limit: 50, total: 0, totalPages: 1 }
+    }
   }
 }
 

@@ -34,3 +34,12 @@ export interface ElevatorTypeFormData {
 export interface ElevatorTypeWithStats extends ElevatorType {
   product_count: number
 }
+
+export interface ElevatorTypeFilters {
+  search?: string
+  status?: 'active' | 'draft' | 'archived'
+  sortBy?: 'name' | 'updated_at'
+  sortOrder?: 'asc' | 'desc'
+  page?: number
+  limit?: number
+}

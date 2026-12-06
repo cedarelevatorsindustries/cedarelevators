@@ -69,6 +69,8 @@ export interface ApplicationFilters {
   search?: string
   status?: 'active' | 'draft' | 'archived'
   is_active?: boolean
+  sortBy?: 'position' | 'name' | 'updated_at'
+  sortOrder?: 'asc' | 'desc'
   // Pagination
   page?: number
   limit?: number

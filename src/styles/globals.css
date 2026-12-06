@@ -614,3 +614,11 @@ body:has([role="alertdialog"][data-state="open"]) {
   overflow: hidden !important;
   overscroll-behavior: none;
 }
+
+/* Hide site navbar, footer, and floating widgets when a 404 or error page is active */
+body:has([data-error-page="true"]) header,
+body:has([data-error-page="true"]) nav,
+body:has([data-error-page="true"]) footer,
+body:has([data-error-page="true"]) [class*="fixed"][class*="bottom-"] {
+  display: none !important;
+}
