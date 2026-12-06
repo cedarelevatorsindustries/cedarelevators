@@ -5,16 +5,14 @@ import Link from 'next/link'
 import {
   AlertCircle,
   ArrowUpDown,
-  LayoutGrid,
-  List,
   Plus,
   RefreshCw,
   Search,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Select,
@@ -173,101 +171,85 @@ export function CatalogToolbar({
   sortOptions,
   sortValue,
   onSortChange,
-  viewMode,
-  onViewModeChange,
-  resultSummary,
 }: CatalogToolbarProps) {
+  const filterChildren = React.Children.toArray(
+    React.isValidElement(filters) && filters.type === React.Fragment
+      ? (filters.props as { children?: React.ReactNode }).children
+      : filters
+  ).filter(Boolean)
+
+  const filterCount = filterChildren.length + (sortOptions && sortOptions.length > 0 ? 1 : 0)
+  const searchColSpan =
+    filterCount <= 1
+      ? 'md:col-span-9'
+      : filterCount === 2
+        ? 'md:col-span-6'
+        : 'md:col-span-5'
+  const controlColSpan =
+    filterCount <= 1
+      ? 'md:col-span-3'
+      : filterCount === 2
+        ? 'md:col-span-3'
+        : filterCount === 3
+          ? 'md:col-span-2'
+          : 'md:col-span-2'
+
   return (
-    <div className="rounded-xl border border-[#EAE8E2] bg-white p-3.5 shadow-[0_1px_2px_rgba(28,25,23,0.03)]">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        {/* Left: Search + Filters */}
-        <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative flex-1 min-w-[220px] max-w-md">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#78716C]" />
-            <Input
+    <Card className="border-gray-200 shadow-none py-0">
+      <CardContent className="p-3">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+          {/* Search */}
+          <div className={cn('relative', searchColSpan)}>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={searchPlaceholder}
-              className="h-9 border-[#EAE8E2] bg-[#FAF9F6] pl-9 pr-8 text-sm text-[#1C1917] placeholder:text-[#A8A29E] focus-visible:border-[#E85A24] focus-visible:bg-white focus-visible:ring-[#E85A24]/15"
+              className="h-9 w-full rounded-lg border border-gray-300 bg-white pl-9 pr-8 text-sm text-gray-900 placeholder:text-gray-400 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[#78716C] hover:bg-[#EAE8E2]/60 hover:text-[#1C1917]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
 
-          {filters}
-        </div>
+          {/* Filters */}
+          {filterChildren.map((child, idx) => (
+            <div key={idx} className={controlColSpan}>
+              {child}
+            </div>
+          ))}
 
-        {/* Right: Sort + View Mode + Summary */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 lg:justify-end">
-          {resultSummary && (
-            <span className="text-xs font-medium text-[#78716C] mr-1">{resultSummary}</span>
-          )}
-
+          {/* Sort */}
           {sortOptions && sortOptions.length > 0 && sortValue && onSortChange && (
-            <Select value={sortValue} onValueChange={onSortChange}>
-              <SelectTrigger className="h-9 w-[175px] border-[#EAE8E2] bg-[#FAF9F6] text-xs font-medium text-[#1C1917] focus:ring-[#E85A24]/15">
-                <span className="flex items-center gap-1.5 truncate">
-                  <ArrowUpDown className="h-3.5 w-3.5 text-[#78716C] shrink-0" />
-                  <SelectValue />
-                </span>
-              </SelectTrigger>
-              <SelectContent>
-                {sortOptions.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value} className="text-xs">
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-
-          {viewMode && onViewModeChange && (
-            <div
-              className="inline-flex items-center rounded-lg border border-[#EAE8E2] bg-[#FAF9F6] p-0.5"
-              role="group"
-              aria-label="View layout"
-            >
-              <button
-                type="button"
-                onClick={() => onViewModeChange('grid')}
-                aria-label="Grid view"
-                aria-pressed={viewMode === 'grid'}
-                className={cn(
-                  'inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors',
-                  viewMode === 'grid'
-                    ? 'bg-white text-[#1C1917] shadow-xs'
-                    : 'text-[#78716C] hover:text-[#1C1917]'
-                )}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onViewModeChange('list')}
-                aria-label="List view"
-                aria-pressed={viewMode === 'list'}
-                className={cn(
-                  'inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors',
-                  viewMode === 'list'
-                    ? 'bg-white text-[#1C1917] shadow-xs'
-                    : 'text-[#78716C] hover:text-[#1C1917]'
-                )}
-              >
-                <List className="h-3.5 w-3.5" />
-              </button>
+            <div className={filterCount === 3 ? 'md:col-span-3' : controlColSpan}>
+              <Select value={sortValue} onValueChange={onSortChange}>
+                <SelectTrigger className="h-9 w-full border-gray-200 bg-white text-xs font-medium text-gray-900">
+                  <span className="flex items-center gap-1.5 truncate">
+                    <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                    <SelectValue />
+                  </span>
+                </SelectTrigger>
+                <SelectContent>
+                  {sortOptions.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   )
 }
 

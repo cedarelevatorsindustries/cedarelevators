@@ -1,9 +1,9 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { useQueryClient } from '@tanstack/react-query'
 import {
+  CheckCircle2,
   Edit,
   Eye,
   FolderTree,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
 import {
   Select,
   SelectContent,
@@ -21,8 +22,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { UnifiedPagination } from '@/components/ui/pagination'
-import { useApplications, useDeleteApplication } from '@/hooks/queries/useApplications'
+import { DashboardMetricCard } from '@/components/admin/dashboard/dashboard-metric-card'
+import {
+  useApplicationStats,
+  useApplications,
+  useDeleteApplication,
+} from '@/hooks/queries/useApplications'
 import type { ApplicationFilters, ApplicationWithStats } from '@/lib/types/applications'
+import { CatalogWorkspaceShell, type CatalogViewMode } from './catalog-workspace-shell'
 import {
   CatalogDeleteDialog,
   CatalogEmptyState,
@@ -35,6 +42,8 @@ import {
   type SortOption,
 } from './catalog-shared-primitives'
 
+const VIEW_STORAGE_KEY = 'cedar-admin-applications-view-mode'
+
 const SORT_OPTIONS: SortOption[] = [
   { value: 'position:asc', label: 'Display Order' },
   { value: 'name:asc', label: 'Name (A–Z)' },
@@ -43,14 +52,31 @@ const SORT_OPTIONS: SortOption[] = [
 ]
 
 export function ApplicationsListingView() {
-  const queryClient = useQueryClient()
+  const [viewMode, setViewMode] = useState<CatalogViewMode>('grid')
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [sortOption, setSortOption] = useState<string>('position:asc')
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(12)
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(VIEW_STORAGE_KEY)
+      if (saved === 'list' || saved === 'grid') setViewMode(saved)
+    } catch {
+      // ignore
+    }
+  }, [])
+
+  const handleViewChange = (next: CatalogViewMode) => {
+    setViewMode(next)
+    try {
+      window.localStorage.setItem(VIEW_STORAGE_KEY, next)
+    } catch {
+      // ignore
+    }
+  }
 
   const [sortBy, sortOrder] = sortOption.split(':') as [
     NonNullable<ApplicationFilters['sortBy']>,
@@ -72,7 +98,9 @@ export function ApplicationsListingView() {
     [searchQuery, statusFilter, sortBy, sortOrder, currentPage, itemsPerPage]
   )
 
-  const { data, isLoading, isError, error, refetch } = useApplications(filters)
+  const { data, isLoading, isFetching, isError, error, refetch } = useApplications(filters)
+  const { data: statsData, isLoading: isStatsLoading, refetch: refetchStats } =
+    useApplicationStats()
   const deleteMutation = useDeleteApplication()
 
   const applications = (data?.applications || []) as ApplicationWithStats[]
@@ -81,6 +109,15 @@ export function ApplicationsListingView() {
     limit: itemsPerPage,
     total: applications.length,
     totalPages: 1,
+  }
+
+  const stats = statsData || {
+    total: pagination.total,
+    active: 0,
+    inactive: 0,
+    total_categories: 0,
+    total_subcategories: 0,
+    total_products: 0,
   }
 
   const hasActiveFilters = searchQuery.trim().length > 0 || statusFilter !== 'all'
@@ -95,13 +132,58 @@ export function ApplicationsListingView() {
     if (!deleteTarget) return
     const result = await deleteMutation.mutateAsync(deleteTarget.id)
     if (result?.success) {
-      queryClient.invalidateQueries({ queryKey: ['catalog', 'workspace-counts'] })
+      refetchStats()
       setDeleteTarget(null)
     }
   }
 
   return (
-    <div className="space-y-4">
+    <CatalogWorkspaceShell
+      activeTab="applications"
+      viewMode={viewMode}
+      onViewModeChange={handleViewChange}
+      onRefresh={() => {
+        refetch()
+        refetchStats()
+      }}
+      isFetching={isFetching}
+    >
+      {/* Overview Metric Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <DashboardMetricCard
+          label="Total Applications"
+          value={(stats.total || 0).toLocaleString('en-IN')}
+          icon={PanelsTopLeft}
+          accent
+          isLoading={isStatsLoading}
+          subtitle="Building use cases"
+        />
+        <DashboardMetricCard
+          label="Active Applications"
+          value={(stats.active || 0).toLocaleString('en-IN')}
+          icon={CheckCircle2}
+          sentiment="positive"
+          isLoading={isStatsLoading}
+          subtitle="Published on storefront"
+        />
+        <DashboardMetricCard
+          label="Linked Categories"
+          value={(stats.total_categories || 0).toLocaleString('en-IN')}
+          icon={FolderTree}
+          sentiment="neutral"
+          isLoading={isStatsLoading}
+          subtitle="Assigned category groups"
+        />
+        <DashboardMetricCard
+          label="Linked Products"
+          value={(stats.total_products || 0).toLocaleString('en-IN')}
+          icon={Package}
+          sentiment="neutral"
+          isLoading={isStatsLoading}
+          subtitle="Across all applications"
+        />
+      </div>
+
       <CatalogToolbar
         searchQuery={searchQuery}
         onSearchChange={(v) => {
@@ -115,13 +197,6 @@ export function ApplicationsListingView() {
           setSortOption(v)
           setCurrentPage(1)
         }}
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        resultSummary={
-          !isLoading
-            ? `${pagination.total} ${pagination.total === 1 ? 'application' : 'applications'}`
-            : undefined
-        }
         filters={
           <Select
             value={statusFilter}
@@ -130,12 +205,12 @@ export function ApplicationsListingView() {
               setCurrentPage(1)
             }}
           >
-            <SelectTrigger className="h-9 w-[140px] border-[#EAE8E2] bg-[#FAF9F6] text-xs font-medium text-[#1C1917]">
-              <SelectValue placeholder="All Status" />
+            <SelectTrigger className="h-9 w-full border-gray-200 bg-white text-xs font-medium text-gray-900">
+              <SelectValue placeholder="All Statuses" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all" className="text-xs">
-                All Status
+                All Statuses
               </SelectItem>
               <SelectItem value="active" className="text-xs">
                 Active
@@ -173,15 +248,15 @@ export function ApplicationsListingView() {
           createLabel="Create Application"
         />
       ) : viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {applications.map((app) => {
             const title = app.title || app.name || 'Untitled Application'
             const thumb = app.thumbnail || app.thumbnail_image || app.image_url
 
             return (
-              <div
+              <Card
                 key={app.id}
-                className="group flex flex-col overflow-hidden rounded-xl border border-[#EAE8E2] bg-white shadow-[0_1px_2px_rgba(28,25,23,0.03)] transition-all hover:border-[#D6D3CB] hover:shadow-sm"
+                className="group flex flex-col overflow-hidden border-gray-200 shadow-none py-0 transition-all hover:border-gray-300 hover:shadow-sm"
               >
                 <Link href={`/admin/applications/${app.id}`} className="relative block">
                   <CatalogThumbnail
@@ -189,7 +264,7 @@ export function ApplicationsListingView() {
                     alt={title}
                     fallbackIcon={PanelsTopLeft}
                     preset="card"
-                    className="h-44 w-full rounded-none border-0 border-b border-[#EAE8E2]"
+                    className="aspect-video w-full rounded-none border-0 border-b border-gray-100 bg-[#FAF9F6] object-cover"
                     iconClassName="h-9 w-9"
                   />
                   {app.badge_text && (
@@ -203,59 +278,37 @@ export function ApplicationsListingView() {
                   <div className="flex items-start justify-between gap-2">
                     <Link
                       href={`/admin/applications/${app.id}`}
-                      className="text-base font-semibold text-[#1C1917] transition-colors group-hover:text-[#E85A24] line-clamp-1"
+                      className="text-sm font-semibold text-gray-900 transition-colors group-hover:text-orange-600 line-clamp-1"
                     >
                       {title}
                     </Link>
                     <CatalogStatusBadge status={app.status} isActive={app.is_active} />
                   </div>
 
-                  <p className="mt-1.5 text-xs text-[#78716C] line-clamp-2 min-h-[2rem]">
+                  <p className="mt-1.5 text-xs text-gray-500 line-clamp-2 min-h-[2rem]">
                     {app.description || app.subtitle || 'No description provided.'}
                   </p>
 
-                  <div className="mt-4 flex items-center gap-4 border-t border-[#EAE8E2] pt-3 text-xs text-[#57534E]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <FolderTree className="h-3.5 w-3.5 text-[#78716C]" />
-                      <strong className="font-semibold text-[#1C1917]">
-                        {app.category_count || 0}
-                      </strong>{' '}
-                      categories
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <Package className="h-3.5 w-3.5 text-[#78716C]" />
-                      <strong className="font-semibold text-[#1C1917]">
-                        {app.product_count || 0}
-                      </strong>{' '}
-                      products
+                  <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-2.5 text-xs text-gray-600">
+                    <span>{app.category_count || 0} categories</span>
+                    <span className="font-semibold text-gray-900 tabular-nums">
+                      {app.product_count || 0} products
                     </span>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between">
-                    <span className="text-[11px] text-[#78716C]">
-                      Updated {formatCatalogDate(app.updated_at)}
+                  <div className="mt-2.5 flex items-center justify-between">
+                    <span className="text-[11px] text-gray-400">
+                      {formatCatalogDate(app.updated_at)}
                     </span>
                     <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        asChild
-                        className="h-7 w-7 text-[#78716C] hover:bg-[#FAF9F6] hover:text-[#1C1917]"
-                        title="View application"
-                      >
+                      <Button variant="ghost" size="icon" asChild className="h-7 w-7">
                         <Link href={`/admin/applications/${app.id}`}>
-                          <Eye className="h-3.5 w-3.5" />
+                          <Eye className="h-3.5 w-3.5 text-gray-500" />
                         </Link>
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        asChild
-                        className="h-7 w-7 text-[#78716C] hover:bg-[#FAF9F6] hover:text-[#1C1917]"
-                        title="Edit application"
-                      >
+                      <Button variant="ghost" size="icon" asChild className="h-7 w-7">
                         <Link href={`/admin/applications/${app.id}/edit`}>
-                          <Edit className="h-3.5 w-3.5" />
+                          <Edit className="h-3.5 w-3.5 text-gray-500" />
                         </Link>
                       </Button>
                       <Button
@@ -263,99 +316,119 @@ export function ApplicationsListingView() {
                         size="icon"
                         onClick={() => setDeleteTarget({ id: app.id, name: title })}
                         disabled={deleteMutation.isPending}
-                        className="h-7 w-7 text-[#78716C] hover:bg-red-50 hover:text-red-600"
-                        title="Delete application"
+                        className="h-7 w-7 hover:bg-red-50 hover:text-red-600"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5 text-gray-500" />
                       </Button>
                     </div>
                   </div>
                 </div>
-              </div>
+              </Card>
             )
           })}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-[#EAE8E2] bg-white shadow-[0_1px_2px_rgba(28,25,23,0.03)]">
-          <div className="divide-y divide-[#EAE8E2]">
-            {applications.map((app) => {
-              const title = app.title || app.name || 'Untitled Application'
-              const thumb = app.thumbnail || app.thumbnail_image || app.image_url
+        <Card className="border-gray-200 shadow-none py-0 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-[#ECE9E2] border-b border-[#DFDBD2] text-xs text-[#57534E] uppercase tracking-wider">
+                <tr>
+                  <th className="text-left px-4 py-3 font-medium">Application</th>
+                  <th className="text-right px-4 py-3 font-medium">Categories</th>
+                  <th className="text-right px-4 py-3 font-medium">Products</th>
+                  <th className="text-left px-4 py-3 font-medium">Status</th>
+                  <th className="hidden lg:table-cell text-left px-4 py-3 font-medium">
+                    Last Updated
+                  </th>
+                  <th className="text-right px-4 py-3 font-medium">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {applications.map((app) => {
+                  const title = app.title || app.name || 'Untitled Application'
+                  const thumb = app.thumbnail || app.thumbnail_image || app.image_url
 
-              return (
-                <div
-                  key={app.id}
-                  className="group flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-[#FAF9F6]/70 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <Link
-                    href={`/admin/applications/${app.id}`}
-                    className="flex min-w-0 flex-1 items-center gap-3.5"
-                  >
-                    <CatalogThumbnail
-                      src={thumb}
-                      alt={title}
-                      fallbackIcon={PanelsTopLeft}
-                      preset="thumbnail"
-                      className="h-12 w-12 shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <h3 className="truncate font-semibold text-[#1C1917] group-hover:text-[#E85A24]">
-                          {title}
-                        </h3>
-                        {app.badge_text && (
-                          <Badge
-                            variant="outline"
-                            className="border-[#EAE8E2] bg-[#FAF9F6] text-[10px] text-[#57534E]"
+                  return (
+                    <tr key={app.id} className="hover:bg-gray-50/70 transition-colors">
+                      <td className="px-4 py-2.5 max-w-[360px]">
+                        <Link
+                          href={`/admin/applications/${app.id}`}
+                          className="flex items-center gap-3 min-w-0 group"
+                        >
+                          <CatalogThumbnail
+                            src={thumb}
+                            alt={title}
+                            fallbackIcon={PanelsTopLeft}
+                            preset="thumbnail"
+                            className="h-9 w-9 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium text-gray-900 group-hover:text-orange-600 transition-colors truncate">
+                                {title}
+                              </span>
+                              {app.badge_text && (
+                                <Badge
+                                  variant="outline"
+                                  className="border-gray-200 bg-gray-50 text-[10px] text-gray-600"
+                                >
+                                  {app.badge_text}
+                                </Badge>
+                              )}
+                            </div>
+                            {app.description && (
+                              <p className="text-xs text-gray-500 truncate">{app.description}</p>
+                            )}
+                          </div>
+                        </Link>
+                      </td>
+
+                      <td className="px-4 py-2.5 whitespace-nowrap text-right text-gray-700 tabular-nums">
+                        {app.category_count || 0}
+                      </td>
+
+                      <td className="px-4 py-2.5 whitespace-nowrap text-right font-semibold text-gray-900 tabular-nums">
+                        {app.product_count || 0}
+                      </td>
+
+                      <td className="px-4 py-2.5 whitespace-nowrap">
+                        <CatalogStatusBadge status={app.status} isActive={app.is_active} />
+                      </td>
+
+                      <td className="hidden lg:table-cell px-4 py-2.5 whitespace-nowrap text-xs text-gray-500">
+                        {formatCatalogDate(app.updated_at)}
+                      </td>
+
+                      <td className="px-4 py-2.5 whitespace-nowrap text-right">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="icon" asChild className="h-8 w-8">
+                            <Link href={`/admin/applications/${app.id}`}>
+                              <Eye className="h-4 w-4 text-gray-500" />
+                            </Link>
+                          </Button>
+                          <Button variant="ghost" size="icon" asChild className="h-8 w-8">
+                            <Link href={`/admin/applications/${app.id}/edit`}>
+                              <Edit className="h-4 w-4 text-gray-500" />
+                            </Link>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setDeleteTarget({ id: app.id, name: title })}
+                            disabled={deleteMutation.isPending}
+                            className="h-8 w-8 hover:bg-red-50 hover:text-red-600"
                           >
-                            {app.badge_text}
-                          </Badge>
-                        )}
-                      </div>
-                      {app.description && (
-                        <p className="mt-0.5 truncate text-xs text-[#78716C]">
-                          {app.description}
-                        </p>
-                      )}
-                      <div className="mt-1 flex items-center gap-4 text-xs text-[#78716C]">
-                        <span>{app.category_count || 0} categories</span>
-                        <span>{app.product_count || 0} products</span>
-                        <span className="hidden md:inline">
-                          Updated {formatCatalogDate(app.updated_at)}
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-
-                  <div className="flex items-center justify-between gap-3 sm:justify-end">
-                    <CatalogStatusBadge status={app.status} isActive={app.is_active} />
-                    <div className="flex items-center gap-1">
-                      <Button variant="ghost" size="icon" asChild className="h-8 w-8">
-                        <Link href={`/admin/applications/${app.id}`}>
-                          <Eye className="h-4 w-4 text-[#78716C]" />
-                        </Link>
-                      </Button>
-                      <Button variant="ghost" size="icon" asChild className="h-8 w-8">
-                        <Link href={`/admin/applications/${app.id}/edit`}>
-                          <Edit className="h-4 w-4 text-[#78716C]" />
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setDeleteTarget({ id: app.id, name: title })}
-                        disabled={deleteMutation.isPending}
-                        className="h-8 w-8 hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2 className="h-4 w-4 text-[#78716C]" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
+                            <Trash2 className="h-4 w-4 text-gray-500" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
-        </div>
+        </Card>
       )}
 
       {!isLoading && !isError && applications.length > 0 && (
@@ -371,6 +444,7 @@ export function ApplicationsListingView() {
             setItemsPerPage(newLimit)
             setCurrentPage(1)
           }}
+          className="rounded-xl border border-gray-200"
         />
       )}
 
@@ -382,6 +456,6 @@ export function ApplicationsListingView() {
         isPending={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}
       />
-    </div>
+    </CatalogWorkspaceShell>
   )
 }
