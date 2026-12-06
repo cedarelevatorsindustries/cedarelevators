@@ -261,6 +261,7 @@ export async function updateApplication(id: string, formData: Partial<Applicatio
     }
 
     if (formData.name !== undefined) updatePayload.title = formData.name
+    if (formData.subtitle !== undefined) updatePayload.subtitle = formData.subtitle
     if (formData.slug !== undefined) updatePayload.handle = formData.slug
     if (formData.description !== undefined) updatePayload.description = formData.description
     if (formData.thumbnail_image !== undefined) updatePayload.thumbnail = formData.thumbnail_image

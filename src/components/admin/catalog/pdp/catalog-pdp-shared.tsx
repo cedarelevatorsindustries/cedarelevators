@@ -45,6 +45,7 @@ export function CatalogPdpHeader({
   description,
   backLabel,
   editHref,
+  onEditClick,
   editLabel,
   canEdit,
   moreActions,
@@ -57,7 +58,8 @@ export function CatalogPdpHeader({
   extraBadges?: React.ReactNode
   description?: string | null
   backLabel: string
-  editHref: string
+  editHref?: string
+  onEditClick?: () => void
   editLabel: string
   canEdit: boolean
   moreActions?: React.ReactNode
@@ -106,18 +108,29 @@ export function CatalogPdpHeader({
             </Link>
           </Button>
 
-          {canEdit && (
-            <Button
-              asChild
-              size="sm"
-              className="h-9 border-0 bg-gradient-to-b from-[#FF7A45] to-[#E85A24] px-3.5 text-xs font-medium text-white shadow-sm hover:from-[#F96B32] hover:to-[#D14D1B]"
-            >
-              <Link href={editHref}>
+          {canEdit &&
+            (onEditClick ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={onEditClick}
+                className="h-9 border-0 bg-gradient-to-b from-[#FF7A45] to-[#E85A24] px-3.5 text-xs font-medium text-white shadow-sm hover:from-[#F96B32] hover:to-[#D14D1B]"
+              >
                 <Edit className="mr-1.5 h-3.5 w-3.5" />
                 {editLabel}
-              </Link>
-            </Button>
-          )}
+              </Button>
+            ) : editHref ? (
+              <Button
+                asChild
+                size="sm"
+                className="h-9 border-0 bg-gradient-to-b from-[#FF7A45] to-[#E85A24] px-3.5 text-xs font-medium text-white shadow-sm hover:from-[#F96B32] hover:to-[#D14D1B]"
+              >
+                <Link href={editHref}>
+                  <Edit className="mr-1.5 h-3.5 w-3.5" />
+                  {editLabel}
+                </Link>
+              </Button>
+            ) : null)}
 
           {moreActions && (
             <DropdownMenu>

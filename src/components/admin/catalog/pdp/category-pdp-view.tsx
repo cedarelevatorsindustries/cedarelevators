@@ -530,7 +530,7 @@ export function CategoryPdpView({ slugOrId }: { slugOrId: string }) {
 
           {/* D & E. Unified Subcategories & Associated Products Accordion Card (Parent) / Products Card (Subcategory) */}
           {isParent ? (
-            <Card className="border-gray-200 shadow-none overflow-hidden py-0">
+            <Card id="products" className="border-gray-200 shadow-none overflow-hidden py-0 scroll-mt-24">
               <div className="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                   <h2 className="text-base font-semibold text-gray-900">
@@ -870,7 +870,7 @@ export function CategoryPdpView({ slugOrId }: { slugOrId: string }) {
             </Card>
           ) : (
             /* Subcategory Associated Products Card */
-            <Card className="border-gray-200 shadow-none overflow-hidden py-0">
+            <Card id="products" className="border-gray-200 shadow-none overflow-hidden py-0 scroll-mt-24">
               <div className="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-semibold text-gray-900">Associated Products</h2>

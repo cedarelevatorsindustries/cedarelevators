@@ -6,8 +6,9 @@ import { useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
+  ArrowUpRight,
   CheckCircle2,
-  Eye,
+  Edit,
   FolderTree,
   Package,
   Trash2,
@@ -30,8 +31,8 @@ import {
   CatalogPdpLoadingSkeleton,
   CatalogPdpMediaCard,
   CatalogPdpMetadataCard,
-  CatalogPdpProductsCard,
 } from './catalog-pdp-shared'
+import { ApplicationFormDrawer } from './application-form-drawer'
 import { getApplicationPdpData } from '@/lib/actions/catalog-pdp'
 import { deleteApplication } from '@/lib/actions/applications'
 import { useAdminRole } from '@/hooks/use-admin-role'
@@ -45,6 +46,7 @@ export function ApplicationPdpView({ idOrHandle }: { idOrHandle: string }) {
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
 
   const { data: res, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['application-pdp', idOrHandle],
@@ -75,6 +77,12 @@ export function ApplicationPdpView({ idOrHandle }: { idOrHandle: string }) {
     }
   }
 
+  const handleDrawerSaved = () => {
+    refetch()
+    queryClient.invalidateQueries({ queryKey: ['applications'] })
+    queryClient.invalidateQueries({ queryKey: ['catalog', 'workspace-counts'] })
+  }
+
   if (isLoading) {
     return <CatalogPdpLoadingSkeleton label="Loading application" />
   }
@@ -96,7 +104,7 @@ export function ApplicationPdpView({ idOrHandle }: { idOrHandle: string }) {
     )
   }
 
-  const { entity, categories, products, stats } = pdp
+  const { entity, categories, stats } = pdp
   const statusDisplay =
     entity.status.charAt(0).toUpperCase() + entity.status.slice(1).toLowerCase()
 
@@ -121,7 +129,7 @@ export function ApplicationPdpView({ idOrHandle }: { idOrHandle: string }) {
         }
         description={entity.subtitle || entity.description}
         backLabel="Back to Applications"
-        editHref={`/admin/applications/${entity.id}/edit`}
+        onEditClick={() => setDrawerOpen(true)}
         editLabel="Edit Application"
         canEdit={canEdit}
         moreActions={
@@ -185,9 +193,9 @@ export function ApplicationPdpView({ idOrHandle }: { idOrHandle: string }) {
             </CardContent>
           </Card>
 
-          {/* E. Associated Categories */}
+          {/* E. Associated Categories (Hierarchy: Application -> Category -> Product) */}
           <Card className="border-gray-200 shadow-none overflow-hidden py-0">
-            <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+            <div className="flex flex-col gap-3 border-b border-gray-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold text-gray-900">Associated Categories</h2>
                 <Badge
@@ -197,6 +205,19 @@ export function ApplicationPdpView({ idOrHandle }: { idOrHandle: string }) {
                   {categories.length}
                 </Badge>
               </div>
+
+              {canEdit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setDrawerOpen(true)}
+                  className="h-8 border-gray-200 bg-white text-xs font-medium text-gray-900 hover:bg-gray-50"
+                >
+                  <Edit className="mr-1.5 h-3.5 w-3.5 text-[#E85A24]" />
+                  Assign Categories
+                </Button>
+              )}
             </div>
 
             {categories.length === 0 ? (
@@ -204,20 +225,31 @@ export function ApplicationPdpView({ idOrHandle }: { idOrHandle: string }) {
                 <FolderTree className="mx-auto mb-2 h-8 w-8 text-gray-300" />
                 <p className="text-sm font-medium text-gray-900">No categories associated</p>
                 <p className="mt-1 text-xs text-gray-500">
-                  Categories assigned to this application will appear here.
+                  Assign existing categories to link their products under this application.
                 </p>
+                {canEdit && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDrawerOpen(true)}
+                    className="mt-4 h-8 border-gray-200 bg-white text-xs font-medium text-gray-900"
+                  >
+                    Assign Categories
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="divide-y divide-gray-100">
                 {categories.map((cat) => {
-                  const catHref = `/admin/categories/${cat.slug || cat.handle || cat.id}`
+                  const catProductsHref = `/admin/categories/${cat.slug || cat.handle || cat.id}#products`
                   return (
                     <div
                       key={cat.id}
-                      className="flex flex-col gap-3 px-5 py-3 hover:bg-gray-50/70 transition-colors sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-3 px-5 py-3.5 hover:bg-gray-50/70 transition-colors sm:flex-row sm:items-center sm:justify-between"
                     >
                       <Link
-                        href={catHref}
+                        href={catProductsHref}
                         className="flex items-center gap-3 min-w-0 flex-1 group"
                       >
                         <CatalogThumbnail
@@ -228,25 +260,28 @@ export function ApplicationPdpView({ idOrHandle }: { idOrHandle: string }) {
                           className="h-10 w-10 shrink-0 bg-white object-contain p-1"
                           iconClassName="h-4 w-4"
                         />
-                        <span className="text-sm font-medium text-gray-900 group-hover:text-orange-600 transition-colors truncate">
-                          {cat.name}
-                        </span>
+                        <div className="min-w-0">
+                          <span className="text-sm font-medium text-gray-900 group-hover:text-orange-600 transition-colors truncate block">
+                            {cat.name}
+                          </span>
+                          <span className="text-xs text-gray-500 tabular-nums">
+                            {cat.product_count} {cat.product_count === 1 ? 'product' : 'products'} in category
+                          </span>
+                        </div>
                       </Link>
 
-                      <div className="flex items-center justify-between gap-3 sm:justify-end shrink-0">
-                        <span className="text-xs font-medium text-gray-600 tabular-nums">
-                          {cat.product_count} {cat.product_count === 1 ? 'product' : 'products'}
-                        </span>
+                      <div className="flex items-center justify-between gap-2.5 sm:justify-end shrink-0">
                         <CatalogStatusBadge status={cat.status} />
                         <Button
-                          variant="ghost"
-                          size="icon"
+                          variant="outline"
+                          size="sm"
                           asChild
-                          className="h-7 w-7 text-gray-500 hover:text-gray-900"
-                          title="View category"
+                          className="h-8 border-gray-200 bg-white px-2.5 text-xs font-medium text-gray-800 hover:border-orange-300 hover:text-[#E85A24]"
                         >
-                          <Link href={catHref}>
-                            <Eye className="h-3.5 w-3.5" />
+                          <Link href={catProductsHref}>
+                            <Package className="mr-1.5 h-3.5 w-3.5 text-[#E85A24]" />
+                            View Products
+                            <ArrowUpRight className="ml-1 h-3 w-3 text-gray-400" />
                           </Link>
                         </Button>
                       </div>
@@ -256,14 +291,6 @@ export function ApplicationPdpView({ idOrHandle }: { idOrHandle: string }) {
               </div>
             )}
           </Card>
-
-          {/* F. Associated Products */}
-          <CatalogPdpProductsCard
-            title="Associated Products"
-            products={products}
-            emptyTitle="No products associated"
-            emptyDescription="Products belonging to this application's categories will appear here."
-          />
         </div>
 
         {/* Supporting Sidebar */}
@@ -291,6 +318,21 @@ export function ApplicationPdpView({ idOrHandle }: { idOrHandle: string }) {
         entityName={entity.name}
         isPending={isDeleting}
         onConfirm={handleConfirmDelete}
+      />
+
+      <ApplicationFormDrawer
+        open={drawerOpen}
+        onOpenChange={setDrawerOpen}
+        target={{
+          id: entity.id,
+          name: entity.name,
+          subtitle: entity.subtitle,
+          description: entity.description,
+          status: entity.status,
+          thumbnail: entity.thumbnail,
+          banner_url: entity.banner_url,
+        }}
+        onSaved={handleDrawerSaved}
       />
     </div>
   )

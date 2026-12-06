@@ -1,5 +1,6 @@
 'use server'
 
+import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/server'
 import { requireAdmin } from '@/lib/auth/require-admin'
 
@@ -408,6 +409,139 @@ export async function getCollectionPdpData(idOrSlug: string): Promise<{
       data: null,
       success: false,
       error: error instanceof Error ? error.message : 'Failed to load collection',
+    }
+  }
+}
+
+// =============================================
+// APPLICATION DRAWER: ASSIGNABLE CATEGORIES
+// =============================================
+
+export interface DrawerAssignableCategory {
+  id: string
+  name: string
+  thumbnail: string | null
+  status: string
+  product_count: number
+}
+
+export async function getAssignableCategoriesForApplicationDrawer(
+  applicationId: string
+): Promise<{
+  categories: DrawerAssignableCategory[]
+  assignedCategoryIds: string[]
+  success: boolean
+  error?: string
+}> {
+  try {
+    const authCheck = await requireAdmin('staff')
+    if (!authCheck.authorized) {
+      return { categories: [], assignedCategoryIds: [], success: false, error: authCheck.error }
+    }
+
+    const supabase = createAdminClient()
+
+    const [categoriesRes, assignedRes, prodCatsRes] = await Promise.all([
+      supabase
+        .from('categories')
+        .select('id, title, thumbnail, status, categories_card_position')
+        .order('categories_card_position', { ascending: true, nullsFirst: false })
+        .order('title', { ascending: true }),
+      supabase
+        .from('application_categories')
+        .select('category_id')
+        .eq('application_id', applicationId),
+      supabase.from('product_categories').select('category_id'),
+    ])
+
+    if (categoriesRes.error) throw categoriesRes.error
+
+    const countMap: Record<string, number> = {}
+    for (const row of prodCatsRes.data || []) {
+      countMap[row.category_id] = (countMap[row.category_id] || 0) + 1
+    }
+
+    const categories: DrawerAssignableCategory[] = (categoriesRes.data || []).map((c: any) => ({
+      id: c.id,
+      name: c.title,
+      thumbnail: c.thumbnail || null,
+      status: c.status || 'active',
+      product_count: countMap[c.id] || 0,
+    }))
+
+    const assignedCategoryIds = [
+      ...new Set((assignedRes.data || []).map((r) => r.category_id).filter(Boolean)),
+    ]
+
+    return {
+      categories,
+      assignedCategoryIds,
+      success: true,
+    }
+  } catch (error) {
+    console.error('Error loading assignable categories for application:', error)
+    return {
+      categories: [],
+      assignedCategoryIds: [],
+      success: false,
+      error: error instanceof Error ? error.message : 'Failed to load categories',
+    }
+  }
+}
+
+export async function syncApplicationDrawerCategories(
+  applicationId: string,
+  categoryIds: string[]
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const authCheck = await requireAdmin('staff')
+    if (!authCheck.authorized) {
+      return { success: false, error: authCheck.error }
+    }
+
+    const supabase = createAdminClient()
+
+    const { data: existingRows, error: fetchError } = await supabase
+      .from('application_categories')
+      .select('category_id')
+      .eq('application_id', applicationId)
+
+    if (fetchError) throw fetchError
+
+    const existingSet = new Set((existingRows || []).map((r) => r.category_id))
+    const desiredSet = new Set(categoryIds)
+
+    const toAdd = [...desiredSet].filter((cid) => !existingSet.has(cid))
+    const toRemove = [...existingSet].filter((cid) => !desiredSet.has(cid))
+
+    if (toRemove.length > 0) {
+      const { error: delError } = await supabase
+        .from('application_categories')
+        .delete()
+        .eq('application_id', applicationId)
+        .in('category_id', toRemove)
+      if (delError) throw delError
+    }
+
+    if (toAdd.length > 0) {
+      const insertPayload = toAdd.map((category_id) => ({
+        application_id: applicationId,
+        category_id,
+      }))
+      const { error: insError } = await supabase
+        .from('application_categories')
+        .insert(insertPayload)
+      if (insError) throw insError
+    }
+
+    revalidatePath('/admin/applications')
+    revalidatePath(`/admin/applications/${applicationId}`)
+    return { success: true }
+  } catch (error) {
+    console.error('Error syncing application categories:', error)
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Failed to update assigned categories',
     }
   }
 }
