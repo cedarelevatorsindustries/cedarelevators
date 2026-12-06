@@ -4,13 +4,15 @@ import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/server'
 import { requireAdmin } from '@/lib/auth/require-admin'
 import { isIssuedQuoteStatus } from '@/lib/quote-state-machine'
-import { calculateQuoteTotals } from '@/lib/utils/quote-pricing'
+import { calculateQuoteTotals, formatINR } from '@/lib/utils/quote-pricing'
 import { getVerifiedCompanyConfig } from '@/lib/services/quote-notifications'
 import {
+  downloadInvoicePdfFromStorage,
   generateInvoicePdfBuffer,
   uploadInvoicePdfToPrivateStorage,
   type InvoicePdfPayload,
 } from '@/lib/services/quote-invoice-pdf'
+import { sendInvoiceEmail } from '@/lib/services/email'
 import { logQuoteAction } from './quote-audit'
 import type {
   QuoteInvoice,
@@ -383,8 +385,8 @@ export async function issueQuoteInvoice(
         terms_and_conditions: preview.termsAndConditions,
         notes: notes?.trim() || null,
         pdf_storage_path: uploaded.path,
-        issued_by: authCheck.admin.clerk_user_id,
-        issued_by_name: authCheck.admin.full_name || authCheck.admin.email,
+        issued_by: authCheck.adminUser.clerk_user_id,
+        issued_by_name: authCheck.adminUser.full_name || authCheck.adminUser.email,
         issued_at: issuedAt,
       })
       .select()
@@ -421,9 +423,7 @@ export async function issueQuoteInvoice(
       return { success: false, error: `Failed to store invoice items: ${itemsError.message}` }
     }
 
-    await logQuoteAction({
-      quoteId,
-      actionType: 'invoice_issued',
+    await logQuoteAction(quoteId, 'invoice_issued', {
       oldStatus: quote.status,
       newStatus: quote.status,
       newTotal: preview.grandTotal,
@@ -492,8 +492,8 @@ export async function recordQuoteInvoicePayment(input: {
       p_reference_id: input.referenceId?.trim() || null,
       p_internal_note: input.internalNote?.trim() || null,
       p_idempotency_key: input.idempotencyKey?.trim() || null,
-      p_recorded_by: authCheck.admin.clerk_user_id,
-      p_recorded_by_name: authCheck.admin.full_name || authCheck.admin.email,
+      p_recorded_by: authCheck.adminUser.clerk_user_id,
+      p_recorded_by_name: authCheck.adminUser.full_name || authCheck.adminUser.email,
     })
 
     if (error) {
@@ -506,9 +506,7 @@ export async function recordQuoteInvoicePayment(input: {
 
     const updatedInvoice = rpcResult.invoice
     if (!rpcResult.duplicate && updatedInvoice?.quote_id) {
-      await logQuoteAction({
-        quoteId: updatedInvoice.quote_id,
-        actionType: 'payment_recorded',
+      await logQuoteAction(updatedInvoice.quote_id, 'payment_recorded', {
         newTotal: Number(updatedInvoice.amount_paid),
         notes: `Recorded ${input.paymentMethod} payment of ${amount} on ${updatedInvoice.invoice_number}`,
         metadata: {
@@ -580,7 +578,19 @@ export async function previewDealCompletionStock(invoiceId: string): Promise<{
     const prodMap = new Map<string, any>((productsRes.data || []).map((p: any) => [p.id, p]))
     const varMap = new Map<string, any>((variantsRes.data || []).map((v: any) => [v.id, v]))
 
-    const previewItems: StockCheckPreviewItem[] = invoiceItems.map((it: any) => {
+    // Aggregate quantities by (product_id, variant_id) so duplicate lines are validated accurately
+    const aggregatedMap = new Map<string, any>()
+    for (const it of invoiceItems as any[]) {
+      const key = it.product_id ? `${it.product_id}::${it.variant_id || 'base'}` : `manual::${it.id}`
+      const existing = aggregatedMap.get(key)
+      if (existing) {
+        existing.quantity += Number(it.quantity) || 0
+      } else {
+        aggregatedMap.set(key, { ...it, quantity: Number(it.quantity) || 0 })
+      }
+    }
+
+    const previewItems: StockCheckPreviewItem[] = Array.from(aggregatedMap.values()).map((it: any) => {
       if (!it.product_id) {
         return {
           product_id: null,
@@ -695,8 +705,8 @@ export async function completeQuoteInvoiceDeal(invoiceId: string): Promise<{
     const supabase = createAdminClient()
     const { data: rpcResult, error } = await supabase.rpc('complete_quote_invoice_deal', {
       p_invoice_id: invoiceId,
-      p_admin_id: authCheck.admin.clerk_user_id,
-      p_admin_name: authCheck.admin.full_name || authCheck.admin.email,
+      p_admin_id: authCheck.adminUser.clerk_user_id,
+      p_admin_name: authCheck.adminUser.full_name || authCheck.adminUser.email,
     })
 
     if (error) {
@@ -713,9 +723,7 @@ export async function completeQuoteInvoiceDeal(invoiceId: string): Promise<{
     }
 
     const completedInvoice = rpcResult.invoice
-    await logQuoteAction({
-      quoteId: completedInvoice.quote_id,
-      actionType: 'deal_completed',
+    await logQuoteAction(completedInvoice.quote_id, 'deal_completed', {
       notes: `Deal marked completed and stock deducted for ${completedInvoice.invoice_number}`,
       metadata: {
         invoice_id: invoiceId,
@@ -734,5 +742,155 @@ export async function completeQuoteInvoiceDeal(invoiceId: string): Promise<{
     }
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to complete deal' }
+  }
+}
+
+export async function sendQuoteInvoiceToCustomer(invoiceId: string): Promise<{
+  success: boolean
+  sentTo?: string
+  error?: string
+}> {
+  try {
+    const authCheck = await requireAdmin('manager')
+    if (!authCheck.authorized) {
+      return { success: false, error: authCheck.error }
+    }
+
+    const supabase = createAdminClient()
+    const { data: invoice, error } = await supabase
+      .from('quote_invoices')
+      .select(
+        '*, items:quote_invoice_items(*), quote:quotes(quote_number, requester_email, guest_email, requester_name, guest_name)'
+      )
+      .eq('id', invoiceId)
+      .eq('status', 'issued')
+      .maybeSingle()
+
+    if (error || !invoice) {
+      return { success: false, error: 'Issued invoice not found' }
+    }
+
+    const customerSnapshot = invoice.customer_snapshot || {}
+    const recipientEmail = (
+      customerSnapshot.email ||
+      invoice.quote?.requester_email ||
+      invoice.quote?.guest_email ||
+      ''
+    ).trim()
+
+    if (!recipientEmail) {
+      return { success: false, error: 'Customer email address is missing on this quotation.' }
+    }
+
+    const customerName =
+      customerSnapshot.name ||
+      invoice.quote?.requester_name ||
+      invoice.quote?.guest_name ||
+      'Customer'
+
+    const company = invoice.company_snapshot || {}
+    const items = Array.isArray(invoice.items) ? invoice.items : []
+    const quoteNumber = invoice.quote?.quote_number || invoice.quote_id
+
+    let pdfBuffer: Buffer
+    if (invoice.pdf_storage_path) {
+      try {
+        pdfBuffer = await downloadInvoicePdfFromStorage(invoice.pdf_storage_path)
+      } catch {
+        pdfBuffer = generateInvoicePdfBuffer({
+          invoiceNumber: invoice.invoice_number,
+          invoiceDate: invoice.invoice_date || invoice.issued_at,
+          quoteNumber,
+          currency: invoice.currency || 'INR',
+          company: {
+            name: company.name || 'CEDAR ELEVATORS INDUSTRIES',
+            addressLine1: company.addressLine1 || null,
+            addressLine2: company.addressLine2 || null,
+            cityStatePin: company.cityStatePin || null,
+            phone: company.phone || null,
+            email: company.email || null,
+            gstin: company.gstin || null,
+          },
+          customer: {
+            name: customerName,
+            email: recipientEmail,
+            phone: customerSnapshot.phone || null,
+            companyName: customerSnapshot.companyName || null,
+            gstNumber: customerSnapshot.gstNumber || null,
+            projectName: customerSnapshot.projectName || null,
+            projectLocation: customerSnapshot.projectLocation || null,
+          },
+          items: items.map((it: any) => ({
+            productName: it.product_name,
+            sku: it.sku,
+            variantTitle: it.variant_title,
+            unit: it.unit || 'Unit',
+            quantity: Number(it.quantity) || 1,
+            unitPrice: Number(it.unit_price) || 0,
+            discountPercentage: Number(it.discount_percentage) || 0,
+            lineTotal: Number(it.line_total) || 0,
+          })),
+          subtotal: Number(invoice.subtotal || 0),
+          discountTotal: Number(invoice.discount_total || 0),
+          taxableAmount: Number(invoice.taxable_amount || 0),
+          taxEnabled: Boolean(invoice.tax_enabled),
+          taxRate: Number(invoice.tax_rate || 0),
+          taxTotal: Number(invoice.tax_total || 0),
+          grandTotal: Number(invoice.grand_total || 0),
+          amountPaid: Number(invoice.amount_paid || 0),
+          outstandingAmount: Number(invoice.outstanding_amount || 0),
+          paymentStatus: invoice.payment_status || 'unpaid',
+          termsAndConditions: invoice.terms_and_conditions || null,
+          notes: invoice.notes || null,
+        })
+      }
+    } else {
+      return { success: false, error: 'Invoice PDF is not available.' }
+    }
+
+    const paymentStatusLabel =
+      invoice.payment_status === 'paid'
+        ? 'Paid'
+        : invoice.payment_status === 'partially_paid'
+          ? 'Partially Paid'
+          : invoice.payment_status === 'overpaid'
+            ? 'Overpaid'
+            : 'Unpaid'
+
+    const emailRes = await sendInvoiceEmail(recipientEmail, {
+      invoiceNumber: invoice.invoice_number,
+      quoteNumber,
+      customerName,
+      invoiceDate: new Date(invoice.invoice_date || invoice.issued_at).toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }),
+      grandTotalFormatted: formatINR(Number(invoice.grand_total || 0)),
+      amountPaidFormatted: formatINR(Number(invoice.amount_paid || 0)),
+      outstandingFormatted: formatINR(Math.max(0, Number(invoice.outstanding_amount || 0))),
+      paymentStatusLabel,
+      pdfBuffer,
+      supportEmail: company.email || null,
+      supportPhone: company.phone || null,
+    })
+
+    if (!emailRes.success) {
+      return { success: false, error: emailRes.error || 'Failed to send invoice email' }
+    }
+
+    await logQuoteAction(invoice.quote_id, 'email_sent', {
+      notes: `Sent finalized invoice ${invoice.invoice_number} to ${recipientEmail}`,
+      metadata: {
+        invoice_id: invoice.id,
+        invoice_number: invoice.invoice_number,
+        recipient_email: recipientEmail,
+        message_id: emailRes.messageId || null,
+      },
+    })
+
+    return { success: true, sentTo: recipientEmail }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to send invoice to customer' }
   }
 }

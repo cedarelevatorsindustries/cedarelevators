@@ -15,6 +15,12 @@ export interface SaveCommercialPricingInput {
     product_name?: string
     unit?: string
     is_manual?: boolean
+    product_id?: string | null
+    variant_id?: string | null
+    product_sku?: string | null
+    product_thumbnail?: string | null
+    variant_title?: string | null
+    variant_sku?: string | null
   }>
   overallDiscountType?: 'fixed' | 'percentage'
   overallDiscountValue?: number
@@ -61,6 +67,21 @@ export async function saveQuoteCommercialPricing(
       return { success: false, error: `Cannot modify pricing when quote is ${quote.status}` }
     }
 
+    const { data: completedInvoice } = await supabase
+      .from('quote_invoices')
+      .select('id, invoice_number')
+      .eq('quote_id', quoteId)
+      .eq('status', 'issued')
+      .eq('fulfilment_status', 'completed')
+      .maybeSingle()
+
+    if (completedInvoice) {
+      return {
+        success: false,
+        error: `Deal is closed (${completedInvoice.invoice_number}). Quotation is read-only.`,
+      }
+    }
+
     const dbItems = quote.items || []
     const inputItems = input.items || []
     const inputMap = new Map(inputItems.map((i) => [i.id, i]))
@@ -72,26 +93,30 @@ export async function saveQuoteCommercialPricing(
       }
     }
 
-    // 1. Handle removal of manual line items (strictly only product_id IS NULL)
-    const manualItemsToDelete = dbItems.filter(
-      (dbItem: any) => dbItem.product_id === null && !inputMap.has(dbItem.id)
+    // 1. Handle removal of manual or admin-added catalogue line items
+    const itemsToDelete = dbItems.filter(
+      (dbItem: any) =>
+        (dbItem.product_id === null || Boolean(dbItem.specifications?.added_by_admin)) &&
+        !inputMap.has(dbItem.id)
     )
-    if (manualItemsToDelete.length > 0) {
+    if (itemsToDelete.length > 0) {
       await supabase
         .from('quote_items')
         .delete()
         .in(
           'id',
-          manualItemsToDelete.map((i: any) => i.id)
+          itemsToDelete.map((i: any) => i.id)
         )
         .eq('quote_id', quoteId)
-        .is('product_id', null)
     }
 
-    // 2. Insert any newly added manual line items (id starts with 'manual-' or is_manual without DB row)
+    // 2. Insert any newly added manual or catalogue line items
     const dbItemIds = new Set(dbItems.map((d: any) => d.id))
     const newManualInputs = inputItems.filter(
       (i) => (i.is_manual || i.id.startsWith('manual-')) && !dbItemIds.has(i.id)
+    )
+    const newCatalogInputs = inputItems.filter(
+      (i) => !i.is_manual && i.id.startsWith('catalog-') && i.product_id && !dbItemIds.has(i.id)
     )
 
     const insertedManualItems: any[] = []
@@ -122,8 +147,43 @@ export async function saveQuoteCommercialPricing(
       }
     }
 
+    for (const nc of newCatalogInputs) {
+      const desc = (nc.product_name || '').trim()
+      if (!desc || !nc.product_id) continue
+      const qty = nc.quantity && nc.quantity >= 1 ? Math.min(10000, Math.floor(nc.quantity)) : 1
+      const unitPrice = Math.max(0, Number(nc.unit_price) || 0)
+      const discPct = Math.min(100, Math.max(0, Number(nc.discount_percentage) || 0))
+      const { data: insertedRow, error: insErr } = await supabase
+        .from('quote_items')
+        .insert({
+          quote_id: quoteId,
+          product_id: nc.product_id,
+          variant_id: nc.variant_id || null,
+          product_name: desc,
+          product_sku: nc.product_sku || null,
+          product_thumbnail: nc.product_thumbnail || null,
+          variant_title: nc.variant_title || null,
+          variant_sku: nc.variant_sku || null,
+          quantity: qty,
+          unit_price: unitPrice,
+          discount_percentage: discPct,
+          specifications: { unit: (nc.unit || 'Unit').trim() || 'Unit', added_by_admin: true },
+          bulk_pricing_requested: false,
+        })
+        .select('*')
+        .single()
+
+      if (!insErr && insertedRow) {
+        insertedManualItems.push(insertedRow)
+        inputMap.set(insertedRow.id, { ...nc, id: insertedRow.id })
+      }
+    }
+
     const activeDbItems = [
-      ...dbItems.filter((d: any) => d.product_id !== null || inputMap.has(d.id)),
+      ...dbItems.filter(
+        (d: any) =>
+          (d.product_id !== null && !d.specifications?.added_by_admin) || inputMap.has(d.id)
+      ),
       ...insertedManualItems,
     ]
 

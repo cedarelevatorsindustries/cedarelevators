@@ -1,0 +1,5 @@
+object_or_record,category,action_taken,backup_location,status
+"products (5 blob: rows)","DATA_REPAIR","Updated thumbnail_url from verified primary Cloudinary image","C:\Users\manikandan\.gemini\antigravity\brain\df980ecb-9320-4a26-8c0f-0ff6e534a275\backups\db-task2\products_backup.json","COMPLETED_AND_VERIFIED"
+"products (37 null thumbnail rows)","CATALOGUE_REVIEW","Retained null (0 valid gallery images); documented for manual upload","C:\Users\manikandan\.gemini\antigravity\brain\df980ecb-9320-4a26-8c0f-0ff6e534a275\backups\db-task2\products_backup.json","RETAINED"
+"public.admin_users","SECURITY_DDL","Created versioned migration 20261206_secure_legacy_admin_users.sql","C:\Users\manikandan\.gemini\antigravity\brain\df980ecb-9320-4a26-8c0f-0ff6e534a275\backups\db-task2\admin_users_backup.json","PENDING_SQL_EXECUTION_NO_DIRECT_PG_ACCESS"
+"cedar-production-baseline.sql","SCHEMA_BASELINE","Documented exact pg_dump / supabase db pull procedure","N/A","BLOCKED_NO_DIRECT_PG_ACCESS"

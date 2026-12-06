@@ -603,3 +603,14 @@
 .hover\:scale-105:hover {
   transform: scale(1.05);
 }
+
+/* Lock background page scrolling whenever any dialog or modal overlay is open */
+html:has(.fixed.inset-0[class*="bg-black/"]),
+html:has([role="dialog"][data-state="open"]),
+html:has([role="alertdialog"][data-state="open"]),
+body:has(.fixed.inset-0[class*="bg-black/"]),
+body:has([role="dialog"][data-state="open"]),
+body:has([role="alertdialog"][data-state="open"]) {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}

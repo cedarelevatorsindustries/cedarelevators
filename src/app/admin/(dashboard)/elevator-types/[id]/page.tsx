@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { ArrowLeft, Edit, Trash2, Package, Calendar, Loader2, Image as ImageIcon, Search, FileText, ChevronRight } from "lucide-react"
 import { useElevatorType, useDeleteElevatorType, useElevatorTypeProducts } from "@/hooks/queries/useElevatorTypes"
@@ -29,8 +30,15 @@ export default function ElevatorTypeDetailPage({ params }: { params: Promise<{ i
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="h-8 w-8 animate-spin text-orange-600" />
+      <div className="space-y-6 p-6 max-w-5xl mx-auto" aria-busy="true" aria-label="Loading elevator type">
+        <Skeleton className="h-7 w-56 bg-[#EAE8E2]" />
+        <div className="bg-white border border-[#EAE8E2] rounded-xl p-6 space-y-4">
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Skeleton className="h-10 w-full bg-[#F0EDE6]" />
+            <Skeleton className="h-10 w-full bg-[#F0EDE6]" />
+          </div>
+          <Skeleton className="h-24 w-full bg-[#F0EDE6]" />
+        </div>
       </div>
     )
   }

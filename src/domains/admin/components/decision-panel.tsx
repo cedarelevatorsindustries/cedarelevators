@@ -159,36 +159,38 @@ export function DecisionPanel({
           )}
 
           {/* Timestamped Note Entry */}
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={newLogNote}
-              onChange={(e) => setNewLogNote(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  handleLogInternalNote()
-                }
-              }}
-              placeholder="Add timestamped internal note..."
-              className="flex-1 h-8 px-2.5 bg-white border border-[#EAE8E2] rounded-lg text-xs text-[#171717] outline-none focus:border-[#E85A24]"
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!newLogNote.trim() || isAddingNote}
-              onClick={handleLogInternalNote}
-              className="h-8 px-2.5 border-[#EAE8E2] bg-[#FAF9F6] hover:bg-[#F0EDE6] text-xs shrink-0"
-            >
-              {isAddingNote ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Plus className="w-3.5 h-3.5 mr-1" />
-              )}
-              Add
-            </Button>
-          </div>
+          {canEditPricing && (
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newLogNote}
+                onChange={(e) => setNewLogNote(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    handleLogInternalNote()
+                  }
+                }}
+                placeholder="Add timestamped internal note..."
+                className="flex-1 h-8 px-2.5 bg-white border border-[#EAE8E2] rounded-lg text-xs text-[#171717] outline-none focus:border-[#E85A24]"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={!newLogNote.trim() || isAddingNote}
+                onClick={handleLogInternalNote}
+                className="h-8 px-2.5 border-[#EAE8E2] bg-[#FAF9F6] hover:bg-[#F0EDE6] text-xs shrink-0"
+              >
+                {isAddingNote ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Plus className="w-3.5 h-3.5 mr-1" />
+                )}
+                Add
+              </Button>
+            </div>
+          )}
 
           {adminResponses.length > 0 && (
             <div className="space-y-2 max-h-44 overflow-y-auto pt-0.5">

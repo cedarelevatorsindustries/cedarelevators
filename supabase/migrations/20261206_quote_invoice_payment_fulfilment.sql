@@ -270,13 +270,19 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'already_completed', true, 'error', 'Deal is already marked as completed.');
   END IF;
 
-  -- Pass 1: Lock and validate stock for all tracked items in deterministic order
+  -- Pass 1: Aggregate required quantities by (product_id, variant_id), lock rows in deterministic order, and validate stock
   FOR v_item IN
-    SELECT *
+    SELECT
+      product_id,
+      variant_id,
+      MAX(product_name) AS product_name,
+      MAX(variant_title) AS variant_title,
+      SUM(quantity)::INTEGER AS total_required
     FROM quote_invoice_items
     WHERE invoice_id = p_invoice_id
       AND product_id IS NOT NULL
-    ORDER BY product_id, variant_id NULLS FIRST, id
+    GROUP BY product_id, variant_id
+    ORDER BY product_id, variant_id NULLS FIRST
   LOOP
     SELECT COALESCE(track_inventory, true), COALESCE(stock_quantity, 0), name
     INTO v_track_inventory, v_available, v_prod_name
@@ -290,7 +296,7 @@ BEGIN
         'variant_id', v_item.variant_id,
         'product_name', v_item.product_name,
         'available', 0,
-        'required', v_item.quantity,
+        'required', v_item.total_required,
         'reason', 'Product record not found'
       ));
       CONTINUE;
@@ -313,21 +319,21 @@ BEGIN
           'variant_id', v_item.variant_id,
           'product_name', v_item.product_name,
           'available', 0,
-          'required', v_item.quantity,
+          'required', v_item.total_required,
           'reason', 'Variant record not found'
         ));
         CONTINUE;
       END IF;
     END IF;
 
-    IF v_available < v_item.quantity THEN
+    IF v_available < v_item.total_required THEN
       v_insufficient := v_insufficient || jsonb_build_array(jsonb_build_object(
         'product_id', v_item.product_id,
         'variant_id', v_item.variant_id,
         'product_name', v_item.product_name,
         'variant_title', v_item.variant_title,
         'available', v_available,
-        'required', v_item.quantity
+        'required', v_item.total_required
       ));
     END IF;
   END LOOP;
@@ -366,18 +372,19 @@ BEGIN
       WHERE id = v_item.variant_id;
 
       v_new_qty := v_available - v_item.quantity;
+      IF v_new_qty < 0 THEN
+        RAISE EXCEPTION 'Negative stock prevented for variant %', v_item.variant_id;
+      END IF;
 
       UPDATE product_variants
-      SET inventory_quantity = v_new_qty
-      WHERE id = v_item.variant_id;
-
-      -- Also sync aggregate product stock_quantity if tracked
-      UPDATE products
-      SET stock_quantity = GREATEST(0, COALESCE(stock_quantity, 0) - v_item.quantity),
+      SET inventory_quantity = v_new_qty,
           updated_at = NOW()
-      WHERE id = v_item.product_id;
+      WHERE id = v_item.variant_id;
     ELSE
       v_new_qty := v_available - v_item.quantity;
+      IF v_new_qty < 0 THEN
+        RAISE EXCEPTION 'Negative stock prevented for product %', v_item.product_id;
+      END IF;
 
       UPDATE products
       SET stock_quantity = v_new_qty,
@@ -436,3 +443,16 @@ BEGIN
   );
 END;
 $$ LANGUAGE plpgsql;
+
+-- 8. Restrict RPC execution strictly to service_role (never anon/authenticated)
+REVOKE ALL ON FUNCTION increment_invoice_counter(DATE) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION increment_invoice_counter(DATE) TO service_role;
+
+REVOKE ALL ON FUNCTION record_quote_invoice_payment(UUID, NUMERIC, DATE, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION record_quote_invoice_payment(UUID, NUMERIC, DATE, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) TO service_role;
+
+REVOKE ALL ON FUNCTION complete_quote_invoice_deal(UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION complete_quote_invoice_deal(UUID, TEXT, TEXT) TO service_role;
+
+-- 9. Refresh PostgREST schema cache
+NOTIFY pgrst, 'reload schema';

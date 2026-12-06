@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Quote } from '@/types/b2b/quote'
+import { Quote, QuoteInvoice } from '@/types/b2b/quote'
 import {
   ArrowLeft,
   Calendar,
@@ -15,6 +15,9 @@ import {
   Inbox,
   Calculator,
   FileCheck,
+  Receipt,
+  IndianRupee,
+  PackageCheck,
   XCircle,
   AlertCircle,
 } from 'lucide-react'
@@ -29,6 +32,7 @@ export type DraftSaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 interface QuoteHeaderProps {
   quote: Quote
+  invoice?: QuoteInvoice | null
   statusConfig: { color: string; icon: any; label: string }
   isSaving: boolean
   saveStatus?: DraftSaveStatus
@@ -47,6 +51,7 @@ interface QuoteHeaderProps {
 
 export function QuoteHeader({
   quote,
+  invoice,
   statusConfig,
   isSaving,
   saveStatus = 'idle',
@@ -95,6 +100,17 @@ export function QuoteHeader({
   const isRejected = quote.status === 'rejected'
   const isExpired = quote.status === 'expired'
 
+  const isInvoiced = Boolean(invoice && invoice.status === 'issued')
+  const isPaid = Boolean(
+    isInvoiced &&
+      (invoice?.payment_status === 'paid' || invoice?.payment_status === 'overpaid')
+  )
+  const isPartiallyPaid = Boolean(
+    isInvoiced && invoice?.payment_status === 'partially_paid'
+  )
+  const isCompleted = Boolean(isInvoiced && invoice?.fulfilment_status === 'completed')
+  const isDealClosed = isCompleted
+
   const stages = [
     {
       label: 'Received',
@@ -126,11 +142,38 @@ export function QuoteHeader({
       icon: FileCheck,
       state: isQuotedStage ? ('done' as const) : ('pending' as const),
     },
+    {
+      label: 'Invoiced',
+      icon: Receipt,
+      state: isInvoiced
+        ? ('done' as const)
+        : isQuotedStage
+          ? ('current' as const)
+          : ('pending' as const),
+    },
+    {
+      label: isPartiallyPaid ? 'Partial Paid' : 'Paid',
+      icon: IndianRupee,
+      state: isPaid
+        ? ('done' as const)
+        : isInvoiced
+          ? ('current' as const)
+          : ('pending' as const),
+    },
+    {
+      label: 'Completed',
+      icon: PackageCheck,
+      state: isCompleted
+        ? ('done' as const)
+        : isPaid
+          ? ('current' as const)
+          : ('pending' as const),
+    },
   ]
 
-  // Progressive connector fill percentage across the 3 segments between 4 nodes
-  const completedSegments = stages.slice(0, 3).filter((s) => s.state === 'done').length
-  const progressPercent = (completedSegments / 3) * 100
+  // Progressive connector fill percentage across the 6 segments between 7 nodes
+  const completedSegments = stages.slice(0, 6).filter((s) => s.state === 'done').length
+  const progressPercent = (completedSegments / 6) * 100
 
   return (
     <header className="bg-white border border-[#EAE8E2] rounded-xl p-4 sm:p-5 space-y-4">
@@ -216,6 +259,13 @@ export function QuoteHeader({
                 Rev {quote.current_revision}
               </span>
             )}
+
+            {isDealClosed && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <PackageCheck className="w-3 h-3" />
+                Deal Closed
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6B6760]">
@@ -235,65 +285,79 @@ export function QuoteHeader({
           </div>
         </div>
 
-        {/* Action Hierarchy: Tertiary (Preview), Secondary (Save Draft), Primary (Issue & Send) */}
+        {/* Action Hierarchy */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {canReview && (
-            <Button
-              type="button"
-              onClick={onStartReview}
-              disabled={isSaving}
-              size="sm"
-              variant="outline"
-              className="border-[#D6D3CD] bg-white text-[#171717] hover:bg-[#FAF9F6] h-9 text-xs"
+          {isDealClosed && invoice ? (
+            <a
+              href={`/api/admin/quotes/${quote.id}/invoice/pdf`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md border border-[#D6D3CD] bg-white hover:bg-[#FAF9F6] text-xs font-medium text-[#171717] transition-colors"
             >
-              <Eye className="w-3.5 h-3.5 mr-1.5" />
-              Start Review
-            </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onPreviewPdf}
-            disabled={isSaving}
-            className="text-[#57534E] hover:text-[#171717] hover:bg-[#FAF9F6] h-9 text-xs"
-          >
-            <FileText className="w-3.5 h-3.5 mr-1.5" />
-            Preview Draft PDF
-          </Button>
-
-          {canEditPricing && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onSaveDraft}
-              disabled={isSaving || !hasUnsavedChanges}
-              className="border-[#D6D3CD] bg-white text-[#171717] hover:bg-[#FAF9F6] h-9 text-xs"
-            >
-              {isSaving ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
-              ) : (
-                <Save className="w-3.5 h-3.5 mr-1.5" />
+              <FileText className="w-3.5 h-3.5 text-[#E85A24]" />
+              Download Invoice PDF
+            </a>
+          ) : (
+            <>
+              {canReview && (
+                <Button
+                  type="button"
+                  onClick={onStartReview}
+                  disabled={isSaving}
+                  size="sm"
+                  variant="outline"
+                  className="border-[#D6D3CD] bg-white text-[#171717] hover:bg-[#FAF9F6] h-9 text-xs"
+                >
+                  <Eye className="w-3.5 h-3.5 mr-1.5" />
+                  Start Review
+                </Button>
               )}
-              Save Draft
-            </Button>
-          )}
 
-          {canIssue && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={onIssueClick}
-              disabled={isSaving || hasUnsavedChanges}
-              className="bg-[#E85A24] hover:bg-[#D14E1B] text-white h-9 text-xs shadow-none"
-            >
-              <Send className="w-3.5 h-3.5 mr-1.5" />
-              {isReissue
-                ? `Reissue Rev ${(quote.current_revision || 1) + 1}`
-                : 'Issue & Send Quotation'}
-            </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onPreviewPdf}
+                disabled={isSaving}
+                className="text-[#57534E] hover:text-[#171717] hover:bg-[#FAF9F6] h-9 text-xs"
+              >
+                <FileText className="w-3.5 h-3.5 mr-1.5" />
+                Preview Draft PDF
+              </Button>
+
+              {canEditPricing && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onSaveDraft}
+                  disabled={isSaving || !hasUnsavedChanges}
+                  className="border-[#D6D3CD] bg-white text-[#171717] hover:bg-[#FAF9F6] h-9 text-xs"
+                >
+                  {isSaving ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5 mr-1.5" />
+                  )}
+                  Save Draft
+                </Button>
+              )}
+
+              {canIssue && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={onIssueClick}
+                  disabled={isSaving || hasUnsavedChanges}
+                  className="bg-[#E85A24] hover:bg-[#D14E1B] text-white h-9 text-xs shadow-none"
+                >
+                  <Send className="w-3.5 h-3.5 mr-1.5" />
+                  {isReissue
+                    ? `Reissue Rev ${(quote.current_revision || 1) + 1}`
+                    : 'Issue & Send Quotation'}
+                </Button>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -317,11 +381,11 @@ export function QuoteHeader({
             </span>
           </div>
         ) : (
-          <div className="relative mx-auto max-w-3xl px-2 sm:px-6 pt-1 pb-0.5">
+          <div className="relative mx-auto max-w-5xl px-1 sm:px-4 pt-1 pb-0.5">
             {/* Background & Progressive Orange Connector Line */}
             <div
               aria-hidden="true"
-              className="absolute left-[12.5%] right-[12.5%] top-[18px] sm:top-[22px] h-[2px] bg-[#E5E7EB] rounded-full overflow-hidden"
+              className="absolute left-[7.14%] right-[7.14%] top-[18px] sm:top-[22px] h-[2px] bg-[#E5E7EB] rounded-full overflow-hidden"
             >
               <div
                 className="h-full bg-[#E85A24] transition-all duration-300 ease-out"
@@ -329,7 +393,7 @@ export function QuoteHeader({
               />
             </div>
 
-            <div className="relative grid grid-cols-4 gap-1 sm:gap-2">
+            <div className="relative grid grid-cols-7 gap-1 sm:gap-2">
               {stages.map((stage) => {
                 const Icon = stage.icon
                 const isDone = stage.state === 'done'

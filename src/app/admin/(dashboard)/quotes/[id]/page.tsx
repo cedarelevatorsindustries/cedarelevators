@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect, use, useMemo, useCallback, useRef } from 'react'
-import { Quote, QuoteItem, QuoteAuditLog } from '@/types/b2b/quote'
+import { createPortal } from 'react-dom'
+import { Quote, QuoteItem, QuoteAuditLog, QuoteInvoice } from '@/types/b2b/quote'
 import {
   getAdminQuoteById,
   getQuoteAuditLog,
@@ -11,11 +12,13 @@ import {
   rejectQuote,
   retryQuoteNotification,
   addAdminNote,
+  type CatalogueProductSearchResult,
 } from '@/lib/actions/admin-quotes'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { X, Loader2, FileText } from 'lucide-react'
 import { format, addDays } from 'date-fns'
 import { calculateQuoteTotals, formatINR } from '@/lib/utils/quote-pricing'
@@ -25,6 +28,7 @@ import {
   QuoteHeader,
   BusinessInformation,
   QuoteItemsPricing,
+  DealFulfilmentCard,
   DecisionPanel,
   QuoteSidebar,
   getStatusConfig,
@@ -57,6 +61,7 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
   const router = useRouter()
 
   const [quote, setQuote] = useState<Quote | null>(null)
+  const [activeInvoice, setActiveInvoice] = useState<QuoteInvoice | null>(null)
   const [auditLogs, setAuditLogs] = useState<QuoteAuditLog[]>([])
   const [taxConfig, setTaxConfig] = useState<TaxConfigState | undefined>(undefined)
   const [storeConfig, setStoreConfig] = useState<StoreConfigState | undefined>(undefined)
@@ -208,10 +213,11 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
     })
   }, [editedItems, customGeneralAmount, overallDiscountType, overallDiscountValue, taxEnabled, taxRate])
 
-  const isTerminal = ['rejected', 'converted', 'expired'].includes(quote?.status || '')
+  const isDealClosed = Boolean(activeInvoice && activeInvoice.fulfilment_status === 'completed')
+  const isTerminal = ['rejected', 'converted', 'expired'].includes(quote?.status || '') || isDealClosed
   const canEditPricing = !isTerminal
-  const canReview = ['submitted', 'pending'].includes(quote?.status || '')
-  const canIssue = canIssueQuoteStatus(quote?.status)
+  const canReview = !isDealClosed && ['submitted', 'pending'].includes(quote?.status || '')
+  const canIssue = !isDealClosed && canIssueQuoteStatus(quote?.status)
   const isReissue =
     (quote?.current_revision || 0) > 0 || quote?.status === 'quoted' || quote?.status === 'approved'
 
@@ -248,6 +254,12 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
             product_name: i.product_name,
             unit: (i.specifications as any)?.unit,
             is_manual: i.product_id === null || i.id.startsWith('manual-'),
+            product_id: i.product_id,
+            variant_id: i.variant_id,
+            product_sku: i.product_sku,
+            product_thumbnail: i.product_thumbnail,
+            variant_title: i.variant_title,
+            variant_sku: i.variant_sku,
           })),
           overallDiscountType,
           overallDiscountValue,
@@ -367,6 +379,45 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
       total_price: 0,
       bulk_pricing_requested: false,
       created_at: new Date().toISOString(),
+    }
+    setEditedItems((prev) => [...prev, newItem])
+  }
+
+  const handleAddCatalogItem = (
+    product: CatalogueProductSearchResult,
+    variant?: CatalogueProductSearchResult['variants'][number] | null
+  ) => {
+    if (!quote) return
+    setHasUnsavedChanges(true)
+    const unitPrice = variant ? variant.price : product.price
+    const stockQty = product.track_inventory
+      ? variant
+        ? variant.inventory_quantity
+        : product.stock_quantity
+      : null
+
+    const newItem: QuoteItem = {
+      id: `catalog-${Date.now()}`,
+      quote_id: quote.id,
+      product_id: product.id,
+      variant_id: variant?.id || null,
+      product_name: product.name,
+      product_sku: product.sku,
+      product_thumbnail: variant?.image_url || product.thumbnail,
+      variant_title: variant?.name || null,
+      variant_sku: variant?.sku || null,
+      specifications: { unit: 'Unit', added_by_admin: true },
+      quantity: 1,
+      unit_price: unitPrice,
+      discount_percentage: 0,
+      total_price: unitPrice,
+      bulk_pricing_requested: false,
+      created_at: new Date().toISOString(),
+      inventory_reference: {
+        track_inventory: product.track_inventory,
+        quantity: stockQty,
+        low_stock_threshold: product.low_stock_threshold,
+      },
     }
     setEditedItems((prev) => [...prev, newItem])
   }
@@ -504,8 +555,92 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
 
   if (isLoading || !quote) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-7 h-7 animate-spin text-[#E85A24]" />
+      <div className="space-y-5 pb-12" aria-busy="true" aria-label="Loading quotation">
+        {/* Header & Pipeline Skeleton */}
+        <div className="bg-white border border-[#EAE8E2] rounded-xl p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-4 w-32 bg-[#F0EDE6]" />
+            <Skeleton className="h-3.5 w-44 bg-[#F0EDE6]" />
+          </div>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Skeleton className="h-6 w-48 bg-[#EAE8E2]" />
+                <Skeleton className="h-5 w-16 rounded-full bg-[#F0EDE6]" />
+                <Skeleton className="h-5 w-24 rounded-md bg-[#F0EDE6]" />
+              </div>
+              <Skeleton className="h-3.5 w-72 bg-[#F0EDE6]" />
+            </div>
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-9 w-28 rounded-md bg-[#F0EDE6]" />
+              <Skeleton className="h-9 w-24 rounded-md bg-[#F0EDE6]" />
+              <Skeleton className="h-9 w-32 rounded-md bg-[#EAE8E2]" />
+            </div>
+          </div>
+          <div className="pt-3.5 border-t border-[#F0EDE6]">
+            <div className="mx-auto max-w-5xl grid grid-cols-7 gap-2">
+              {Array.from({ length: 7 }).map((_, i) => (
+                <div key={i} className="flex flex-col items-center gap-1.5">
+                  <Skeleton className="w-8 h-8 rounded-full bg-[#F0EDE6]" />
+                  <Skeleton className="h-3 w-12 bg-[#F0EDE6]" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* 2-Column Workspace Skeleton */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div className="xl:col-span-8 space-y-5">
+            <div className="bg-white border border-[#EAE8E2] rounded-xl p-5 space-y-4">
+              <Skeleton className="h-4 w-48 bg-[#EAE8E2]" />
+              <div className="grid sm:grid-cols-2 gap-4">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="space-y-1.5">
+                    <Skeleton className="h-3 w-24 bg-[#F0EDE6]" />
+                    <Skeleton className="h-4 w-40 bg-[#EAE8E2]" />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-white border border-[#EAE8E2] rounded-xl p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-4 w-52 bg-[#EAE8E2]" />
+                <Skeleton className="h-8 w-28 rounded-md bg-[#F0EDE6]" />
+              </div>
+              {Array.from({ length: 2 }).map((_, i) => (
+                <div key={i} className="rounded-xl border border-[#EAE8E2] overflow-hidden">
+                  <div className="p-4 flex items-center gap-3.5">
+                    <Skeleton className="w-12 h-12 rounded-lg bg-[#F0EDE6] shrink-0" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-4 w-48 bg-[#EAE8E2]" />
+                      <Skeleton className="h-3 w-36 bg-[#F0EDE6]" />
+                    </div>
+                  </div>
+                  <div className="px-4 py-3 bg-[#FAF9F6] border-t border-[#F0EDE6] grid grid-cols-5 gap-3">
+                    {Array.from({ length: 5 }).map((__, j) => (
+                      <Skeleton key={j} className="h-8 w-full bg-[#EAE8E2]" />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="xl:col-span-4 space-y-5">
+            <div className="bg-white border border-[#EAE8E2] rounded-xl p-5 space-y-3">
+              <Skeleton className="h-4 w-36 bg-[#EAE8E2]" />
+              <Skeleton className="h-4 w-full bg-[#F0EDE6]" />
+              <Skeleton className="h-4 w-full bg-[#F0EDE6]" />
+              <Skeleton className="h-9 w-full rounded-md bg-[#EAE8E2]" />
+            </div>
+            <div className="bg-white border border-[#EAE8E2] rounded-xl p-5 space-y-3">
+              <Skeleton className="h-4 w-44 bg-[#EAE8E2]" />
+              <Skeleton className="h-24 w-full rounded-lg bg-[#F0EDE6]" />
+            </div>
+          </div>
+        </div>
       </div>
     )
   }
@@ -521,6 +656,7 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
     <div className="space-y-5 pb-12" data-testid="admin-quote-detail">
       <QuoteHeader
         quote={quote}
+        invoice={activeInvoice}
         statusConfig={statusConfig}
         isSaving={isSaving}
         saveStatus={saveStatus}
@@ -577,11 +713,18 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
             }}
             onItemChange={handleItemChange}
             onAddManualItem={handleAddManualItem}
+            onAddCatalogItem={handleAddCatalogItem}
             onRemoveManualItem={handleRemoveManualItem}
           />
         </div>
 
         <div className="xl:col-span-4 space-y-5">
+          <DealFulfilmentCard
+            quote={quote}
+            onDealUpdated={loadQuote}
+            onInvoiceLoaded={setActiveInvoice}
+          />
+
           <DecisionPanel
             canEditPricing={canEditPricing}
             isSaving={isSaving}
@@ -615,10 +758,12 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
       </div>
 
       {/* Confirm Issue Quotation Modal */}
-      {showIssueModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-lg bg-white border-[#EAE8E2]">
-            <CardContent className="pt-6 space-y-4">
+      {showIssueModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4">
+            <Card className="w-full max-w-lg bg-white border-[#EAE8E2] py-5">
+              <CardContent className="px-5 space-y-4">
               <div className="flex justify-between items-center">
                 <h3 className="text-base font-semibold text-[#171717]">
                   {isReissue
@@ -698,14 +843,17 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
               </div>
             </CardContent>
           </Card>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* Reject Modal */}
-      {showRejectModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-md bg-white border-[#EAE8E2]">
-            <CardContent className="pt-6 space-y-4">
+      {showRejectModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4">
+            <Card className="w-full max-w-md bg-white border-[#EAE8E2] py-5">
+              <CardContent className="px-5 space-y-4">
               <div className="flex justify-between items-center">
                 <h3 className="text-base font-semibold text-[#171717]">Reject Quotation Request</h3>
                 <Button variant="ghost" size="sm" onClick={() => setShowRejectModal(false)}>
@@ -741,8 +889,9 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
               </div>
             </CardContent>
           </Card>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   )
 }

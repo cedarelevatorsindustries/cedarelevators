@@ -298,18 +298,19 @@ export function generateInvoicePdfBuffer(data: InvoicePdfPayload): Buffer {
   y += 4.2
 
   const tableBody = data.items.map((item) => {
-    const descLines = [item.productName]
-    const metaParts: string[] = []
-    if (item.variantTitle) metaParts.push(item.variantTitle)
-    if (item.sku) metaParts.push(`SKU: ${item.sku}`)
-    if (item.discountPercentage > 0) metaParts.push(`Disc: ${item.discountPercentage}%`)
-    if (metaParts.length > 0) descLines.push(metaParts.join(' · '))
+    const combinedName = item.variantTitle
+      ? `${item.productName} - ${item.variantTitle}`
+      : item.productName
+    const descLines = [combinedName]
+    if (item.discountPercentage > 0) {
+      descLines.push(`Disc: ${item.discountPercentage}%`)
+    }
 
     return [
       descLines.join('\n'),
       `${item.quantity} ${item.unit}`,
-      formatPDFCurrency(item.unitPrice, data.currency),
-      formatPDFCurrency(item.lineTotal, data.currency),
+      formatPDFCurrency(item.unitPrice),
+      formatPDFCurrency(item.lineTotal),
     ]
   })
 
@@ -345,76 +346,112 @@ export function generateInvoicePdfBuffer(data: InvoicePdfPayload): Buffer {
   })
 
   // -------------------------------------------------------------------------
-  // D. TOTALS & PAYMENT SUMMARY
+  // D. TOTAL SUMMARY TABLE (Right-aligned, matching Quotation PDF)
   // -------------------------------------------------------------------------
-  let cursorY = ((doc as any).lastAutoTable?.finalY || y) + 7
-  if (cursorY + 46 > pageHeight - 24) {
-    doc.addPage()
-    cursorY = 18
-  }
+  const cedarOrange: [number, number, number] = [232, 90, 36] // #E85A24
+  let afterTableY = ((doc as any).lastAutoTable?.finalY || y) + 7
 
-  const summaryW = 82
-  const summaryX = pageWidth - margin - summaryW
-
-  const summaryRows: Array<[string, string]> = [
-    ['Subtotal', formatPDFCurrency(data.subtotal, data.currency)],
+  const summaryRows: Array<{ label: string; value: string; isGrandTotal?: boolean }> = [
+    { label: 'Subtotal', value: formatPDFCurrency(data.subtotal) },
   ]
   if (data.discountTotal > 0) {
-    summaryRows.push(['Discount', `- ${formatPDFCurrency(data.discountTotal, data.currency)}`])
+    summaryRows.push({
+      label: 'Discount',
+      value: `- ${formatPDFCurrency(data.discountTotal)}`,
+    })
   }
-  if (data.taxEnabled) {
-    summaryRows.push(['Taxable Amount', formatPDFCurrency(data.taxableAmount, data.currency)])
-    summaryRows.push([`GST (${data.taxRate}%)`, formatPDFCurrency(data.taxTotal, data.currency)])
+  if (data.discountTotal > 0 || (data.taxEnabled && data.taxRate > 0)) {
+    summaryRows.push({
+      label: 'Taxable Amount',
+      value: formatPDFCurrency(data.taxableAmount),
+    })
+  }
+  if (data.taxEnabled && data.taxRate > 0) {
+    summaryRows.push({
+      label: `GST (${data.taxRate}%)`,
+      value: formatPDFCurrency(data.taxTotal),
+    })
+  }
+  summaryRows.push({
+    label: `Grand Total (${data.currency})`,
+    value: formatPDFCurrency(data.grandTotal),
+    isGrandTotal: true,
+  })
+  summaryRows.push({
+    label: 'Amount Paid',
+    value: formatPDFCurrency(data.amountPaid),
+  })
+  summaryRows.push({
+    label: 'Outstanding Balance',
+    value: formatPDFCurrency(Math.max(0, data.outstandingAmount)),
+  })
+
+  const estimatedSummaryH = summaryRows.length * 8 + 8
+  if (afterTableY + estimatedSummaryH > pageHeight - 26) {
+    doc.addPage()
+    afterTableY = 18
   }
 
-  for (const [label, val] of summaryRows) {
+  const summaryW = 88
+  const summaryX = pageWidth - margin - summaryW
+  const notesW = contentWidth - summaryW - 10
+
+  let notesBottomY = afterTableY
+  if (data.notes && data.notes.trim().length > 0) {
+    doc.setFont(fonts.medium, 'normal')
+    doc.setFontSize(7.2)
+    doc.setTextColor(...cedarBlue)
+    doc.text('NOTES', margin, afterTableY + 3)
+
     doc.setFont(fonts.regular, 'normal')
-    doc.setFontSize(8.5)
+    doc.setFontSize(8.2)
     doc.setTextColor(...secondaryText)
-    doc.text(label, summaryX, cursorY)
-    doc.setTextColor(...charcoal)
-    doc.text(val, pageWidth - margin, cursorY, { align: 'right' })
-    cursorY += 5
+    const noteLines = doc.splitTextToSize(data.notes.trim(), notesW)
+    doc.text(noteLines, margin, afterTableY + 8)
+    notesBottomY = afterTableY + 8 + noteLines.length * 4.2
   }
 
-  doc.setDrawColor(...charcoal)
-  doc.setLineWidth(0.35)
-  doc.line(summaryX, cursorY, pageWidth - margin, cursorY)
-  cursorY += 5.5
-
-  doc.setFont(fonts.bold, 'normal')
-  doc.setFontSize(10.5)
-  doc.setTextColor(...charcoal)
-  doc.text('Grand Total', summaryX, cursorY)
-  doc.setTextColor(...cedarBlue)
-  doc.text(formatPDFCurrency(data.grandTotal, data.currency), pageWidth - margin, cursorY, {
-    align: 'right',
+  autoTable(doc, {
+    startY: afterTableY,
+    body: summaryRows.map((r) => [r.label, r.value]),
+    theme: 'grid',
+    showHead: 'never',
+    tableWidth: summaryW,
+    margin: { left: summaryX, right: margin, bottom: 26 },
+    styles: {
+      font: fonts.regular,
+      fontStyle: 'normal',
+      fontSize: 8.5,
+      textColor: charcoal,
+      lineColor: borderColor,
+      lineWidth: 0.25,
+      cellPadding: { top: 2.6, right: 3, bottom: 2.6, left: 3 },
+    },
+    columnStyles: {
+      0: { cellWidth: 46, halign: 'left', textColor: secondaryText },
+      1: { cellWidth: 42, halign: 'right', font: fonts.medium, textColor: charcoal },
+    },
+    didParseCell: (hookData) => {
+      const row = summaryRows[hookData.row.index]
+      if (row?.isGrandTotal) {
+        hookData.cell.styles.fillColor = subtleSurface
+        hookData.cell.styles.font = fonts.medium
+        hookData.cell.styles.cellPadding = { top: 3.2, right: 3, bottom: 3.2, left: 3 }
+        if (hookData.column.index === 0) {
+          hookData.cell.styles.fontSize = 9.8
+          hookData.cell.styles.textColor = charcoal
+        } else {
+          hookData.cell.styles.fontSize = 11.2
+          hookData.cell.styles.textColor = cedarOrange
+        }
+      }
+    },
   })
-  cursorY += 6.5
 
-  doc.setFont(fonts.regular, 'normal')
-  doc.setFontSize(8.3)
-  doc.setTextColor(...secondaryText)
-  doc.text('Amount Paid', summaryX, cursorY)
-  doc.setTextColor(...charcoal)
-  doc.text(formatPDFCurrency(data.amountPaid, data.currency), pageWidth - margin, cursorY, {
-    align: 'right',
-  })
-  cursorY += 5
+  const summaryEndY = (doc as any).lastAutoTable.finalY
+  let cursorY = Math.max(summaryEndY, notesBottomY) + 8
 
-  doc.setTextColor(...secondaryText)
-  doc.text('Outstanding Balance', summaryX, cursorY)
-  doc.setFont(fonts.medium, 'normal')
-  doc.setTextColor(...charcoal)
-  doc.text(
-    formatPDFCurrency(Math.max(0, data.outstandingAmount), data.currency),
-    pageWidth - margin,
-    cursorY,
-    { align: 'right' }
-  )
-  cursorY += 8
-
-  if (data.termsAndConditions?.trim() || data.notes?.trim()) {
+  if (data.termsAndConditions?.trim()) {
     if (cursorY + 20 > pageHeight - 24) {
       doc.addPage()
       cursorY = 18
@@ -424,32 +461,16 @@ export function generateInvoicePdfBuffer(data: InvoicePdfPayload): Buffer {
     doc.line(margin, cursorY, pageWidth - margin, cursorY)
     cursorY += 5.5
 
-    if (data.notes?.trim()) {
-      doc.setFont(fonts.medium, 'normal')
-      doc.setFontSize(8)
-      doc.setTextColor(...charcoal)
-      doc.text('Notes', margin, cursorY)
-      cursorY += 4
-      doc.setFont(fonts.regular, 'normal')
-      doc.setFontSize(8)
-      doc.setTextColor(...secondaryText)
-      const noteLines = doc.splitTextToSize(data.notes.trim(), contentWidth)
-      doc.text(noteLines, margin, cursorY)
-      cursorY += noteLines.length * 4 + 3
-    }
-
-    if (data.termsAndConditions?.trim()) {
-      doc.setFont(fonts.medium, 'normal')
-      doc.setFontSize(8)
-      doc.setTextColor(...charcoal)
-      doc.text('Terms & Conditions', margin, cursorY)
-      cursorY += 4
-      doc.setFont(fonts.regular, 'normal')
-      doc.setFontSize(7.8)
-      doc.setTextColor(...secondaryText)
-      const termsLines = doc.splitTextToSize(data.termsAndConditions.trim(), contentWidth)
-      doc.text(termsLines, margin, cursorY)
-    }
+    doc.setFont(fonts.medium, 'normal')
+    doc.setFontSize(8)
+    doc.setTextColor(...charcoal)
+    doc.text('Terms & Conditions', margin, cursorY)
+    cursorY += 4
+    doc.setFont(fonts.regular, 'normal')
+    doc.setFontSize(7.8)
+    doc.setTextColor(...secondaryText)
+    const termsLines = doc.splitTextToSize(data.termsAndConditions.trim(), contentWidth)
+    doc.text(termsLines, margin, cursorY)
   }
 
   // -------------------------------------------------------------------------

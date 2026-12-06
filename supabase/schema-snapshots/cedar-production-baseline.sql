@@ -1,0 +1,20 @@
+-- ============================================================================
+-- Cedar Elevators Production Schema Baseline (Reference Snapshot)
+-- Status: BLOCKED ON DIRECT POSTGRESQL ACCESS
+--
+-- Direct PostgreSQL connection credentials (DATABASE_URL / POSTGRES_URL) and
+-- Supabase CLI authentication for project `hbkdbrxzqaraarivudej` are not
+-- configured in this environment. Per Task 2 safety rules, this file was NOT
+-- fabricated from PostgREST OpenAPI.
+--
+-- To generate the complete pg_dump schema baseline (tables, indexes, triggers,
+-- functions, views, RLS policies, grants, extensions):
+--
+--   supabase login
+--   supabase link --project-ref hbkdbrxzqaraarivudej
+--   supabase db dump --schema public -f supabase/schema-snapshots/cedar-production-baseline.sql
+--
+-- Or with pg_dump:
+--   pg_dump "$DATABASE_URL" --schema=public --schema-only --no-owner --no-privileges \
+--     > supabase/schema-snapshots/cedar-production-baseline.sql
+-- ============================================================================

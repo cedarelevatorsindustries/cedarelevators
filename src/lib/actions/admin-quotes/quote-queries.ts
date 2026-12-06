@@ -425,3 +425,95 @@ export async function getQuoteAuditLog(quoteId: string): Promise<
     return { success: false, error: error.message || 'Failed to fetch audit log' }
   }
 }
+
+export interface CatalogueProductSearchResult {
+  id: string
+  name: string
+  sku: string | null
+  thumbnail: string | null
+  price: number
+  track_inventory: boolean
+  stock_quantity: number
+  low_stock_threshold: number
+  variants: Array<{
+    id: string
+    name: string
+    sku: string | null
+    price: number
+    inventory_quantity: number
+    image_url: string | null
+  }>
+}
+
+export async function searchCatalogueProductsForQuote(
+  queryText: string = ''
+): Promise<{
+  success: boolean
+  products?: CatalogueProductSearchResult[]
+  error?: string
+}> {
+  try {
+    const authCheck = await requireAdmin('staff')
+    if (!authCheck.authorized) {
+      return { success: false, error: authCheck.error }
+    }
+
+    const supabase = createAdminClient()
+    const safeQ = queryText.trim().replace(/[,%()]/g, '')
+
+    let query = supabase
+      .from('products')
+      .select(
+        `
+        id,
+        name,
+        sku,
+        thumbnail_url,
+        price,
+        track_inventory,
+        stock_quantity,
+        low_stock_threshold,
+        variants:product_variants(id, name, sku, price, inventory_quantity, image_url, status)
+      `
+      )
+      .eq('status', 'active')
+      .order('name', { ascending: true })
+      .limit(20)
+
+    if (safeQ) {
+      query = query.or(`name.ilike.%${safeQ}%,sku.ilike.%${safeQ}%`)
+    }
+
+    const { data, error } = await query
+    if (error) {
+      return { success: false, error: error.message }
+    }
+
+    const products: CatalogueProductSearchResult[] = (data || []).map((p: any) => ({
+      id: p.id,
+      name: p.name,
+      sku: p.sku || null,
+      thumbnail: p.thumbnail_url || null,
+      price: Number(p.price || 0),
+      track_inventory: p.track_inventory !== false,
+      stock_quantity: Number(p.stock_quantity || 0),
+      low_stock_threshold: Number(p.low_stock_threshold ?? 5),
+      variants: Array.isArray(p.variants)
+        ? p.variants
+            .filter((v: any) => v.status !== 'inactive')
+            .map((v: any) => ({
+              id: v.id,
+              name: v.name,
+              sku: v.sku || null,
+              price: Number(v.price || 0),
+              inventory_quantity: Number(v.inventory_quantity || 0),
+              image_url: v.image_url || null,
+            }))
+        : [],
+    }))
+
+    return { success: true, products }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to search products' }
+  }
+}

@@ -990,3 +990,72 @@ export async function sendGuestOtpEmail(
     return { success: false, error: err.message || 'Failed to send verification code email' }
   }
 }
+
+export async function sendInvoiceEmail(
+  to: string,
+  data: {
+    invoiceNumber: string
+    quoteNumber: string
+    customerName: string
+    invoiceDate: string
+    grandTotalFormatted: string
+    amountPaidFormatted: string
+    outstandingFormatted: string
+    paymentStatusLabel: string
+    pdfBuffer: Buffer
+    supportEmail?: string | null
+    supportPhone?: string | null
+  }
+): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  try {
+    if (!resend) {
+      return { success: false, error: 'Resend email service not configured' }
+    }
+
+    const { data: result, error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to,
+      subject: `Cedar Elevators Invoice ${data.invoiceNumber} (${data.quoteNumber})`,
+      attachments: [
+        {
+          filename: `${data.invoiceNumber}.pdf`,
+          content: data.pdfBuffer,
+        },
+      ],
+      html: `
+        <!DOCTYPE html>
+        <html>
+          <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+          <body style="font-family: Arial, Helvetica, sans-serif; line-height: 1.6; color: #1f2937; max-width: 620px; margin: 0 auto; padding: 20px; background-color: #f3f4f6;">
+            <div style="background-color: #111827; padding: 24px; border-radius: 8px 8px 0 0; border-bottom: 4px solid #ea580c;">
+              <h1 style="color: #ffffff; margin: 0; font-size: 20px;">CEDAR ELEVATORS INDUSTRIES</h1>
+              <p style="color: #d1d5db; margin: 4px 0 0 0; font-size: 13px;">Official Tax Invoice</p>
+            </div>
+            <div style="background-color: #ffffff; padding: 28px; border-radius: 0 0 8px 8px; border: 1px solid #e5e7eb; border-top: none;">
+              <h2 style="margin-top: 0; font-size: 18px; color: #111827;">Invoice ${escapeHtml(data.invoiceNumber)}</h2>
+              <p>Dear ${escapeHtml(data.customerName)},</p>
+              <p>Please find attached your official invoice for quotation <strong>${escapeHtml(data.quoteNumber)}</strong>.</p>
+              <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-left: 4px solid #ea580c; border-radius: 6px; padding: 16px; margin: 20px 0;">
+                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Invoice Number:</strong> <span style="font-family: monospace; font-weight: 700;">${escapeHtml(data.invoiceNumber)}</span></p>
+                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Invoice Date:</strong> ${escapeHtml(data.invoiceDate)}</p>
+                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Payment Status:</strong> ${escapeHtml(data.paymentStatusLabel)}</p>
+                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Amount Paid:</strong> ${escapeHtml(data.amountPaidFormatted)}</p>
+                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Outstanding Balance:</strong> ${escapeHtml(data.outstandingFormatted)}</p>
+                <p style="margin: 0; font-size: 16px; color: #111827;"><strong>Invoice Total:</strong> <span style="color: #ea580c; font-weight: 700;">${escapeHtml(data.grandTotalFormatted)}</span></p>
+              </div>
+              <p style="font-size: 13px; color: #4b5563;">The PDF invoice is attached to this email for your records.</p>
+              ${(data.supportEmail || data.supportPhone) ? `<p style="font-size: 12px; color: #6b7280; margin-top: 20px;">Questions? Contact us at ${escapeHtml(data.supportEmail || '')} ${escapeHtml(data.supportPhone || '')}</p>` : ''}
+            </div>
+          </body>
+        </html>
+      `,
+    })
+
+    if (error) {
+      return { success: false, error: error.message }
+    }
+    return { success: true, messageId: result?.id }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to send invoice email' }
+  }
+}

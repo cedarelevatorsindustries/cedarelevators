@@ -2,6 +2,7 @@
 
 import { useState, useEffect, use } from "react"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -154,8 +155,16 @@ export default function EditBannerPage({ params }: { params: Promise<{ id: strin
 
   if (isLoadingBanner) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
-        <Loader2 className="h-8 w-8 animate-spin text-orange-600" />
+      <div className="space-y-6 p-6 max-w-4xl mx-auto" aria-busy="true" aria-label="Loading banner">
+        <Skeleton className="h-7 w-48 bg-[#EAE8E2]" />
+        <div className="bg-white border border-[#EAE8E2] rounded-xl p-6 space-y-4">
+          <Skeleton className="h-44 w-full rounded-lg bg-[#F0EDE6]" />
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Skeleton className="h-10 w-full bg-[#F0EDE6]" />
+            <Skeleton className="h-10 w-full bg-[#F0EDE6]" />
+          </div>
+          <Skeleton className="h-10 w-32 rounded-md bg-[#EAE8E2]" />
+        </div>
       </div>
     )
   }

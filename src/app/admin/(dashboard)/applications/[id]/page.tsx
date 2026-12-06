@@ -3,6 +3,7 @@
 import { use, useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { SearchableMultiSelect } from "@/components/ui/searchable-multi-select"
 import { ArrowLeft, Edit, Loader2, FolderTree, Package, Calendar, Link as LinkIcon, Image as ImageIcon, X, ChevronDown, ChevronRight } from "lucide-react"
@@ -113,8 +114,22 @@ export default function ApplicationDetailPage({ params }: PageProps) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-96">
-        <Loader2 className="h-8 w-8 animate-spin text-orange-600" />
+      <div className="space-y-6 p-6 max-w-5xl mx-auto" aria-busy="true" aria-label="Loading application">
+        <div className="flex items-center justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-32 bg-[#F0EDE6]" />
+            <Skeleton className="h-7 w-56 bg-[#EAE8E2]" />
+          </div>
+          <Skeleton className="h-9 w-28 rounded-md bg-[#EAE8E2]" />
+        </div>
+        <div className="bg-white border border-[#EAE8E2] rounded-xl p-6 space-y-4">
+          <Skeleton className="h-5 w-40 bg-[#EAE8E2]" />
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Skeleton className="h-10 w-full bg-[#F0EDE6]" />
+            <Skeleton className="h-10 w-full bg-[#F0EDE6]" />
+          </div>
+          <Skeleton className="h-24 w-full bg-[#F0EDE6]" />
+        </div>
       </div>
     )
   }

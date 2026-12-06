@@ -14,8 +14,10 @@ export {
   getAdminQuoteStats,
   getAdminNewQuotesCount,
   getQuoteAuditLog,
+  searchCatalogueProductsForQuote,
   type AdminQuoteFilters,
   type QuoteListMetrics,
+  type CatalogueProductSearchResult,
 } from './quote-queries'
 
 export {
@@ -46,3 +48,14 @@ export {
   updateQuoteQuantities,
   retryQuoteNotification,
 } from './quote-management'
+
+export {
+  getQuoteInvoiceDetails,
+  previewQuoteInvoice,
+  issueQuoteInvoice,
+  recordQuoteInvoicePayment,
+  previewDealCompletionStock,
+  completeQuoteInvoiceDeal,
+  sendQuoteInvoiceToCustomer,
+  type InvoicePreviewData,
+} from './quote-invoice'
