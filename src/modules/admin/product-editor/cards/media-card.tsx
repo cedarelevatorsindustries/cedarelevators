@@ -73,28 +73,36 @@ export function MediaCard({ images, onImagesChange, onUploadingChange }: MediaCa
       const added: ProductImageItem[] = []
 
       if (validFiles.length > 0) {
-        const sigRes = await fetch("/api/upload/cloudinary/signature", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ folder: "products" }),
-        })
-
-        if (!sigRes.ok) {
-          const sigErr = await sigRes.json().catch(() => ({}))
-          throw new Error(sigErr?.error || "Failed to initialize image upload.")
-        }
-
-        const { signature, timestamp, cloudName, apiKey, folder } = await sigRes.json()
-        const uploadUrl = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`
-
         const results = await Promise.all(
           validFiles.map(async (file, idx) => {
+            const isMainSlot = images.length === 0 && idx === 0
+            const sigRes = await fetch("/api/media/cloudinary/sign", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                category: isMainSlot ? "product-main" : "product-gallery",
+                entitySlug: file.name.replace(/\.[^.]+$/, ""),
+                index: images.length + idx,
+              }),
+            })
+
+            if (!sigRes.ok) {
+              const sigErr = await sigRes.json().catch(() => ({}))
+              throw new Error(sigErr?.error || "Failed to initialize image upload.")
+            }
+
+            const { signature, timestamp, cloudName, apiKey, folder, publicId, displayName } =
+              await sigRes.json()
+            const uploadUrl = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`
+
             const payload = new FormData()
             payload.append("file", file)
             payload.append("api_key", apiKey)
             payload.append("timestamp", String(timestamp))
             payload.append("signature", signature)
-            payload.append("folder", folder)
+            payload.append("asset_folder", folder)
+            payload.append("public_id", publicId)
+            payload.append("display_name", displayName)
 
             const res = await fetch(uploadUrl, {
               method: "POST",
@@ -109,12 +117,28 @@ export function MediaCard({ images, onImagesChange, onUploadingChange }: MediaCa
             }
 
             const data = await res.json()
+
+            // Server-side verification of the uploaded asset
+            const verifyRes = await fetch("/api/media/cloudinary/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                publicId: data.public_id,
+                resourceType: "image",
+              }),
+            })
+            if (!verifyRes.ok) {
+              const vErr = await verifyRes.json().catch(() => ({}))
+              throw new Error(vErr?.error || `Failed to verify ${file.name}`)
+            }
+            const verified = await verifyRes.json()
+
             return {
-              id: data.public_id || `img-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
-              url: data.secure_url as string,
+              id: verified.publicId || data.public_id || `img-${Date.now()}-${idx}`,
+              url: (verified.url || data.secure_url) as string,
               alt: file.name.replace(/\.[^.]+$/, ""),
-              isPrimary: images.length === 0 && idx === 0,
-              public_id: data.public_id as string,
+              isPrimary: isMainSlot,
+              public_id: (verified.publicId || data.public_id) as string,
             } satisfies ProductImageItem
           })
         )

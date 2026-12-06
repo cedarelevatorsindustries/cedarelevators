@@ -1,0 +1,5 @@
+category,table_name,affected_records,severity,detail,recommended_remediation
+"SECURITY_RLS","admin_users","1","CRITICAL","admin_users table is readable via anonymous PostgREST key (1 row exposed including email, clerk_user_id, role)","Restrict RLS on admin_users or retire legacy Clerk-era admin_users table after verifying admin_profiles"
+"INVALID_URL","products","5","MEDIUM","5 products have temporary browser blob: URLs in thumbnail_url (juction-with-inspection-box, limit-switch-nc, inspection-box, door-closer, display-cable)","Re-upload product thumbnails via Admin Product Editor using new Task 3 media pipeline"
+"MISSING_DATA","products","37","LOW","37 of 78 products have null/empty thumbnail_url (may be draft or pending catalog imagery)","Review catalog completeness in Admin -> Products"
+"HISTORICAL_SNAPSHOT","quote_items","0","INFO","All 13 quote_items link to valid quotes (0 orphans); all 6 quote_revisions link to valid quotes (0 orphans)","No action required"

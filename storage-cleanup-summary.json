@@ -1,0 +1,17 @@
+{
+  "total_cloudinary_assets_inspected": 156,
+  "assets_retained": 90,
+  "assets_renamed_and_reorganized": 88,
+  "assets_optimized_for_delivery": 93,
+  "supabase_to_cloudinary_migrations": 1,
+  "cloudinary_to_private_supabase_migrations": 0,
+  "cloudinary_to_private_supabase_blocked_reason": "Cloudinary Free plan blocks PDF CDN delivery (HTTP 401) for gosnuanveye0meshfqyw.pdf; preserved safely per no-destructive-action-without-backup rule.",
+  "verified_obsolete_cloudinary_files_deleted": 61,
+  "verified_obsolete_supabase_files_deleted": 62,
+  "phase_2_assets_preserved": 1,
+  "files_requiring_confirmation": [
+    "gosnuanveye0meshfqyw.pdf (quote_attachments)"
+  ],
+  "db_image_urls_verified_http_200": 93,
+  "db_image_urls_failed": 2
+}

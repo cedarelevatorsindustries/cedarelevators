@@ -11,19 +11,19 @@ const DEFAULT_APPLICATIONS = [
     name: "Erection",
     slug: "erection",
     description: "Components and equipment for elevator installation.",
-    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1768827123/cedar/applications/u2n4mpklhylpvldzbafk.jpg"
+    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1768827123/cedar/applications/erection/erection-cover.jpg"
   },
   {
     name: "Testing",
     slug: "testing",
     description: "Equipment and components for inspection and testing.",
-    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1768827618/cedar/applications/aw0gmpuohwrmv8jhvct2.jpg"
+    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1768827618/cedar/applications/testing/testing-cover.jpg"
   },
   {
     name: "Service",
     slug: "service",
     description: "Tools and components for elevator maintenance.",
-    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1768828195/cedar/applications/t6egqhvp7x7dhg2chlgh.jpg"
+    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1768828195/cedar/applications/service/service-cover.jpg"
   }
 ]
 

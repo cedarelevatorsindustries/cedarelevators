@@ -36,7 +36,7 @@ export default function ContactPage() {
                             <div className="grid gap-4">
                                 {/* WhatsApp */}
                                 <a
-                                    href="https://wa.me/918220202757"
+                                    href="https://wa.me/917871731844"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="flex items-center gap-4 p-5 rounded-xl border border-green-200 bg-green-50 hover:bg-green-100 transition-colors group"
@@ -68,7 +68,7 @@ export default function ContactPage() {
 
                                 {/* Phone */}
                                 <a
-                                    href="tel:+918220202757"
+                                    href="tel:+917871731844"
                                     className="flex items-center gap-4 p-5 rounded-xl border border-gray-200 hover:border-orange-300 hover:bg-orange-50 transition-colors group"
                                 >
                                     <div className="bg-gray-100 text-gray-600 p-3 rounded-full group-hover:bg-orange-100 group-hover:text-orange-600">
@@ -76,7 +76,7 @@ export default function ContactPage() {
                                     </div>
                                     <div>
                                         <h3 className="font-semibold text-gray-900 group-hover:text-orange-700">Phone Support</h3>
-                                        <p className="text-sm text-gray-600">+91 82202 02757 (Mon-Sat)</p>
+                                        <p className="text-sm text-gray-600">+91 7871731844, +04431622669 (Mon-Sat)</p>
                                     </div>
                                 </a>
                             </div>
@@ -93,7 +93,7 @@ export default function ContactPage() {
                         {/* Real Map Integration */}
                         <div className="h-80 w-full bg-gray-100 relative">
                             <iframe
-                                src="https://maps.google.com/maps?q=67%2F37%20North%20Mada%20Street%2C%20Padi%2C%20Chennai%20-%20600050&t=&z=15&ie=UTF8&iwloc=&output=embed"
+                                src="https://maps.google.com/maps?q=20%2C%20Ground%20Floor%2C%20Vinayagar%20Koil%20Street%2C%20Kalaivanar%20Nagar%2C%20Padi%2C%20Chennai%20-%20600050&t=&z=15&ie=UTF8&iwloc=&output=embed"
                                 width="100%"
                                 height="100%"
                                 style={{ border: 0 }}
@@ -112,8 +112,8 @@ export default function ContactPage() {
                                     Visit Us
                                 </h3>
                                 <p className="text-gray-600 leading-relaxed pl-7">
-                                    67/37 North Mada Street, Padi,<br />
-                                    Chennai - 600050, Tamil Nadu, India
+                                    20, Ground Floor, Vinayagar Koil Street,<br />
+                                    Kalaivanar Nagar, Padi, Chennai - 600050, Tamil Nadu, India
                                 </p>
                             </div>
 

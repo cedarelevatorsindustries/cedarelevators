@@ -1,0 +1,8 @@
+bucket,object_path,privacy,mimetype,bytes,sha256,classification
+"quote-documents","quotations/cdbd20c2-ed18-4aff-bf33-e2e916b0146f/rev-1.pdf","private","application/pdf","1013800","c41dcb9f7814379adb55c5316d4b2e5636289815a591eb00253011a6fb0c60ed","ACTIVE_QUOTATION_PDF"
+"quote-documents","quotations/cdbd20c2-ed18-4aff-bf33-e2e916b0146f/rev-2.pdf","private","application/pdf","1132607","916c8080db06138fed37e91629384c7b9efccef714abb7ddf137eae4c114f8f4","ACTIVE_QUOTATION_PDF"
+"quote-documents","quotations/4afd5190-d8d4-4e03-8b6b-a1ce1361c699/rev-1.pdf","private","application/pdf","1127731","2ba8ee641e1adf78fd5ff016443e63a0b8a86496b7d1c17dff8d56c84890b2d7","ACTIVE_QUOTATION_PDF"
+"quote-documents","quotations/f63c7d8f-5fff-4023-9cc2-6d62c92e87e0/rev-1.pdf","private","application/pdf","14739","dcf7c6c0d344224c2444b152e22d908c390be4f64a4cc664890306e4495185d2","ACTIVE_QUOTATION_PDF"
+"quote-documents","quotations/fb5f12dc-6751-4bfa-9735-6ebb4843cb54/rev-1.pdf","private","application/pdf","19902","1f0e8b93464acc0e8eb4fcd1aab9c612f4f0b8fbece0d376003af6b94718fab9","ACTIVE_QUOTATION_PDF"
+"quote-documents","quotations/fb5f12dc-6751-4bfa-9735-6ebb4843cb54/rev-2.pdf","private","application/pdf","19902","684821f9dd87524245ff774f536b0469d1788511f845a964ec306c8427116829","ACTIVE_QUOTATION_PDF"
+"avatars","4a5ce04a-b673-4423-bcb5-a4f5f97e6a54-1795945641946.png","public","image/png","84920","57ae8ffdc8419c5a91755f8afdb421963ad9ea2a6720c725e3f714d43a9a1cab","ACTIVE_ADMIN_AVATAR"

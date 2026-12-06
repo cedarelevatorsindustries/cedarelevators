@@ -1,0 +1,21 @@
+{
+  "buckets_total": 9,
+  "buckets_retained": [
+    "banners",
+    "collections",
+    "categories",
+    "elevator-types",
+    "avatars",
+    "business-verification-documents",
+    "images",
+    "business-documents",
+    "quote-documents"
+  ],
+  "buckets_removed": 0,
+  "files_inspected": 7,
+  "files_migrated": 6,
+  "duplicates_removed": 0,
+  "obsolete_files_deleted": 6,
+  "active_files_retained": 7,
+  "anonymous_private_access_rejected": true
+}

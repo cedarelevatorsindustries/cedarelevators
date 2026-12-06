@@ -13,19 +13,19 @@ const DEFAULT_CATEGORIES = [
     name: "Electrical Components",
     slug: "electrical-components",
     description: "Sensors, cables, limit switches, and control panel wiring components.",
-    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1768828831/cedar/categories/zib9qk6xnofojfjzw0sn.png"
+    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1768828831/cedar/categories/electrical-components/electrical-components-cover.png"
   },
   {
     name: "Safety Components",
     slug: "safety-components",
     description: "Emergency alarms, interlocks, pit switches, and critical safety devices.",
-    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1769063998/cedar/categories/kmrhstxlsyq3kroka4sb.png"
+    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1769063998/cedar/categories/safety-components/safety-components-cover.png"
   },
   {
     name: "Mechanical Components",
     slug: "mechanical-components",
     description: "Guide shoes, liners, door rollers, and structural elevator hardware.",
-    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1769064074/cedar/categories/ahn7uom9inr7xfuts6bt.png"
+    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1769064074/cedar/categories/mechanical-components/mechanical-components-cover.png"
   },
   {
     name: "Door Systems",

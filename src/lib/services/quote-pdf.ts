@@ -301,30 +301,70 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   const companyName = (data.company.name || 'Cedar Elevators Industries').trim()
 
   // -------------------------------------------------------------------------
-  // A. DOCUMENT HEADER
+  // A. DOCUMENT HEADER (Official Letterpad Heading)
   // -------------------------------------------------------------------------
-  const headerTopY = 14
+  const headerTopY = 12
+  const letterpadBlue: [number, number, number] = [10, 114, 214] // #0A72D6
   const logoData = loadCedarLogoBase64()
-  let leftBottomY = headerTopY
 
+  const headerLines = [
+    '20, GROUND FLOOR,',
+    'VINAYAGAR KOIL STREET KALAIVANAR NAGAR',
+    'PADI, CHENNAI',
+    '33-TAMIL NADU-600050',
+    '33TZCPS1782R1Z6',
+    '+91 7871731844, +04431622669',
+  ]
+
+  const titleHeight = 5.5
+  const linesHeight = headerLines.length * 4.1
+  const rightBlockHeight = titleHeight + 2.5 + linesHeight
+  const logoWidth = 54
+  const logoHeight = 29.7
+  const headerContentHeight = Math.max(logoHeight, rightBlockHeight)
+
+  // Left side: Cedar logo vertically centered
   if (logoData) {
-    // Larger logo shifted slightly leftwards to compensate for PNG edge padding
-    doc.addImage(logoData, 'PNG', margin - 2.5, headerTopY, 42, 23.1)
-    leftBottomY = headerTopY + 23.1
-  } else {
-    leftBottomY = headerTopY + 8
+    const logoY = headerTopY + (headerContentHeight - logoHeight) / 2
+    doc.addImage(logoData, 'PNG', margin - 2, logoY, logoWidth, logoHeight)
   }
 
-  // Right side: QUOTATION + Quotation Number + Sharp Status Badge
-  doc.setFont(fonts.medium, 'normal')
-  doc.setFontSize(17)
-  doc.setTextColor(...cedarBlue)
-  doc.text('QUOTATION', pageWidth - margin, headerTopY + 6, { align: 'right' })
+  // Vertical blue divider line
+  const dividerX = margin + 68
+  doc.setDrawColor(...letterpadBlue)
+  doc.setLineWidth(0.55)
+  doc.line(dividerX, headerTopY + 1, dividerX, headerTopY + headerContentHeight - 1)
+
+  // Right side: Company heading & letterpad address/GSTIN/phone
+  const rightTextX = dividerX + 9
+  let textY = headerTopY + 4.5
 
   doc.setFont(fonts.medium, 'normal')
-  doc.setFontSize(9.5)
+  doc.setFontSize(11.5)
+  doc.setTextColor(...letterpadBlue)
+  doc.text('CEDAR ELEVATORS INDUSTRIES', rightTextX, textY)
+
+  textY += 5.8
+  doc.setFont(fonts.regular, 'normal')
+  doc.setFontSize(8.1)
   doc.setTextColor(...charcoal)
-  doc.text(data.quoteNumber, pageWidth - margin, headerTopY + 12, { align: 'right' })
+  headerLines.forEach((line) => {
+    doc.text(line, rightTextX, textY)
+    textY += 4.1
+  })
+
+  // Solid black bottom border under the letterpad header
+  let y = headerTopY + headerContentHeight + 3.5
+  doc.setDrawColor(...charcoal)
+  doc.setLineWidth(0.6)
+  doc.line(margin, y, pageWidth - margin, y)
+
+  // Document title & status badge row below letterpad
+  y += 7
+  doc.setFont(fonts.medium, 'normal')
+  doc.setFontSize(14.5)
+  doc.setTextColor(...cedarBlue)
+  doc.text('QUOTATION', margin, y)
 
   const badge = resolveStatusBadge(data)
   doc.setFont(fonts.medium, 'normal')
@@ -333,7 +373,7 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   const badgeW = badgeTextW + 7
   const badgeH = 5.2
   const badgeX = pageWidth - margin - badgeW
-  const badgeY = headerTopY + 14.5
+  const badgeY = y - 4.2
 
   if (badge.isAccent) {
     doc.setFillColor(...subtleOrangeBg)
@@ -347,9 +387,9 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   doc.setTextColor(...(badge.isAccent ? orangeDark : cedarBlue))
   doc.text(badge.label, badgeX + badgeW / 2, badgeY + 3.6, { align: 'center' })
 
-  let y = Math.max(leftBottomY, badgeY + badgeH) + 5
+  y += 3.5
   doc.setDrawColor(...borderColor)
-  doc.setLineWidth(0.3)
+  doc.setLineWidth(0.25)
   doc.line(margin, y, pageWidth - margin, y)
 
   // -------------------------------------------------------------------------
@@ -756,51 +796,30 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   )
 
   // -------------------------------------------------------------------------
-  // G. FOOTER (Equally distributed info above divider, page number below)
+  // G. FOOTER (Company name on left, page number on right)
   // -------------------------------------------------------------------------
-  const footerEmail = data.company.email?.trim() || 'support@cedarelevator.com'
-  const footerPhone = data.company.phone?.trim() || '+91 8220202757'
-  const footerLocation = 'Chennai, Tamil Nadu, 600050, India'
-
   const totalPages = doc.getNumberOfPages()
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p)
-    const infoY = pageHeight - 15.5
-    const dividerY = pageHeight - 12.5
-    const pageNumY = pageHeight - 7.5
-
-    // Equally distribute across full width above divider line
-    doc.setFont(fonts.regular, 'normal')
-    doc.setFontSize(7.2)
-    doc.setTextColor(...secondaryText)
-
-    const items = [companyName, footerEmail, footerPhone, footerLocation]
-    const widths = items.map((t) => doc.getTextWidth(t))
-    const totalTextW = widths.reduce((a, b) => a + b, 0)
-    const gap = Math.max(2, (contentWidth - totalTextW) / 3)
-
-    let fx = margin
-    items.forEach((itemText, idx) => {
-      doc.setTextColor(...secondaryText)
-      doc.text(itemText, fx, infoY)
-      if (idx < items.length - 1) {
-        const dotX = fx + widths[idx] + gap / 2
-        doc.setTextColor(...cedarOrange)
-        doc.text('·', dotX, infoY, { align: 'center' })
-      }
-      fx += widths[idx] + gap
-    })
+    const dividerY = pageHeight - 13
+    const footerY = pageHeight - 8
 
     // Divider line
     doc.setDrawColor(...borderColor)
     doc.setLineWidth(0.25)
     doc.line(margin, dividerY, pageWidth - margin, dividerY)
 
-    // Page number below divider line on right
+    // Company name on left
+    doc.setFont(fonts.regular, 'normal')
+    doc.setFontSize(7.5)
+    doc.setTextColor(...secondaryText)
+    doc.text(companyName, margin, footerY)
+
+    // Page number on right
     doc.setFont(fonts.medium, 'normal')
-    doc.setFontSize(7.2)
+    doc.setFontSize(7.5)
     doc.setTextColor(...charcoal)
-    doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, pageNumY, {
+    doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, footerY, {
       align: 'right',
     })
   }
@@ -822,7 +841,7 @@ export async function uploadQuotePdfToPrivateStorage(params: {
   sha256: string
 }> {
   const supabase = createAdminClient()
-  const storagePath = `${params.quoteId}/rev-${params.revisionNumber}.pdf`
+  const storagePath = `quotations/${params.quoteId}/rev-${params.revisionNumber}.pdf`
   const sha256 = crypto.createHash('sha256').update(params.pdfBuffer).digest('hex')
 
   const { error: uploadError } = await supabase.storage

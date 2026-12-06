@@ -16,14 +16,14 @@ const FALLBACK_PRODUCTS = [
     title: "Elevator Wire Coil",
     description: "Control panel wiring.",
     handle: "wire-coil",
-    thumbnail: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1768916901/products/wire-coil/lqxcry67kbumqk0gzu0t.jpg",
+    thumbnail: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1768916901/cedar/products/wire-coil/main/wire-coil-main.jpg",
   },
   {
     id: "fallback-travelling-cable",
     title: "12-Core Travelling Cable",
     description: "Flexible signal cable.",
     handle: "travelling-cable-12-core",
-    thumbnail: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1768989089/products/travelling-able-12-core/jkc3itc5lkqyavxoaoli.jpg",
+    thumbnail: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1768989089/cedar/products/travelling-able-12-core/main/travelling-able-12-core-main.jpg",
   },
 ]
 

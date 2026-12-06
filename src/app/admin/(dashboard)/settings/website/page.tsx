@@ -308,10 +308,12 @@ export default function WebsiteSettingsPage() {
     try {
       const fd = new FormData()
       fd.append("file", file)
-      fd.append("folder", "cedar-elevators/website")
+      fd.append("category", "website-cms")
+      fd.append("sectionName", selectedSection || "general")
+      fd.append("assetName", file.name.replace(/\.[^.]+$/, ""))
 
       setUploadProgress(60)
-      const res = await fetch("/api/upload", {
+      const res = await fetch("/api/media/upload", {
         method: "POST",
         body: fd,
       })

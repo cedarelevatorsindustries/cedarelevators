@@ -380,10 +380,14 @@ export function QuoteDetail({ quote, userType }: QuoteDetailProps) {
                 <div className="bg-white p-6 rounded-xl border border-neutral-200">
                     <h3 className="font-semibold text-gray-700 mb-3">Attachments</h3>
                     <div className="space-y-2">
-                        {quote.attachments.map((attachment: any) => (
+                        {quote.attachments.map((attachment: any) => {
+                            const href = attachment.file_url?.startsWith('supabase://')
+                                ? `/api/media/quote-attachment/download?id=${encodeURIComponent(attachment.id)}`
+                                : attachment.file_url
+                            return (
                             <a
                                 key={attachment.id}
-                                href={attachment.file_url}
+                                href={href}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
@@ -391,7 +395,8 @@ export function QuoteDetail({ quote, userType }: QuoteDetailProps) {
                                 <Download className="w-4 h-4 text-gray-500" />
                                 <span className="text-sm text-gray-700">{attachment.file_name}</span>
                             </a>
-                        ))}
+                            )
+                        })}
                     </div>
                 </div>
             )}

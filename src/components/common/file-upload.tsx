@@ -31,56 +31,30 @@ export function FileUpload({
     const [uploadingFiles, setUploadingFiles] = useState<Set<string>>(new Set())
     const fileInputRef = useRef<HTMLInputElement>(null)
 
-    const cloudinaryUploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'quote_attachments'
-    const cloudinaryCloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || ''
-
-    const uploadToCloudinary = async (file: File): Promise<UploadedFile | null> => {
-        if (!cloudinaryCloudName) {
-            toast.error('Cloudinary not configured - missing cloud name')
-            console.error('Missing NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME environment variable')
-            return null
-        }
-
-        console.log('Uploading to Cloudinary:', {
-            cloudName: cloudinaryCloudName,
-            preset: cloudinaryUploadPreset,
-            fileName: file.name,
-            fileType: file.type
-        })
-
-        // Determine resource type based on file type
-        const isPdf = file.type === 'application/pdf'
-        const resourceType = isPdf ? 'raw' : 'image'
-
+    const uploadAttachment = async (file: File): Promise<UploadedFile | null> => {
         const formData = new FormData()
         formData.append('file', file)
-        formData.append('upload_preset', cloudinaryUploadPreset)
 
         try {
-            const uploadUrl = `https://api.cloudinary.com/v1_1/${cloudinaryCloudName}/${resourceType}/upload`
-            console.log('Upload URL:', uploadUrl)
-
-            const response = await fetch(uploadUrl, {
+            const response = await fetch('/api/media/quote-attachment', {
                 method: 'POST',
                 body: formData
             })
 
             const data = await response.json()
-            console.log('Cloudinary response:', data)
 
-            if (!response.ok) {
-                console.error('Cloudinary upload error:', data)
-                throw new Error(data.error?.message || `Upload failed (${response.status})`)
+            if (!response.ok || !data.success) {
+                throw new Error(data.error || `Upload failed (${response.status})`)
             }
 
             return {
-                name: file.name,
-                url: data.secure_url,
-                size: file.size,
-                publicId: data.public_id
+                name: data.name || file.name,
+                url: data.storageUri,
+                size: data.size || file.size,
+                publicId: data.storagePath
             }
         } catch (error: any) {
-            console.error('Cloudinary upload error:', error)
+            console.error('Private attachment upload error:', error)
             toast.error(error.message || `Failed to upload ${file.name}`)
             return null
         }
@@ -122,8 +96,8 @@ export function FileUpload({
             // Mark as uploading
             setUploadingFiles(prev => new Set(prev).add(file.name))
 
-            // Upload to Cloudinary
-            const uploadedFile = await uploadToCloudinary(file)
+            // Upload to private Supabase Storage
+            const uploadedFile = await uploadAttachment(file)
 
             // Remove from uploading set
             setUploadingFiles(prev => {
@@ -170,10 +144,18 @@ export function FileUpload({
         handleFiles(e.target.files)
     }
 
-    const removeFile = (index: number) => {
+    const removeFile = async (index: number) => {
+        const target = files[index]
         const updatedFiles = files.filter((_, i) => i !== index)
         setFiles(updatedFiles)
         onFilesChange(updatedFiles)
+        if (target?.url?.startsWith('supabase://')) {
+            fetch('/api/media/quote-attachment', {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ storageUri: target.url }),
+            }).catch(() => {})
+        }
         toast.success('File removed')
     }
 

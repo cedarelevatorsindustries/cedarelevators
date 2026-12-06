@@ -123,7 +123,7 @@ export async function getDocumentSignedUrl(
 // QUOTE ATTACHMENTS
 // =====================================================
 
-const QUOTE_ATTACHMENTS_BUCKET = 'quote-attachments'
+const QUOTE_ATTACHMENTS_BUCKET = 'quote-documents'
 const QUOTE_ALLOWED_TYPES = [
     'application/pdf',
     'image/jpeg',

@@ -1,83 +1,60 @@
-import { cloudinary } from './config'
+import {
+    extractCloudinaryPublicId,
+    safeDeleteCloudinaryAsset,
+    uploadMediaToCloudinary,
+    type MediaAssetCategory,
+} from '@/lib/media'
+
+function mapFolderToCategory(folder: string): MediaAssetCategory {
+    const f = (folder || '').toLowerCase()
+    if (f.includes('categories')) return 'category'
+    if (f.includes('subcategories')) return 'subcategory'
+    if (f.includes('applications')) return 'application'
+    if (f.includes('elevator-types')) return 'elevator-type'
+    if (f.includes('collections')) return 'collection'
+    if (f.includes('entity-banners')) return 'banner-entity'
+    if (f.includes('banners')) return 'banner-homepage'
+    if (f.includes('variants')) return 'product-variant'
+    if (f.includes('products')) return 'product-main'
+    return 'website-cms'
+}
 
 /**
- * Upload an image to Cloudinary
- * @param file - File object or base64 string
- * @param folder - Cloudinary folder path (e.g., 'products', 'banners')
- * @param publicId - Optional custom public ID
- * @returns Cloudinary upload result with secure URL
+ * Legacy wrapper delegating to the centralized media service.
+ * Kept for compatibility with entity server actions.
  */
 export async function uploadToCloudinary(
     file: File | string,
-    folder: string = 'uploads',
+    folder: string = 'cedar/website',
     publicId?: string
 ): Promise<{ success: boolean; secure_url?: string; public_id?: string; url?: string; error?: string }> {
-    try {
-        let uploadData: string
+    if (typeof file === 'string') {
+        return { success: false, error: 'String data-URI uploads are deprecated; pass a File object.' }
+    }
 
-        // Convert File to base64 if needed
-        if (file instanceof File) {
-            const arrayBuffer = await file.arrayBuffer()
-            const buffer = Buffer.from(arrayBuffer)
-            uploadData = `data:${file.type};base64,${buffer.toString('base64')}`
-        } else {
-            uploadData = file
-        }
+    const category = mapFolderToCategory(folder)
+    const entitySlug = publicId || file.name.replace(/\.[^/.]+$/, '')
+    const res = await uploadMediaToCloudinary(file, category, {
+        entitySlug,
+        assetName: entitySlug,
+        sectionName: 'general',
+    })
 
-        // Upload to Cloudinary
-        const result = await cloudinary.uploader.upload(uploadData, {
-            folder,
-            public_id: publicId,
-            resource_type: 'auto',
-            transformation: [
-                { quality: 'auto:good' },
-                { fetch_format: 'auto' }
-            ]
-        })
-
-        return {
-            success: true,
-            secure_url: result.secure_url,
-            public_id: result.public_id,
-            url: result.secure_url
-        }
-    } catch (error: any) {
-        console.error('Cloudinary upload error:', error)
-        return {
-            success: false,
-            error: error.message || 'Failed to upload image'
-        }
+    return {
+        success: res.success,
+        secure_url: res.secureUrl,
+        public_id: res.publicId,
+        url: res.secureUrl,
+        error: res.error,
     }
 }
 
-/**
- * Delete an image from Cloudinary
- * @param publicId - The public ID of the image to delete
- * @returns Success status
- */
 export async function deleteFromCloudinary(
     publicId: string
 ): Promise<{ success: boolean; error?: string }> {
-    try {
-        await cloudinary.uploader.destroy(publicId)
-        return { success: true }
-    } catch (error: any) {
-        console.error('Cloudinary delete error:', error)
-        return {
-            success: false,
-            error: error.message || 'Failed to delete image'
-        }
-    }
+    return safeDeleteCloudinaryAsset(publicId, { resourceType: 'image' })
 }
 
-/**
- * Extract public ID from Cloudinary URL
- * @param url - Cloudinary URL
- * @returns Public ID
- */
 export async function getPublicIdFromUrl(url: string): Promise<string> {
-    const parts = url.split('/')
-    const filename = parts[parts.length - 1]
-    return filename.split('.')[0]
+    return extractCloudinaryPublicId(url) || ''
 }
-

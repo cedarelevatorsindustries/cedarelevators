@@ -31,7 +31,7 @@ export default function HelpSection({
       hoverColor: "hover:bg-blue-100"
     },
     {
-      href: "tel:+911234567890",
+      href: "tel:+917871731844",
       icon: Phone,
       label: "Call Sales Team",
       description: "Speak with our experts",
@@ -40,7 +40,7 @@ export default function HelpSection({
       hoverColor: "hover:bg-green-100"
     },
     ...(showWhatsApp ? [{
-      href: "https://wa.me/918220202757",
+      href: "https://wa.me/917871731844",
       icon: MessageCircle,
       label: "WhatsApp Support",
       description: "Chat with us instantly",

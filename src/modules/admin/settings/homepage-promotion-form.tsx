@@ -98,9 +98,10 @@ export function HomepagePromotionForm() {
     try {
       const formData = new FormData()
       formData.append("file", file)
-      formData.append("folder", "homepage-promotions")
+      formData.append("category", "banner-promotional")
+      formData.append("assetName", "homepage-promo")
 
-      const res = await fetch("/api/upload", {
+      const res = await fetch("/api/media/upload", {
         method: "POST",
         body: formData,
       })

@@ -6,10 +6,9 @@ import Link from 'next/link'
 import {
   Eye,
   EyeOff,
-  AlertCircle,
   ArrowLeft,
-  CheckCircle2
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { BlurVignette, BlurVignetteArticle } from '@/components/ui/blur-vignette'
 import { adminLoginAction } from '@/lib/actions/admin-auth'
 
@@ -26,28 +25,32 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
   })
   const [isLoading, setIsLoading] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
-  const [error, setError] = useState('')
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError('')
 
     const email = formData.email.trim()
     const password = formData.password
 
     if (!email) {
-      setError('Please enter your administrator email address.')
+      toast.error('Authentication Failed', {
+        description: 'Please enter your administrator email address.',
+      })
       return
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     if (!emailRegex.test(email)) {
-      setError('Please enter a valid email address.')
+      toast.error('Authentication Failed', {
+        description: 'Please enter a valid email address.',
+      })
       return
     }
 
     if (!password) {
-      setError('Please enter your password.')
+      toast.error('Authentication Failed', {
+        description: 'Please enter your password.',
+      })
       return
     }
 
@@ -58,15 +61,22 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
 
       if (!result.success) {
         if (result.pending) {
-          setError('Your administrator account is pending approval.')
+          toast.error('Authentication Failed', {
+            description: 'Your administrator account is pending approval.',
+          })
           return
         }
 
-        setError(result.error || 'Invalid email or password.')
+        toast.error('Authentication Failed', {
+          description: result.error || 'Invalid email or password.',
+        })
         return
       }
 
       setIsSuccess(true)
+      toast.success('Authenticated Successfully', {
+        description: 'Opening admin workspace...',
+      })
       router.push('/admin')
       if (onLoginSuccess) {
         onLoginSuccess()
@@ -74,7 +84,9 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
         router.refresh()
       }
     } catch (err: any) {
-      setError(err?.message || 'Authentication failed. Please try again.')
+      toast.error('Authentication Failed', {
+        description: err?.message || 'Authentication failed. Please try again.',
+      })
     } finally {
       setIsLoading(false)
     }
@@ -177,36 +189,6 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
                 Sign in to access your admin workspace.
               </p>
             </div>
-
-            {/* Success Alert */}
-            {isSuccess && (
-              <div
-                className="rounded-lg p-3 flex items-start gap-2.5 mb-4 text-emerald-200 border"
-                style={{ backgroundColor: 'rgba(6, 78, 59, 0.3)', borderColor: 'rgba(5, 150, 105, 0.4)' }}
-                data-testid="admin-login-success"
-              >
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-semibold text-emerald-300">Authenticated Successfully</p>
-                  <p className="text-xs text-emerald-400/90 mt-0.5">Opening admin workspace...</p>
-                </div>
-              </div>
-            )}
-
-            {/* Error Message */}
-            {error && (
-              <div
-                className="rounded-lg p-3 flex items-start gap-2.5 mb-4 text-red-200 border"
-                style={{ backgroundColor: 'rgba(127, 29, 29, 0.3)', borderColor: 'rgba(220, 38, 38, 0.4)' }}
-                data-testid="admin-login-error"
-              >
-                <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-xs font-semibold text-red-300">Authentication Failed</p>
-                  <p className="text-xs text-red-300/90 mt-0.5">{error}</p>
-                </div>
-              </div>
-            )}
 
             {/* Desktop Form: Clean, spacious, modern fields matching reference */}
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -417,34 +399,6 @@ export function AdminLoginView({ onLoginSuccess }: AdminLoginViewProps) {
               Sign in to access your admin workspace.
             </p>
           </div>
-
-          {/* Success Notification */}
-          {isSuccess && (
-            <div
-              className="rounded-lg p-2.5 flex items-start gap-2 mb-3 bg-emerald-950/40 border border-emerald-500/40 text-emerald-200"
-              data-testid="admin-login-success"
-            >
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-xs font-semibold text-emerald-300">Authenticated Successfully</p>
-                <p className="text-[11px] text-emerald-400/90 mt-0.5">Opening admin workspace...</p>
-              </div>
-            </div>
-          )}
-
-          {/* Error Message */}
-          {error && (
-            <div
-              className="rounded-lg p-2.5 flex items-start gap-2 mb-3 bg-red-950/40 border border-red-500/40 text-red-200"
-              data-testid="admin-login-error"
-            >
-              <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-xs font-semibold text-red-300">Authentication Failed</p>
-                <p className="text-[11px] text-red-300/90 mt-0.5">{error}</p>
-              </div>
-            </div>
-          )}
 
           {/* Mobile Form: Exact styling from Reference Image 2 */}
           <form onSubmit={handleSubmit} className="space-y-4">

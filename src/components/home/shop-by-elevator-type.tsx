@@ -32,7 +32,7 @@ const DEFAULT_ELEVATOR_TYPES = [
     title: "Commercial Elevators",
     slug: "commercial-elevator",
     description: "High-traffic systems for commercial complexes.",
-    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1769065211/cedar/elevator-types/l2aitcwq9bgdjrijaimb.jpg"
+    image: "https://res.cloudinary.com/dfjmqeigc/image/upload/v1769065211/cedar/elevator-types/commercial-elevator/commercial-elevator-cover.jpg"
   }
 ]
 

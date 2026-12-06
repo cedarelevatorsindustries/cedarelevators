@@ -77,12 +77,12 @@ export async function GET(
         // Fallback company details if settings not found
         const companyName = companySettings?.store_name || 'CEDAR ELEVATORS INDUSTRIES'
         const companyGSTIN = companySettings?.gst_number || '33TZCPS1782R1Z6'
-        const companyAddress = companySettings?.address_line1 || '67/37, D.S.COMPLEX, NORTH MADA VEETHI, CHENNAI'
+        const companyAddress = companySettings?.address_line1 || '20, GROUND FLOOR, VINAYAGAR KOIL STREET KALAIVANAR NAGAR, PADI'
         const companyCity = companySettings?.city || 'Chennai'
         const companyState = companySettings?.state || 'TAMIL NADU'
         const companyPostalCode = companySettings?.postal_code || '600050'
-        const companyPhone = companySettings?.support_phone || '+91 8220202757'
-        const companySecondaryPhone = companySettings?.secondary_phone
+        const companyPhone = companySettings?.support_phone || '+91 7871731844'
+        const companySecondaryPhone = companySettings?.secondary_phone || '+04431622669'
         const companyEmail = companySettings?.support_email || 'cedarelevatorsindustries@gmail.com'
 
         // Create PDF (A4 size)

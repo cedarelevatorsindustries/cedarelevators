@@ -168,8 +168,8 @@ export const API_ROUTES = {
     AUTH: '/api/auth',
 
     // Upload
-    UPLOAD: '/api/upload',
-    UPLOAD_CLOUDINARY: '/api/upload-cloudinary',
+    UPLOAD: '/api/media/upload',
+    UPLOAD_CLOUDINARY: '/api/media/cloudinary/sign',
     VERIFICATION_DOCUMENTS: '/api/verification-documents',
 
     // Webhooks

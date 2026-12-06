@@ -106,9 +106,10 @@ export function VariantFormFields({
     try {
       const formData = new FormData()
       formData.append("file", file)
-      formData.append("folder", "products/variants")
+      formData.append("category", "product-variant")
+      formData.append("variantSlug", values.sku || "variant")
 
-      const res = await fetch("/api/upload/cloudinary", {
+      const res = await fetch("/api/media/upload", {
         method: "POST",
         body: formData,
       })
