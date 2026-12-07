@@ -50,7 +50,7 @@ export default function VerificationStatusCard() {
         {/* Illustration - Subtle */}
         <div className="relative w-48 h-48 flex-shrink-0 opacity-80">
           <Image
-            src="/images/verification/verification_illustration.png"
+            src="/images/verification/verification_illustration.webp"
             alt="Verification Status"
             fill
             className="object-contain"

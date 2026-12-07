@@ -1,7 +1,12 @@
 import { Metadata } from "next"
-import { listProducts, listCategories, listApplications, listElevatorTypes } from "@/lib/data"
+import { listProducts } from "@/lib/data"
+import {
+  getCachedCategories,
+  getCachedApplications,
+  getCachedElevatorTypes,
+} from "@/lib/data/cached-catalog"
 import { getCollectionsWithProductsByDisplayContext } from "@/lib/actions/collections-display-context"
-import { getStoreSettings } from "@/lib/services/settings"
+import { getPublicStoreSettings } from "@/lib/data/store-config"
 import { getCanonicalUrl } from "@/lib/config/urls"
 import { CompactHero } from "@/components/home/compact-hero"
 import { HomepagePromotionBanner } from "@/components/home/homepage-promotion-banner"
@@ -33,17 +38,15 @@ export default async function HomePage() {
     applications,
     elevatorTypes,
     { collections: rawCollections },
-    storeSettingsResult
+    storeSettings
   ] = await Promise.all([
     listProducts({ queryParams: { limit: 20 } }),
-    listCategories({ parent_id: null, include_descendants_tree: true }),
-    listApplications(),
-    listElevatorTypes(),
+    getCachedCategories(),
+    getCachedApplications(),
+    getCachedElevatorTypes(),
     getCollectionsWithProductsByDisplayContext("homepage"),
-    getStoreSettings()
+    getPublicStoreSettings()
   ])
-
-  const storeSettings = storeSettingsResult?.data
 
   // Sort products to ensure products with valid Cloudinary photography appear first
   const rawProducts = response?.products || []
@@ -79,11 +82,11 @@ export default async function HomePage() {
     })
   }))
 
-  // Serialize all data to ensure plain objects for components
-  const serializedProducts = JSON.parse(JSON.stringify(sortedProducts))
-  const serializedCategories = JSON.parse(JSON.stringify(categories || []))
-  const serializedApplications = JSON.parse(JSON.stringify(applications || []))
-  const serializedElevatorTypes = JSON.parse(JSON.stringify(elevatorTypes || []))
+  // Pass plain Supabase records directly without redundant JSON round-trip serialization
+  const serializedProducts = sortedProducts
+  const serializedCategories = categories || []
+  const serializedApplications = applications || []
+  const serializedElevatorTypes = elevatorTypes || []
 
   return (
     <div className="w-full bg-white flex flex-col min-h-screen overflow-x-hidden pb-20 md:pb-0">

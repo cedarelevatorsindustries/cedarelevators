@@ -6,6 +6,7 @@ import { CatalogFilterDrawer } from "@/modules/catalog/components/filters"
 import Link from "next/link"
 import { useRef } from "react"
 import { useSearchParams } from "next/navigation"
+import { getOptimizedImageUrl } from "@/lib/media/image-url"
 
 interface CatalogBannerProps {
     title: string
@@ -50,7 +51,7 @@ export function CatalogBanner({
                 <div
                     className="relative h-[360px] rounded-2xl mx-8 overflow-hidden"
                     style={{
-                        backgroundImage: `url(${backgroundImage || "/images/image.png"})`,
+                        backgroundImage: `url(${getOptimizedImageUrl(backgroundImage, "banner") || backgroundImage || "/images/image.png"})`,
                         backgroundSize: "cover",
                         backgroundPosition: "center",
                     }}
@@ -82,7 +83,7 @@ export function CatalogBanner({
             <div
                 className="relative h-[320px] md:h-[360px] bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 overflow-visible"
                 style={{
-                    backgroundImage: `url(${backgroundImage || "/images/image.png"})`,
+                    backgroundImage: `url(${getOptimizedImageUrl(backgroundImage, "banner") || backgroundImage || "/images/image.png"})`,
                     backgroundSize: "cover",
                     backgroundPosition: "center",
                 }}
@@ -190,8 +191,19 @@ export function CatalogBanner({
                                                         }`}
                                                     >
                                                         <img
-                                                            src={category.thumbnail || category.thumbnail_image || category.image_url || "/images/image.png"}
+                                                            src={
+                                                                getOptimizedImageUrl(
+                                                                    category.thumbnail || category.thumbnail_image || category.image_url,
+                                                                    "thumbnail"
+                                                                ) ||
+                                                                category.thumbnail ||
+                                                                category.thumbnail_image ||
+                                                                category.image_url ||
+                                                                "/images/image.png"
+                                                            }
                                                             alt={category.name || ""}
+                                                            loading="lazy"
+                                                            decoding="async"
                                                             className="w-full h-full object-cover group-hover:scale-110 transition-transform"
                                                         />
                                                     </div>

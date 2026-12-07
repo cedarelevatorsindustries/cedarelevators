@@ -4,7 +4,6 @@
  */
 
 import Papa from 'papaparse'
-import * as XLSX from 'xlsx'
 
 export interface ExportOptions {
   format: 'csv' | 'xlsx'
@@ -30,11 +29,12 @@ export function exportToCSV<T extends Record<string, any>>(
 /**
  * Export data to Excel
  */
-export function exportToExcel<T extends Record<string, any>>(
+export async function exportToExcel<T extends Record<string, any>>(
   data: T[],
   filename: string,
   sheetName: string = 'Sheet1'
-): Blob {
+): Promise<Blob> {
+  const XLSX = await import('xlsx')
   const worksheet = XLSX.utils.json_to_sheet(data)
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
@@ -91,7 +91,7 @@ export async function exportProducts(
   const blob =
     options.format === 'csv'
       ? exportToCSV(exportData, options.filename)
-      : exportToExcel(exportData, options.filename, options.sheetName)
+      : await exportToExcel(exportData, options.filename, options.sheetName)
 
   downloadBlob(blob, `${options.filename}.${options.format}`)
 }
@@ -116,7 +116,7 @@ export async function exportCategories(
   const blob =
     options.format === 'csv'
       ? exportToCSV(exportData, options.filename)
-      : exportToExcel(exportData, options.filename, options.sheetName)
+      : await exportToExcel(exportData, options.filename, options.sheetName)
 
   downloadBlob(blob, `${options.filename}.${options.format}`)
 }
@@ -146,7 +146,7 @@ export async function exportOrders(
   const blob =
     options.format === 'csv'
       ? exportToCSV(exportData, options.filename)
-      : exportToExcel(exportData, options.filename, options.sheetName)
+      : await exportToExcel(exportData, options.filename, options.sheetName)
 
   downloadBlob(blob, `${options.filename}.${options.format}`)
 }
@@ -170,7 +170,7 @@ export async function exportCustomers(
   const blob =
     options.format === 'csv'
       ? exportToCSV(exportData, options.filename)
-      : exportToExcel(exportData, options.filename, options.sheetName)
+      : await exportToExcel(exportData, options.filename, options.sheetName)
 
   downloadBlob(blob, `${options.filename}.${options.format}`)
 }

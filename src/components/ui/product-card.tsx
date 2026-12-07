@@ -11,6 +11,7 @@ import { useRecentlyViewed } from "@/hooks/use-recently-viewed"
 import { useRouter } from "next/navigation"
 import { usePriceVisibility } from "@/lib/hooks/use-price-visibility"
 import { isStorefrontPriceVisible } from "@/lib/utils/price-visibility"
+import { getOptimizedImageUrl } from "@/lib/media/image-url"
 
 interface ProductCardProps {
   product: Product
@@ -169,8 +170,10 @@ export default function ProductCard({
           <div className="aspect-square bg-white rounded-xl relative overflow-hidden mb-3 shadow-xs">
             {product.thumbnail ? (
               <img
-                src={product.thumbnail}
+                src={getOptimizedImageUrl(product.thumbnail, "card") || product.thumbnail}
                 alt={product.title}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover"
               />
             ) : (
@@ -281,8 +284,10 @@ export default function ProductCard({
         <Link href={`/products/${product.handle}`} className="block relative aspect-square overflow-hidden bg-gray-50" onClick={handleProductClick}>
           {product.thumbnail ? (
             <img
-              src={product.thumbnail}
+              src={getOptimizedImageUrl(product.thumbnail, "card") || product.thumbnail}
               alt={product.title}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover"
             />
           ) : (
@@ -386,8 +391,10 @@ export default function ProductCard({
         <div className="aspect-square bg-white rounded-xl relative overflow-hidden mb-4 shadow-xs">
           {product.thumbnail ? (
             <img
-              src={product.thumbnail}
+              src={getOptimizedImageUrl(product.thumbnail, "card") || product.thumbnail}
               alt={product.title}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover"
             />
           ) : (

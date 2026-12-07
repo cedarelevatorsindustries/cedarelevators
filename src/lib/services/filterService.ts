@@ -103,10 +103,13 @@ export class FilterService {
     const limit = filters.limit || 24
     const offset = (page - 1) * limit
 
-    // Build base query
+    // Build base query (exclude oversized tsvector/search_text index blobs)
     let query = this.supabase
       .from('products')
-      .select('*', { count: 'exact' })
+      .select(
+        'id, name, slug, description, short_description, category, status, thumbnail_url, images, price, compare_at_price, cost_per_item, stock_quantity, sku, specifications, tags, created_at, updated_at, low_stock_threshold, is_categorized, technical_specs, allow_backorders, track_inventory, bulk_pricing_available, bulk_pricing_note, taxable, meta_title, meta_description',
+        { count: 'exact' }
+      )
       .eq('status', 'active')
 
     // Apply all filters
@@ -250,12 +253,12 @@ export class FilterService {
       case 'newest':
         return query.order('created_at', { ascending: false })
       case 'rating':
-        return query.order('average_rating', { ascending: false, nullsFirst: false })
+        return query.order('created_at', { ascending: false })
       case 'featured':
-        return query.order('is_featured', { ascending: false }).order('created_at', { ascending: false })
+        return query.order('created_at', { ascending: false })
       default:
-        // Default: featured first, then newest
-        return query.order('is_featured', { ascending: false }).order('created_at', { ascending: false })
+        // Default: newest first (products table has no is_featured column)
+        return query.order('created_at', { ascending: false })
     }
   }
 
@@ -398,42 +401,10 @@ export class FilterService {
   }
 
   /**
-   * Get rating facet counts
+   * Get rating facet counts (no average_rating column in current schema)
    */
-  private async getRatingFacets(filters: FilterParams): Promise<FacetCount[]> {
-    const { rating_min, ...otherFilters } = filters
-
-    let query = this.supabase
-      .from('products')
-      .select('average_rating')
-      .eq('status', 'active')
-      .not('average_rating', 'is', null)
-      .gt('average_rating', 0)
-
-    query = this.applyFilters(query, otherFilters)
-
-    const { data, error } = await query
-
-    if (error || !data) return []
-
-    // Group by rating floor (e.g., 4.5 → 4)
-    const ratingCounts = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }
-
-    data.forEach(item => {
-      const rating = Math.floor(item.average_rating)
-      if (rating >= 1 && rating <= 5) {
-        ratingCounts[rating as keyof typeof ratingCounts]++
-      }
-    })
-
-    return Object.entries(ratingCounts)
-      .map(([value, count]) => ({
-        value: parseInt(value),
-        label: `${value} Stars & Up`,
-        count
-      }))
-      .filter(item => item.count > 0)
-      .reverse() // 5 stars first
+  private async getRatingFacets(_filters: FilterParams): Promise<FacetCount[]> {
+    return []
   }
 
   /**

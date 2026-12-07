@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import {
   LayoutDashboard,
@@ -10,7 +10,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react"
 import Dock, { type DockItemData } from "@/components/admin/settings/dock"
-import { getAdminNewQuotesCount } from "@/lib/actions/admin-quotes/quote-queries"
+import { useAdminNavCounts, type AdminNavCounts } from "@/lib/hooks/use-admin-nav-counts"
 import {
   CATALOGUE_NAV_ITEMS,
   LAST_CATALOGUE_ROUTE_KEY,
@@ -25,29 +25,15 @@ const PRIMARY_MOBILE_NAV_ITEMS = [
   { key: "banners", title: "Banners", href: "/admin/banners", icon: ImageIcon },
 ] as const
 
-export function AdminMobileDock() {
+export function AdminMobileDock({
+  initialNavCounts,
+}: {
+  initialNavCounts?: AdminNavCounts
+}) {
   const pathname = usePathname()
   const router = useRouter()
-  const [newQuotesCount, setNewQuotesCount] = useState(0)
-
-  useEffect(() => {
-    let active = true
-    const fetchCount = () => {
-      getAdminNewQuotesCount()
-        .then((res) => {
-          if (active && res.success) {
-            setNewQuotesCount(res.count)
-          }
-        })
-        .catch(() => {})
-    }
-    fetchCount()
-    const timer = setInterval(fetchCount, 30_000)
-    return () => {
-      active = false
-      clearInterval(timer)
-    }
-  }, [pathname])
+  const { data: navCounts } = useAdminNavCounts(initialNavCounts)
+  const newQuotesCount = navCounts?.newQuotesCount ?? 0
 
   const dockItems: DockItemData[] = useMemo(() => {
     const isRouteActive = (item: (typeof PRIMARY_MOBILE_NAV_ITEMS)[number]) => {

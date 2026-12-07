@@ -1,0 +1,11 @@
+API Endpoint,Method,Response Duration (ms),Response Size (KB),Query Count,Observed Bottleneck
+/api/store/products?limit=24&include_facets=true,GET,215.5 (cold) / 897.5 (probe 2),0.144 (500 error),unavailable (errored),"Returns HTTP 500: column products.is_featured does not exist in FilterService; facets requested eagerly"
+/api/store/products?limit=24&include_facets=false,GET,135.7,0.144 (500 error),unavailable (errored),"Returns HTTP 500: column products.is_featured does not exist in FilterService"
+/api/store/search?q=cable,GET,13.1 - 22.7,0.448 (400 error),0,"Returns HTTP 400: storeSearch calls @clerk/nextjs/server auth() without clerkMiddleware(); Clerk runtime dead code"
+/api/store/search/suggestions?q=ca,GET,136.4,0.1,1-2,"Dynamic route querying Supabase without HTTP Cache-Control header"
+/api/store/filters/facets,GET,152.9,0.2,unavailable,"No Cache-Control header on public catalog facet responses"
+/api/search/suggestions?q=ca,GET,402.9,2.1,unavailable,"403 ms latency across multi-table search suggestions despite public s-maxage=60 header"
+/api/admin/stats,GET,9.0 (401 unauthenticated),0.0,1 (auth rejection),"Authenticated path unavailable via unauthenticated probe; calls requireAdmin('staff') per request"
+/api/admin/products,GET,9.2 (401 unauthenticated),0.0,1 (auth rejection),"Authenticated path unavailable via unauthenticated probe; calls requireAdmin() + fetchProducts()"
+/quotes/new (Server Action / Page SSR),GET,101.1 (cold) / 76.6 (warm),67.3 (HTML),2-3,"Forced dynamic SSR (private, no-cache, no-store) due to LayoutWrapper + cookies() even when no ?from=quote-list param"
+/products?category=electrical-components (SSR),GET,2768.4,3183.6 (3.26 MB HTML),6+ sequential,"Serializes 978 KB base64 PNG from subcategories table into RSC HTML + sequential category/subcategory/banner queries"

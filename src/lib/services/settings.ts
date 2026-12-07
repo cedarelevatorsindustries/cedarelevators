@@ -1,7 +1,7 @@
 'use server'
 
 import { cache } from 'react'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { createServerSupabase } from '@/lib/supabase/server'
 import { requireAdmin } from '@/lib/auth/require-admin'
 import {
@@ -147,6 +147,7 @@ export async function updateStoreSettings(
             return { success: false, error: error.message }
         }
 
+        revalidateTag('store-settings', 'max')
         revalidatePath('/', 'layout')
         logger.info('Store settings updated successfully')
         return { success: true, data: data as StoreSettings }

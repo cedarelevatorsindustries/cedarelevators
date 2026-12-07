@@ -1,7 +1,7 @@
 'use server'
 
-import { createAdminClient } from '@/lib/supabase/server'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
+import { createAdminClient, createServerSupabaseClient } from '@/lib/supabase/server'
 import type {
     Banner,
     BannerWithStatus,
@@ -116,9 +116,38 @@ export async function getBannerById(id: string): Promise<{
  * Get banners for storefront display by placement
  * RESTRICTED: Only 'hero-carousel' / 'all-products-carousel' placement allowed
  */
+const _getCachedHeroBanners = unstable_cache(
+    async (): Promise<Banner[]> => {
+        const supabase = createServerSupabaseClient()
+        if (!supabase) return []
+
+        const { data, error } = await supabase
+            .from('banners')
+            .select('id, title, subtitle, internal_name, image_url, image_alt, mobile_image_url, placement, target_type, target_id, cta_text, cta_link, cta_style, start_date, end_date, is_active, position, background_color, text_color, slides, collection_id, created_at, updated_at')
+            .eq('placement', 'hero-carousel')
+            .is('collection_id', null)
+            .eq('is_active', true)
+            .order('position', { ascending: true })
+
+        if (error || !data) {
+            if (error) console.error('Error fetching banners by placement:', error)
+            return []
+        }
+
+        const nowMs = Date.now()
+        return (data as Banner[]).filter((b: any) => {
+            if (b.start_date && new Date(b.start_date).getTime() > nowMs) return false
+            if (b.end_date && new Date(b.end_date).getTime() < nowMs) return false
+            return true
+        })
+    },
+    ['public-banners-hero-carousel'],
+    { revalidate: 300, tags: ['banners'] }
+)
+
 export async function getBannersByPlacement(
     placement: BannerPlacement,
-    targetId?: string
+    _targetId?: string
 ): Promise<{
     success: boolean
     banners: Banner[]
@@ -131,32 +160,8 @@ export async function getBannersByPlacement(
             return { success: true, banners: [] }
         }
 
-        const supabase = createAdminClient()
-
-        let query = supabase
-            .from('banners')
-            .select('*')
-            .eq('placement', 'hero-carousel') // Always use hero-carousel internally
-            .is('collection_id', null)  // Only general banners (not collection-specific)
-            .eq('is_active', true)
-            .order('position', { ascending: true })
-
-        // Filter by current date (active banners only)
-        const now = new Date().toISOString()
-        query = query.or(`start_date.is.null,start_date.lte.${now}`)
-        query = query.or(`end_date.is.null,end_date.gte.${now}`)
-
-        // targetId filtering removed - carousel shows all active banners
-        // They link to their respective entities via target_type/target_id
-
-        const { data, error } = await query
-
-        if (error) {
-            console.error('Error fetching banners by placement:', error)
-            return { success: false, banners: [], error: error.message }
-        }
-
-        return { success: true, banners: data as Banner[] }
+        const banners = await _getCachedHeroBanners()
+        return { success: true, banners }
     } catch (error: any) {
         console.error('Error in getBannersByPlacement:', error)
         return { success: false, banners: [], error: error.message }
@@ -280,6 +285,7 @@ export async function createBanner(data: BannerFormData): Promise<{
             return { success: false, error: error.message }
         }
 
+        revalidateTag('banners', 'max')
         revalidatePath('/admin/banners')
         revalidatePath('/', 'layout') // Revalidate storefront
 
@@ -333,6 +339,7 @@ export async function updateBanner(id: string, data: Partial<BannerFormData>): P
             return { success: false, error: error.message }
         }
 
+        revalidateTag('banners', 'max')
         revalidatePath('/admin/banners')
         revalidatePath(`/admin/banners/${id}`)
         revalidatePath('/', 'layout')
@@ -364,6 +371,7 @@ export async function deleteBanner(id: string): Promise<{
             return { success: false, error: error.message }
         }
 
+        revalidateTag('banners', 'max')
         revalidatePath('/admin/banners')
         revalidatePath('/', 'layout')
 
@@ -409,6 +417,7 @@ export async function toggleBannerStatus(id: string): Promise<{
             return { success: false, error: error.message }
         }
 
+        revalidateTag('banners', 'max')
         revalidatePath('/admin/banners')
         revalidatePath('/', 'layout')
 
@@ -443,6 +452,7 @@ export async function reorderBanners(
 
         await Promise.all(updates)
 
+        revalidateTag('banners', 'max')
         revalidatePath('/admin/banners')
         revalidatePath('/', 'layout')
 

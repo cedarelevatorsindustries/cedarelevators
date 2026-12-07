@@ -121,7 +121,6 @@ export default function RootLayout({
           <link rel="apple-touch-icon" href="/web-app-manifest-192x192.png" />
 
           {/* Preconnect to external domains */}
-          <link rel="preconnect" href="https://fonts.googleapis.com" />
           <link rel="preconnect" href="https://res.cloudinary.com" />
 
           {/* Service Worker & Cache Purger to prevent stale bundle retention across browser profiles */}

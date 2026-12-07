@@ -1,106 +1,109 @@
 'use server'
 
+import { unstable_cache } from 'next/cache'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { getGlobalShowPricesCached } from '@/lib/data/store-config'
+import { redactHiddenProductPrices } from '@/lib/utils/price-visibility'
 import { Collection, CollectionWithProducts } from '@/lib/types/collections'
 
 export type DisplayContext = 'homepage' | 'categories' | 'business_hub'
 
-/**
- * Get collections by display context
- * - homepage: Returns general collections
- * - categories: Returns category-specific collections
- * - business_hub: Returns business-specific collections
- */
+const COLLECTION_COLUMNS =
+    'id, title, slug, description, is_active, collection_type, is_business_only, display_order, show_in_guest, status, created_at, updated_at'
+
+const _getCachedCollectionsByDisplayContext = unstable_cache(
+    async (
+        context: DisplayContext,
+        forGuest: boolean,
+        categoryId?: string
+    ): Promise<{ success: boolean; collections: Collection[]; error?: string }> => {
+        try {
+            const supabase = createServerSupabaseClient()
+
+            if (!supabase) {
+                return { success: false, collections: [], error: 'Failed to create Supabase client' }
+            }
+
+            let query = supabase
+                .from('collections')
+                .select(COLLECTION_COLUMNS)
+                .eq('is_active', true)
+                .order('display_order', { ascending: true })
+
+            if (forGuest) {
+                query = query.eq('show_in_guest', true)
+            }
+
+            if (context === 'homepage') {
+                query = query.eq('collection_type', 'general')
+            } else if (context === 'categories') {
+                if (categoryId) {
+                    query = query.eq('category_id', categoryId)
+                } else {
+                    query = query.eq('collection_type', 'category_specific')
+                }
+            } else if (context === 'business_hub') {
+                query = query.eq('collection_type', 'business_specific')
+            }
+
+            const { data, error } = await query
+
+            if (error) {
+                console.error(`Error fetching collections for ${context}:`, error)
+                return { success: false, collections: [], error: error.message }
+            }
+
+            return { success: true, collections: (data || []) as Collection[] }
+        } catch (error: any) {
+            console.error('Error in getCollectionsByDisplayContext:', error)
+            return { success: false, collections: [], error: error.message || 'Unknown error' }
+        }
+    },
+    ['collections-by-display-context'],
+    {
+        revalidate: 3600,
+        tags: ['collections'],
+    }
+)
+
 export async function getCollectionsByDisplayContext(
     context: DisplayContext,
     forGuest: boolean = false,
     categoryId?: string
 ): Promise<{ success: boolean; collections: Collection[]; error?: string }> {
-    try {
-        const supabase = createServerSupabaseClient()
-
-        if (!supabase) {
-            return { success: false, collections: [], error: 'Failed to create Supabase client' }
-        }
-
-        let query = supabase
-            .from('collections')
-            .select('*')
-            .eq('is_active', true)
-            .order('display_order', { ascending: true })
-
-        // Filter by show_in_guest for guest users
-        if (forGuest) {
-            query = query.eq('show_in_guest', true)
-        }
-
-        // Apply context-specific filters using appropriate collection_type
-        if (context === 'homepage') {
-            // Homepage: general collections (exclude category-specific and business-specific)
-            query = query.eq('collection_type', 'general')
-        } else if (context === 'categories') {
-            // Categories context logic
-            if (categoryId) {
-                // If specific category page: Show ANY collection linked to this category
-                // Explicit matching overrides collection_type
-                query = query.eq('category_id', categoryId)
-            } else {
-                // Homepage Categories Tab: Show collections marked as 'category_specific'
-                query = query.eq('collection_type', 'category_specific')
-            }
-        } else if (context === 'business_hub') {
-            // Business Hub: business_specific collections
-            query = query.eq('collection_type', 'business_specific')
-        }
-
-        const { data, error } = await query
-
-
-
-        if (error) {
-            console.error(`Error fetching collections for ${context}:`, error)
-            return { success: false, collections: [], error: error.message }
-        }
-
-        return { success: true, collections: data || [] }
-    } catch (error: any) {
-        console.error('Error in getCollectionsByDisplayContext:', error)
-        return { success: false, collections: [], error: error.message || 'Unknown error' }
-    }
+    return _getCachedCollectionsByDisplayContext(context, forGuest, categoryId)
 }
 
-/**
- * Get collections with products by display context
- */
-export async function getCollectionsWithProductsByDisplayContext(
-    context: DisplayContext,
-    limit?: number,
-    forGuest: boolean = false,
-    categoryId?: string
-): Promise<{ success: boolean; collections: CollectionWithProducts[]; error?: string }> {
-    try {
-        const supabase = createServerSupabaseClient()
+const _getCachedCollectionsWithProductsByDisplayContext = unstable_cache(
+    async (
+        context: DisplayContext,
+        limit?: number,
+        forGuest: boolean = false,
+        categoryId?: string
+    ): Promise<{ success: boolean; collections: CollectionWithProducts[]; error?: string }> => {
+        try {
+            const supabase = createServerSupabaseClient()
 
-        if (!supabase) {
-            return { success: false, collections: [], error: 'Failed to create Supabase client' }
-        }
+            if (!supabase) {
+                return { success: false, collections: [], error: 'Failed to create Supabase client' }
+            }
 
-        // First get collections by context (pass forGuest and categoryId filters)
-        const { success, collections, error } = await getCollectionsByDisplayContext(context, forGuest, categoryId)
+            const { success, collections, error } = await _getCachedCollectionsByDisplayContext(context, forGuest, categoryId)
 
-        if (!success || !collections) {
-            return { success: false, collections: [], error }
-        }
+            if (!success || !collections) {
+                return { success: false, collections: [], error }
+            }
 
-        // Apply limit if specified (limit the number of collections?)
-        // The limit param name is ambiguous here, typically means products per collection, but slicing logic suggested collections.
-        // Given usage in page.tsx was implicit, let's assume it filters collections if any.
-        const limitedCollections = limit ? collections.slice(0, limit) : collections
+            const limitedCollections = limit ? collections.slice(0, limit) : collections
+            if (limitedCollections.length === 0) {
+                return { success: true, collections: [] }
+            }
 
-        // Fetch products for each collection
-        const collectionsWithProducts = await Promise.all(
-            limitedCollections.map(async (collection) => {
-                const { data: collectionProducts, error: productsError } = await supabase
+            const collectionIds = limitedCollections.map((c) => c.id)
+
+            // Batch-fetch all product links for all collections in a single query (eliminates N+1 loop)
+            const [{ data: allCollectionProducts, error: productsError }, globalShowPrices] = await Promise.all([
+                supabase
                     .from('product_collections')
                     .select(`
                         id,
@@ -112,75 +115,105 @@ export async function getCollectionsWithProductsByDisplayContext(
                             id,
                             name,
                             slug,
-                            description,
+                            thumbnail_url,
                             images,
                             price,
                             compare_at_price,
+                            stock_quantity,
                             status,
                             product_variants (
                                 id,
                                 price,
                                 compare_at_price,
-                                inventory_quantity
+                                inventory_quantity,
+                                status
                             )
                         )
                     `)
-                    .eq('collection_id', collection.id)
-                    .order('position', { ascending: true })
-                    .limit(20) // Limit products per collection
+                    .in('collection_id', collectionIds)
+                    .order('position', { ascending: true }),
+                getGlobalShowPricesCached(),
+            ])
 
-                if (productsError) {
-                    console.error(`Error fetching products for collection ${collection.id}:`, productsError)
-                }
+            if (productsError) {
+                console.error('Error fetching batched products for collections:', productsError)
+            }
 
-                // Map the response to match ProductInCollection type
-                const products = (collectionProducts || []).map((cp: any) => {
-                    const rawProduct = Array.isArray(cp.product) ? cp.product[0] : cp.product
+            const groupedByCollection = new Map<string, any[]>()
+            for (const cp of allCollectionProducts || []) {
+                const list = groupedByCollection.get(cp.collection_id) || []
+                if (list.length >= 20) continue
 
-                    // Parse images if they're a JSON string
-                    const parsedImages = typeof rawProduct?.images === 'string'
-                        ? JSON.parse(rawProduct.images)
-                        : rawProduct?.images
+                const rawProduct: any = Array.isArray(cp.product) ? cp.product[0] : cp.product
+                const parsedImages = typeof rawProduct?.images === 'string'
+                    ? JSON.parse(rawProduct.images)
+                    : rawProduct?.images
 
-                    return {
-                        id: cp.id,
-                        product_id: cp.product_id,
-                        collection_id: cp.collection_id,
-                        position: cp.position,
-                        created_at: cp.created_at,
-                        product: rawProduct ? {
+                const activeVariants = (rawProduct?.product_variants || []).filter(
+                    (v: any) => v.status !== 'inactive' && v.status !== 'archived'
+                )
+
+                const mappedProduct = rawProduct
+                    ? redactHiddenProductPrices(
+                        {
                             ...rawProduct,
-                            // Map database fields to ProductCard expected fields
-                            // Extract thumbnail from images array (first image)
-                            thumbnail: Array.isArray(parsedImages) && parsedImages.length > 0 ? parsedImages[0].url : null,
-                            handle: rawProduct.slug || rawProduct.handle || '', // ProductCard expects 'handle'
-                            title: rawProduct.name || rawProduct.title || '', // ProductCard expects 'title'
-                            images: parsedImages, // Include parsed images
-                            // Prices are in rupees in database, product-card expects rupees  
+                            thumbnail:
+                                rawProduct.thumbnail_url ||
+                                (Array.isArray(parsedImages) && parsedImages.length > 0 ? parsedImages[0].url : null),
+                            handle: rawProduct.slug || rawProduct.handle || '',
+                            title: rawProduct.name || rawProduct.title || '',
+                            images: parsedImages,
                             price: rawProduct.price || null,
                             compare_at_price: rawProduct.compare_at_price || null,
-                            // Include variants for stock display
-                            // ProductCard checks product.variants, so map product_variants to variants
-                            product_variants: rawProduct.product_variants || [],
-                            variants: rawProduct.product_variants || []
-                        } : null
-                    }
-                })
+                            product_variants: activeVariants,
+                            variants: activeVariants,
+                        },
+                        globalShowPrices
+                    )
+                    : null
 
+                list.push({
+                    id: cp.id,
+                    product_id: cp.product_id,
+                    collection_id: cp.collection_id,
+                    position: cp.position,
+                    created_at: cp.created_at,
+                    product: mappedProduct,
+                })
+                groupedByCollection.set(cp.collection_id, list)
+            }
+
+            const collectionsWithProducts = limitedCollections.map((collection) => {
+                const products = groupedByCollection.get(collection.id) || []
                 return {
                     ...collection,
                     product_count: products.length,
-                    products
+                    products,
                 } as unknown as CollectionWithProducts
             })
-        )
 
-
-
-        return { success: true, collections: collectionsWithProducts }
-    } catch (error: any) {
-        console.error('Error in getCollectionsWithProductsByDisplayContext:', error)
-        return { success: false, collections: [], error: error.message || 'Unknown error' }
+            return { success: true, collections: collectionsWithProducts }
+        } catch (error: any) {
+            console.error('Error in getCollectionsWithProductsByDisplayContext:', error)
+            return { success: false, collections: [], error: error.message || 'Unknown error' }
+        }
+    },
+    ['collections-with-products-by-display-context'],
+    {
+        revalidate: 3600,
+        tags: ['collections', 'products', 'store-settings'],
     }
+)
+
+/**
+ * Get collections with products by display context
+ */
+export async function getCollectionsWithProductsByDisplayContext(
+    context: DisplayContext,
+    limit?: number,
+    forGuest: boolean = false,
+    categoryId?: string
+): Promise<{ success: boolean; collections: CollectionWithProducts[]; error?: string }> {
+    return _getCachedCollectionsWithProductsByDisplayContext(context, limit, forGuest, categoryId)
 }
 

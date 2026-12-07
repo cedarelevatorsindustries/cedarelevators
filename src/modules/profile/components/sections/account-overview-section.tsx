@@ -194,7 +194,7 @@ export default function AccountOverviewSection({
             <div className="flex-shrink-0">
               <div className="w-24 h-24 flex items-center justify-center">
                 <img
-                  src="/images/verification/verification_illustration.png"
+                  src="/images/verification/verification_illustration.webp"
                   alt="Verification Status"
                   className="w-full h-full object-contain"
                 />

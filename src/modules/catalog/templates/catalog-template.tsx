@@ -46,6 +46,11 @@ interface CatalogTemplateProps {
   }
   tab?: string
   app?: string
+  serverPagination?: {
+    page: number
+    limit: number
+    totalCount: number
+  }
 }
 
 const ITEMS_PER_PAGE = 24
@@ -69,7 +74,8 @@ export default function CatalogTemplate({
   collections = [],
   banners = [],
   searchParams = {},
-  app
+  app,
+  serverPagination,
 }: CatalogTemplateProps) {
   const router = useRouter()
   const urlSearchParams = useSearchParams()
@@ -337,15 +343,33 @@ export default function CatalogTemplate({
   }
 
   // Pagination
-  const itemsPerPage = catalogType === "application" ? 10 : ITEMS_PER_PAGE
-  const totalPages = Math.max(1, Math.ceil(allDisplayProducts.length / itemsPerPage))
-  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages)
+  const itemsPerPage = serverPagination?.limit || (catalogType === "application" ? 10 : ITEMS_PER_PAGE)
+  const isServerPaginated = Boolean(serverPagination)
+  const totalItemsCount = isServerPaginated ? serverPagination!.totalCount : allDisplayProducts.length
+  const totalPages = Math.max(1, Math.ceil(totalItemsCount / itemsPerPage))
+  const safeCurrentPage = isServerPaginated
+    ? Math.min(Math.max(1, serverPagination!.page), totalPages)
+    : Math.min(Math.max(1, currentPage), totalPages)
   const paginatedProducts = useMemo(() => {
+    if (isServerPaginated) {
+      return allDisplayProducts
+    }
     const startIndex = (safeCurrentPage - 1) * itemsPerPage
     return allDisplayProducts.slice(startIndex, startIndex + itemsPerPage)
-  }, [allDisplayProducts, safeCurrentPage, itemsPerPage])
+  }, [allDisplayProducts, isServerPaginated, safeCurrentPage, itemsPerPage])
 
   const handlePageChange = (page: number) => {
+    if (isServerPaginated) {
+      const nextParams = new URLSearchParams(urlSearchParams?.toString() || "")
+      if (page <= 1) {
+        nextParams.delete("page")
+      } else {
+        nextParams.set("page", String(page))
+      }
+      const queryStr = nextParams.toString()
+      router.push(queryStr ? `/products?${queryStr}` : "/products")
+      return
+    }
     setCurrentPage(page)
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
@@ -657,7 +681,7 @@ export default function CatalogTemplate({
                         variant="storefront"
                         currentPage={safeCurrentPage}
                         totalPages={totalPages}
-                        totalItems={allDisplayProducts.length}
+                        totalItems={totalItemsCount}
                         itemsPerPage={itemsPerPage}
                         itemLabel="products"
                         onPageChange={handlePageChange}
@@ -717,7 +741,7 @@ export default function CatalogTemplate({
                   variant="storefront"
                   currentPage={safeCurrentPage}
                   totalPages={totalPages}
-                  totalItems={allDisplayProducts.length}
+                  totalItems={totalItemsCount}
                   itemsPerPage={itemsPerPage}
                   itemLabel="products"
                   onPageChange={handlePageChange}

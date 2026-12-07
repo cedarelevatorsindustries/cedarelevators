@@ -82,9 +82,9 @@ export async function POST(request: NextRequest) {
     // Generate the file
     let result
     if (format === 'pdf') {
-      result = generatePDFReport(reportTitle, reportData)
+      result = await generatePDFReport(reportTitle, reportData)
     } else {
-      result = generateExcelReport(reportTitle, [reportData])
+      result = await generateExcelReport(reportTitle, [reportData])
     }
 
     if (!result.success || !result.data) {

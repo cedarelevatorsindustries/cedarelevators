@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/server'
 import type {
   ElevatorType,
@@ -198,6 +198,7 @@ export async function createElevatorType(formData: ElevatorTypeFormData) {
 
     if (error) throw error
 
+    revalidateTag('elevator-types', 'max')
     revalidatePath('/admin/elevator-types')
 
     return { success: true, elevatorType: data as ElevatorType }
@@ -243,6 +244,7 @@ export async function updateElevatorType(id: string, formData: Partial<ElevatorT
 
     if (error) throw error
 
+    revalidateTag('elevator-types', 'max')
     revalidatePath('/admin/elevator-types')
     revalidatePath(`/admin/elevator-types/${id}`)
 
@@ -278,6 +280,7 @@ export async function deleteElevatorType(id: string) {
 
     if (error) throw error
 
+    revalidateTag('elevator-types', 'max')
     revalidatePath('/admin/elevator-types')
 
     return { success: true }

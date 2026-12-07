@@ -1,6 +1,6 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import { createClerkSupabaseClient, createAdminClient } from "@/lib/supabase/server"
 import type {
     Collection,
@@ -266,6 +266,7 @@ export async function createCollection(formData: CollectionFormData) {
             await addProductsToCollection(data.id, formData.product_ids)
         }
 
+        revalidateTag('collections', 'max')
         revalidatePath('/admin/collections')
         revalidatePath('/')
 
@@ -325,6 +326,7 @@ export async function updateCollection(id: string, formData: Partial<CollectionF
 
         if (error) throw error
 
+        revalidateTag('collections', 'max')
         revalidatePath('/admin/collections')
         revalidatePath('/')
 
@@ -354,6 +356,7 @@ export async function deleteCollection(id: string) {
 
         if (error) throw error
 
+        revalidateTag('collections', 'max')
         revalidatePath('/admin/collections')
         revalidatePath('/')
 
@@ -401,6 +404,7 @@ export async function toggleCollectionStatus(id: string) {
 
         if (error) throw error
 
+        revalidateTag('collections', 'max')
         revalidatePath('/admin/collections')
         revalidatePath('/')
 
@@ -446,6 +450,7 @@ export async function addProductsToCollection(collectionId: string, productIds: 
 
         if (error) throw error
 
+        revalidateTag('collections', 'max')
         revalidatePath('/admin/collections')
         revalidatePath('/')
 
@@ -475,6 +480,7 @@ export async function removeProductFromCollection(collectionId: string, productI
 
         if (error) throw error
 
+        revalidateTag('collections', 'max')
         revalidatePath('/admin/collections')
         revalidatePath('/')
 
@@ -507,6 +513,7 @@ export async function reorderCollectionProducts(collectionId: string, orderedPro
 
         await Promise.all(updates)
 
+        revalidateTag('collections', 'max')
         revalidatePath('/admin/collections')
         revalidatePath('/')
 

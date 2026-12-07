@@ -16,10 +16,10 @@ import {
   Command,
   RefreshCw,
 } from "lucide-react"
+import { useQueryClient } from "@tanstack/react-query"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { GlobalSearch } from "@/components/common/global-search"
-import { getAdminNewQuotesCount } from "@/lib/actions/admin-quotes/quote-queries"
-import { getUnreadNotificationCountAction } from "@/lib/actions/admin-notifications"
+import { useAdminNavCounts, type AdminNavCounts } from "@/lib/hooks/use-admin-nav-counts"
 import { AdminNotificationDrawer } from "./admin-notification-drawer"
 import { getCurrentAdminAction } from "@/lib/actions/admin-auth"
 import type { AdminProfile } from "@/lib/admin-auth-client"
@@ -50,17 +50,27 @@ function getLocalGreetingPhrase(hour: number): string {
 
 interface AdminTopNavbarProps {
   onOpenMobileMenu?: () => void
+  initialProfile?: AdminProfile | null
+  initialUser?: any
+  initialNavCounts?: AdminNavCounts
 }
 
-export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
+export function AdminTopNavbar({
+  onOpenMobileMenu,
+  initialProfile = null,
+  initialUser = null,
+  initialNavCounts,
+}: AdminTopNavbarProps) {
+  const queryClient = useQueryClient()
   const pathname = usePathname()
   const heroRef = useRef<HTMLDivElement>(null)
   const heroBellRef = useRef<HTMLButtonElement>(null)
   const scrolledBellRef = useRef<HTMLButtonElement>(null)
-  const [profile, setProfile] = useState<AdminProfile | null>(null)
-  const [user, setUser] = useState<any>(null)
-  const [newQuotesCount, setNewQuotesCount] = useState<number>(0)
-  const [unreadNotifCount, setUnreadNotifCount] = useState<number>(0)
+  const [profile, setProfile] = useState<AdminProfile | null>(initialProfile)
+  const [user, setUser] = useState<any>(initialUser)
+  const { data: navCounts } = useAdminNavCounts(initialNavCounts)
+  const newQuotesCount = navCounts?.newQuotesCount ?? 0
+  const unreadNotifCount = navCounts?.unreadNotifCount ?? 0
   const [isNotificationOpen, setIsNotificationOpen] = useState<boolean>(false)
   const [greetingPhrase, setGreetingPhrase] = useState<string>("Good Afternoon")
   const [scrollY, setScrollY] = useState(0)
@@ -106,36 +116,9 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
     return () => clearInterval(timer)
   }, [])
 
-  // Auto-refresh quotes & notifications count periodically in the background
+  // Load admin profile only when not already hydrated from SSR layout
   useEffect(() => {
-    let active = true
-    const fetchCounts = () => {
-      getAdminNewQuotesCount().then((res) => {
-        if (active && res.success) {
-          setNewQuotesCount(res.count)
-        }
-      })
-      getUnreadNotificationCountAction().then((res) => {
-        if (active && res.success) {
-          setUnreadNotifCount(res.count)
-        }
-      })
-    }
-    fetchCounts()
-    const interval = setInterval(fetchCounts, 20_000)
-    const handleVis = () => {
-      if (document.visibilityState === "visible") fetchCounts()
-    }
-    document.addEventListener("visibilitychange", handleVis)
-    return () => {
-      active = false
-      clearInterval(interval)
-      document.removeEventListener("visibilitychange", handleVis)
-    }
-  }, [pathname])
-
-  // Load admin profile
-  useEffect(() => {
+    if (initialUser) return
     let active = true
     getCurrentAdminAction().then((res) => {
       if (active && res.success) {
@@ -146,7 +129,7 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
     return () => {
       active = false
     }
-  }, [])
+  }, [initialUser])
 
   const triggerGlobalSearch = () => {
     const event = new KeyboardEvent("keydown", {
@@ -185,7 +168,7 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
         <div
           className="absolute inset-0 bg-cover bg-center"
           style={{
-            backgroundImage: `url('/image.png')`,
+            backgroundImage: `url('/image.webp')`,
           }}
         />
         {/* Dark gradient overlay for contrast */}
@@ -493,7 +476,12 @@ export function AdminTopNavbar({ onOpenMobileMenu }: AdminTopNavbarProps) {
       <AdminNotificationDrawer
         isOpen={isNotificationOpen}
         onClose={() => setIsNotificationOpen(false)}
-        onUnreadCountChange={(count) => setUnreadNotifCount(count)}
+        onUnreadCountChange={(count) =>
+          queryClient.setQueryData<AdminNavCounts>(["admin-nav-counts"], (prev) => ({
+            newQuotesCount: prev?.newQuotesCount ?? 0,
+            unreadNotifCount: count,
+          }))
+        }
         triggerRef={isScrolled ? scrolledBellRef : heroBellRef}
       />
     </>

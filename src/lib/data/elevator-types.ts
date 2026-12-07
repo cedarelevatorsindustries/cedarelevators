@@ -13,16 +13,16 @@ export interface ElevatorType {
   updated_at: string
 }
 
-/**
- * List all active elevator types for public display
- */
+const PUBLIC_ELEVATOR_TYPE_COLUMNS =
+  "id, title, slug, subtitle, description, thumbnail_image, banner_image, status, created_at, updated_at"
+
 export async function listElevatorTypes(): Promise<ElevatorType[]> {
   try {
     const supabase = getSupabaseClient()
 
     const { data, error } = await supabase
       .from('elevator_types')
-      .select('*')
+      .select(PUBLIC_ELEVATOR_TYPE_COLUMNS)
       .eq('status', 'active')
       .order('title', { ascending: true })
 
@@ -38,19 +38,16 @@ export async function listElevatorTypes(): Promise<ElevatorType[]> {
   }
 }
 
-/**
- * Get a single elevator type by slug
- */
 export async function getElevatorTypeBySlug(slug: string): Promise<ElevatorType | null> {
   try {
     const supabase = getSupabaseClient()
 
     const { data, error } = await supabase
       .from('elevator_types')
-      .select('*')
+      .select(PUBLIC_ELEVATOR_TYPE_COLUMNS)
       .eq('slug', slug)
       .eq('status', 'active')
-      .single()
+      .maybeSingle()
 
     if (error || !data) {
       return null

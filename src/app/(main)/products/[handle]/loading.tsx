@@ -4,7 +4,8 @@
 
 export default function ProductLoading() {
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="min-h-screen bg-gray-50">
+      <div className="container mx-auto px-4 py-8">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
         {/* Image Skeleton */}
         <div className="space-y-4">
@@ -29,6 +30,7 @@ export default function ProductLoading() {
           <div className="h-12 bg-gray-200 rounded animate-pulse" />
           <div className="h-12 bg-gray-200 rounded animate-pulse" />
         </div>
+      </div>
       </div>
     </div>
   )

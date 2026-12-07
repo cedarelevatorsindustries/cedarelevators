@@ -24,8 +24,23 @@ import {
 } from "@/lib/constants/dashboard-metric-groups"
 import { useDashboardMetricPreferences } from "@/lib/hooks/use-dashboard-metric-preferences"
 import { useDashboardChartPreferences } from "@/lib/hooks/use-dashboard-chart-preferences"
-import { ChartCard01 } from "@/components/admin/dashboard/chart-card-01"
-import { ChartCard02 } from "@/components/admin/dashboard/chart-card-02"
+import dynamicImport from "next/dynamic"
+
+const ChartCard01 = dynamicImport(
+  () => import("@/components/admin/dashboard/chart-card-01").then((m) => m.ChartCard01),
+  {
+    ssr: false,
+    loading: () => <div className="cedar-admin-card h-[380px] animate-pulse bg-[#F4F3EE]" />,
+  }
+)
+
+const ChartCard02 = dynamicImport(
+  () => import("@/components/admin/dashboard/chart-card-02").then((m) => m.ChartCard02),
+  {
+    ssr: false,
+    loading: () => <div className="cedar-admin-card h-[380px] animate-pulse bg-[#F4F3EE]" />,
+  }
+)
 import { CatalogOverviewPanel } from "@/components/admin/dashboard/catalog-overview-panel"
 import { RecentQuotationsList } from "@/components/admin/dashboard/recent-quotations-list"
 import { NeedsYourAttentionSection } from "@/components/admin/dashboard/needs-your-attention-section"
@@ -164,10 +179,12 @@ export default function AdminDashboard() {
   useEffect(() => {
     loadDashboardData(range, metricFilter)
 
-    // Automatically keep dashboard updated without needing manual refresh button
+    // Visibility-aware periodic refresh every 60s to avoid wasted background DB calls
     const pollInterval = setInterval(() => {
-      loadDashboardData(range, metricFilter)
-    }, 25_000)
+      if (document.visibilityState === "visible") {
+        loadDashboardData(range, metricFilter)
+      }
+    }, 60_000)
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {

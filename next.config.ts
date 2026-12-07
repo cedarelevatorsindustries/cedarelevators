@@ -69,6 +69,8 @@ const nextConfig: NextConfig = {
       'date-fns',
       '@tanstack/react-query',
       'framer-motion',
+      'motion',
+      'recharts',
       'sonner',
     ],
     serverActions: {

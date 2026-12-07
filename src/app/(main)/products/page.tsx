@@ -1,8 +1,13 @@
 import { Metadata } from "next"
 import { listProducts } from "@/lib/data/products"
-import { listCategories } from "@/lib/data/categories"
-import { getApplicationBySlug, listApplications } from "@/lib/data/applications"
-import { listElevatorTypes, getElevatorTypeBySlug } from "@/lib/data/elevator-types"
+import {
+  getCachedCategories,
+  getCachedCategory,
+  getCachedApplications,
+  getCachedApplicationBySlug,
+  getCachedElevatorTypes,
+  getCachedElevatorTypeBySlug,
+} from "@/lib/data/cached-catalog"
 import CatalogTemplate from "@/modules/catalog/templates/catalog-template"
 import { MobileCatalogTemplate } from "@/modules/catalog/templates/mobile"
 import { getBannersByPlacement, getBannersByCollection } from "@/lib/actions/banners"
@@ -19,8 +24,17 @@ interface ProductsPageProps {
     view?: string
     tab?: string
     app?: string
+    page?: string
+    sort?: string
+    availability?: string
+    categories?: string
+    subcategories?: string
+    applications?: string
+    [key: string]: string | undefined
   }>
 }
+
+export const revalidate = 300
 
 export async function generateMetadata({ searchParams }: ProductsPageProps): Promise<Metadata> {
   const params = await searchParams
@@ -80,132 +94,121 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
   const params = await searchParams
 
   const isAuthenticated = false
-
-  // Build query params based on search params
-  const queryParams: any = { limit: 100 }
-
-  // Support both 'q' and 'search' params for search
+  const page = Math.max(1, parseInt(params.page || '1', 10) || 1)
   const searchQuery = params.q || params.search
+  const applicationSlug = params.application || params.app
+
+  // Use server-side pagination (24 items) unless client-side URL facet filters or special sort/collection mode require the wider pool
+  const hasClientSideFacetParams = Boolean(
+    params.collection ||
+    params.availability ||
+    params.categories ||
+    params.subcategories ||
+    params.applications ||
+    (params.sort && params.sort !== 'featured') ||
+    Object.keys(params).some((k) => k.startsWith('option_'))
+  )
+  const itemsPerPage = applicationSlug ? 10 : 24
+  const queryParams: any = hasClientSideFacetParams
+    ? { limit: 100 }
+    : { limit: itemsPerPage, offset: (page - 1) * itemsPerPage }
+
   if (searchQuery) {
     queryParams.q = searchQuery
   }
 
-  // Active category state
+  // Parallelize all independent taxonomy & banner fetches
+  const [
+    categories,
+    applications,
+    elevatorTypes,
+    generalBannersResult,
+    categoryObj,
+    applicationObj,
+    elevatorTypeObj,
+    collectionResult,
+  ] = await Promise.all([
+    getCachedCategories(),
+    getCachedApplications(),
+    getCachedElevatorTypes(),
+    getBannersByPlacement('hero-carousel'),
+    params.category
+      ? getCachedCategory(params.category)
+      : Promise.resolve(null),
+    applicationSlug ? getCachedApplicationBySlug(applicationSlug) : Promise.resolve(null),
+    params.type ? getCachedElevatorTypeBySlug(params.type) : Promise.resolve(null),
+    params.collection
+      ? import('@/lib/actions/collections').then((m) => m.getCollectionBySlug(params.collection!))
+      : Promise.resolve(null),
+  ])
+
   let activeCategory = null
-
-  // If category slug is provided, look up the category to get its ID
-  if (params.category) {
-    const { getCategory } = await import('@/lib/data/categories')
-    const { getSubcategoriesByParentId } = await import('@/lib/actions/subcategories')
-    const category = await getCategory(params.category)
-    if (category) {
-      queryParams.category_id = [category.id]
-
-      // Fetch subcategories (children) for this category to show in banner
-      const subcategoriesResult = await getSubcategoriesByParentId(category.id)
-      const children = subcategoriesResult.success ? subcategoriesResult.subcategories : []
-
-      activeCategory = {
-        ...category,
-        category_children: children
-      }
-    }
-  }
-
-  // If application slug is provided, fetch the application and filter via product_applications + categories
-  // Support both 'application' and 'app' parameters for compatibility
-  const applicationSlug = params.application || params.app
   let activeApplication: any = undefined
-  if (applicationSlug) {
-    const application = await getApplicationBySlug(applicationSlug)
-    if (application) {
-      queryParams.application_id = application.id
-      const { getApplicationCategories } = await import('@/lib/actions/application-categories')
-      const categoriesResult = await getApplicationCategories(application.id)
-
-      if (categoriesResult.success && categoriesResult.links.length > 0) {
-        const categoryIds = categoriesResult.links.map((link: any) => link.category.id)
-        queryParams.category_id = queryParams.category_id
-          ? queryParams.category_id.filter((id: string) => categoryIds.includes(id))
-          : categoryIds
-
-        activeApplication = {
-          ...application,
-          categories: categoriesResult.links.map((link: any) => ({
-            ...link.category,
-            name: link.category.title || link.category.name
-          }))
-        }
-      } else {
-        activeApplication = application
-      }
-    }
-  }
-
-  // If elevator type is provided, fetch the type and filter by elevator_type_id
   let activeType: any = undefined
-  if (params.type) {
-    const elevatorType = await getElevatorTypeBySlug(params.type)
-    if (elevatorType) {
-      queryParams.type = params.type
-      queryParams.elevator_type_id = elevatorType.id
-      activeType = elevatorType
-    }
-  }
-
-  // If collection slug is provided, fetch products from that collection
   let activeCollection: any = undefined
-  if (params.collection) {
-    const { getCollectionBySlug } = await import('@/lib/actions/collections')
-    const collectionResult = await getCollectionBySlug(params.collection)
-    if (collectionResult.success && collectionResult.collection) {
-      activeCollection = collectionResult.collection
+
+  if (categoryObj) {
+    queryParams.category_id = [categoryObj.id]
+  }
+  if (applicationObj) {
+    queryParams.application_id = applicationObj.id
+    activeApplication = applicationObj
+  }
+  if (elevatorTypeObj) {
+    queryParams.type = params.type
+    queryParams.elevator_type_id = elevatorTypeObj.id
+    activeType = elevatorTypeObj
+  }
+  if (collectionResult?.success && collectionResult.collection) {
+    activeCollection = collectionResult.collection
+  }
+
+  // Fetch subcategory children / application categories / collection banners in parallel
+  const [subcategoriesResult, appCategoriesResult, collectionBannersResult] = await Promise.all([
+    categoryObj
+      ? import('@/lib/actions/subcategories').then((m) => m.getSubcategoriesByParentId(categoryObj.id))
+      : Promise.resolve(null),
+    applicationObj
+      ? import('@/lib/actions/application-categories').then((m) => m.getApplicationCategories(applicationObj.id))
+      : Promise.resolve(null),
+    activeCollection
+      ? getBannersByCollection(activeCollection.id)
+      : Promise.resolve(null),
+  ])
+
+  if (categoryObj) {
+    const children = subcategoriesResult?.success ? subcategoriesResult.subcategories : []
+    activeCategory = {
+      ...categoryObj,
+      category_children: children,
     }
   }
 
-  // Fetch from Medusa
+  if (applicationObj && appCategoriesResult?.success && appCategoriesResult.links.length > 0) {
+    const categoryIds = appCategoriesResult.links.map((link: any) => link.category.id)
+    queryParams.category_id = queryParams.category_id
+      ? queryParams.category_id.filter((id: string) => categoryIds.includes(id))
+      : categoryIds
+
+    activeApplication = {
+      ...applicationObj,
+      categories: appCategoriesResult.links.map((link: any) => ({
+        ...link.category,
+        name: link.category.title || link.category.name,
+      })),
+    }
+  }
+
   const { response } = await listProducts({ queryParams })
   const products = response?.products || []
+  const totalCount = response?.count ?? products.length
 
-  const categories = await listCategories({
-    parent_id: null,
-    include_descendants_tree: true
-  })
+  const banners: any[] =
+    collectionBannersResult?.banners && collectionBannersResult.banners.length > 0
+      ? collectionBannersResult.banners
+      : generalBannersResult.banners || []
 
-  // Fetch banners for carousel
-  let banners: any[] = []
-
-  if (activeCollection) {
-    const { banners: collectionBanners } = await getBannersByCollection(activeCollection.id)
-    if (collectionBanners && collectionBanners.length > 0) {
-      banners = collectionBanners
-    } else {
-      const { banners: generalBanners } = await getBannersByPlacement('hero-carousel')
-      banners = generalBanners || []
-    }
-  } else {
-    const { banners: generalBanners } = await getBannersByPlacement('hero-carousel')
-    banners = generalBanners || []
-  }
-
-  // Fetch all applications for mobile view
-  const applications = await listApplications()
-
-  // Fetch elevator types for mobile categories tab
-  const elevatorTypes = await listElevatorTypes()
-
-  // Fetch category-specific collections for mobile categories tab
-  let categoryCollections: any[] = []
-  if (isAuthenticated) {
-    try {
-      const { getCollections } = await import('@/lib/actions/collections')
-      const result = await getCollections({ collection_type: 'category_specific', is_active: true })
-      categoryCollections = (result.success && Array.isArray(result.collections)) ? result.collections : []
-    } catch (error) {
-      console.error('Error loading category collections:', error)
-      categoryCollections = []
-    }
-  }
+  const categoryCollections: any[] = []
 
   return (
     <>
@@ -222,6 +225,11 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           banners={banners as BannerWithSlides[]}
           tab={params.tab}
           app={applicationSlug}
+          serverPagination={
+            !hasClientSideFacetParams
+              ? { page, limit: itemsPerPage, totalCount }
+              : undefined
+          }
         />
       </div>
 

@@ -1,0 +1,11 @@
+API / Server Render Path,Method,Before Status,After Status,Before Duration (ms),After Duration (ms),Before Size (KB),After Size (KB),Notes
+/api/store/products?limit=24&include_facets=true,GET,500,200,215.5 (cold) / 897.5,493.3,0.144,24.0,"Fixed nonexistent products.is_featured sort and average_rating facets in FilterService"
+/api/store/products?limit=24&include_facets=false,GET,500,200,135.7,857.3,0.144,23.8,"Returns HTTP 200 with explicit column projection (excludes search_vector/search_text)"
+/api/store/search?q=cable,GET,400,200,13.1 - 22.7,181.4,0.448,4.7,"Removed legacy Clerk auth() from storeSearch and fixed search_products RPC signature"
+/api/store/search/suggestions?q=ca,GET,200,200,136.4,122.3,0.1,1.6,"Fixed broken search_product_suggestions RPC & categories.title column mapping"
+/api/store/filters/facets,GET,200,200,152.9,184.4,0.2,0.2,"Clean non-errored facet queries without nonexistent average_rating reference"
+/api/search/suggestions?q=ca,GET,200,200,402.9,262.5,2.1,2.1,"Faster suggestion response with public s-maxage=60 cache header"
+/api/admin/stats,GET,401,401,9.0,8.9,0,0,"Unauthenticated RBAC enforcement preserved cleanly"
+/api/admin/products,GET,401,401,9.2,7.3,0,0,"Unauthenticated RBAC enforcement preserved cleanly"
+/products?category=electrical-components (SSR HTML),GET,200,200,2768.4,1472.3,3183.6,279.2,"Removed 978 KB inline base64 PNG from subcategories table via Cloudinary migration (-91.2% HTML)"
+/products?category=safety-components (SSR HTML),GET,200,200,unmeasured,598.1,8366+ (DB row),210.6,"Migrated 8.37 MB Door Safety & Sensing Devices base64 PNG to Cloudinary (-97%+ DB payload)"

@@ -41,7 +41,7 @@ export function QuoteList({ userType, quotes, isLoading, collections = [] }: Quo
                 <div className="flex flex-col items-center justify-center py-16 px-4 rounded-xl bg-white border border-dashed border-gray-300">
                     <div className="relative w-48 h-48 mb-6 opacity-80">
                         <Image
-                            src="/empty-states/empty-quotes.png"
+                            src="/empty-states/empty-quotes.webp"
                             alt="No quotes found"
                             fill
                             className="object-contain"

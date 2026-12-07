@@ -1,46 +1,29 @@
 import { getSupabaseClient } from "@/lib/supabase/client"
 import { ProductCategory } from "@/lib/types/domain"
 
+const PUBLIC_CATEGORY_COLUMNS =
+  "id, title, handle, slug, description, thumbnail, banner_url, categories_card_position, seo_meta_title, seo_meta_description, status, is_active, created_at, updated_at"
 
-/**
- * List categories from Supabase
- * Note: Categories table doesn't have parent_id - use junction tables for relationships
- */
 export async function listCategories(params?: {
-  parent_id?: string | null  // Kept for compatibility but not used
+  parent_id?: string | null
   include_descendants_tree?: boolean
 }): Promise<ProductCategory[]> {
-
-  // Fetch from Supabase
   try {
     const supabase = getSupabaseClient()
-    let query = supabase
+    const { data, error } = await supabase
       .from('categories')
-      .select('*')
-
-    // Note: parent_id doesn't exist in categories table
-    // Applications, categories, and subcategories are all in categories table
-    // Relationships are managed via junction tables (application_categories, category_subcategories)
-
-    const { data, error } = await query
+      .select(PUBLIC_CATEGORY_COLUMNS)
 
     if (error) {
       console.error("Error fetching categories:", error)
       return []
     }
 
-    let categories = data.map((cat: any) => ({
+    return data.map((cat: any) => ({
       ...cat,
-      handle: cat.handle || cat.slug,  // Ensure handle exists
-      name: cat.title  // Map title to name for compatibility
+      handle: cat.handle || cat.slug,
+      name: cat.title
     })) as ProductCategory[]
-
-    if (params?.include_descendants_tree) {
-      // Basic tree building would require junction table queries
-      // For now, return flat list
-    }
-
-    return categories
   } catch (error) {
     console.error("Error fetching categories from Supabase:", error)
     return []
@@ -48,21 +31,17 @@ export async function listCategories(params?: {
 }
 
 export async function getCategory(idOrHandle: string): Promise<ProductCategory | null> {
-
-  // Fetch from Supabase
   try {
     const supabase = getSupabaseClient()
-
     const isId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idOrHandle)
 
     let query = supabase
       .from('categories')
-      .select('*')
+      .select(PUBLIC_CATEGORY_COLUMNS)
 
     if (isId) {
       query = query.eq('id', idOrHandle)
     } else {
-      // Try handle first, then slug
       query = query.or(`handle.eq.${idOrHandle},slug.eq.${idOrHandle}`)
     }
 
@@ -70,11 +49,10 @@ export async function getCategory(idOrHandle: string): Promise<ProductCategory |
 
     if (error || !data) return null
 
-    // Map fields for compatibility with ProductCategory interface
     return {
       ...data,
       handle: data.handle || data.slug,
-      name: data.title  // Map title to name
+      name: data.title
     } as ProductCategory
   } catch (error) {
     console.error("Error fetching category from Supabase:", error)

@@ -70,7 +70,7 @@ export default function ChooseTypeTemplate() {
   if (!isLoaded || isCheckingAuth) {
     return (
       <AuthSplitLayout
-        illustrationImage="/images/auth-pannels/account-type-selection.png"
+        illustrationImage="/images/auth-pannels/account-type-selection.webp"
         illustrationAlt="Account type selection illustration"
         overlayTitle="Join Cedar Elevators"
         overlaySubtitle="Choose the account type that fits your needs"
@@ -88,7 +88,7 @@ export default function ChooseTypeTemplate() {
 
   return (
     <AuthSplitLayout
-      illustrationImage="/images/auth-pannels/account-type-selection.png"
+      illustrationImage="/images/auth-pannels/account-type-selection.webp"
       illustrationAlt="Account type selection illustration"
       overlayTitle="Join Cedar Elevators"
       overlaySubtitle="Choose the account type that fits your needs"

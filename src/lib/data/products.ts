@@ -1,19 +1,22 @@
+import { cache } from "react"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { getGlobalShowPricesCached } from "@/lib/data/store-config"
 import { Product } from "@/lib/types/domain"
 import { redactHiddenProductPrices } from "@/lib/utils/price-visibility"
 
-async function getGlobalShowPrices(supabase: NonNullable<ReturnType<typeof createServerSupabaseClient>>): Promise<boolean> {
-  try {
-    const { data } = await supabase
-      .from('store_settings')
-      .select('show_product_prices')
-      .limit(1)
-      .maybeSingle()
-    return data?.show_product_prices ?? true
-  } catch {
-    return true
-  }
-}
+const PRODUCT_DETAIL_COLUMNS = `
+  id, name, slug, description, short_description, category, status,
+  thumbnail_url, images, price, compare_at_price, cost_per_item,
+  stock_quantity, sku, specifications, tags, created_at, updated_at,
+  low_stock_threshold, is_categorized, technical_specs, allow_backorders,
+  track_inventory, bulk_pricing_available, bulk_pricing_note, taxable,
+  meta_title, meta_description,
+  product_variants(
+    id, product_id, name, sku, variant_title, options, price,
+    compare_at_price, cost_per_item, inventory_quantity, status, image_url,
+    created_at, updated_at
+  )
+`
 
 
 interface ListProductsParams {
@@ -390,7 +393,10 @@ export async function listProducts(params?: ListProductsParams): Promise<ListPro
 
     query = query.range(offset, offset + limit - 1)
 
-    const { data, error, count } = await query
+    const [{ data, error, count }, globalShowPrices] = await Promise.all([
+      query,
+      getGlobalShowPricesCached(),
+    ])
 
     if (error) {
       console.error("Error fetching products from Supabase:", error)
@@ -403,8 +409,6 @@ export async function listProducts(params?: ListProductsParams): Promise<ListPro
         }
       }
     }
-
-    const globalShowPrices = await getGlobalShowPrices(supabase)
 
     const products: Product[] = (data || []).map((p: any) => {
       const parsedImages = typeof p.images === 'string' ? JSON.parse(p.images) : p.images
@@ -456,11 +460,9 @@ export async function listProducts(params?: ListProductsParams): Promise<ListPro
 }
 
 /**
- * Fetch a single product by handle from Supabase (Server-side)
+ * Fetch a single product by handle from Supabase (Server-side, deduplicated per request)
  */
-export async function getProductByHandle(handle: string): Promise<Product | null> {
-
-  // Fetch from Supabase using server client
+export const getProductByHandle = cache(async (handle: string): Promise<Product | null> => {
   try {
     const supabase = createServerSupabaseClient()
 
@@ -469,26 +471,28 @@ export async function getProductByHandle(handle: string): Promise<Product | null
       return null
     }
 
-    const { data, error } = await supabase
-      .from('products')
-      .select('*, product_variants(*)')
-      .eq('slug', handle)  // Products table uses 'slug', not 'handle'
-      .single()
+    const [{ data, error }, globalShowPrices] = await Promise.all([
+      supabase
+        .from('products')
+        .select(PRODUCT_DETAIL_COLUMNS)
+        .eq('slug', handle)
+        .single(),
+      getGlobalShowPricesCached(),
+    ])
 
     if (error || !data) {
       console.error("Error fetching product by handle:", error)
       return null
     }
 
-    const globalShowPrices = await getGlobalShowPrices(supabase)
     const parsedImages = typeof data.images === 'string' ? JSON.parse(data.images) : data.images
 
     return redactHiddenProductPrices({
       ...data,
-      title: data.name, // Map name to title
-      handle: data.slug, // Map slug to handle
+      title: data.name,
+      handle: data.slug,
       images: parsedImages,
-      thumbnail: data.thumbnail || (Array.isArray(parsedImages) && parsedImages.length > 0 ? parsedImages[0].url : null),
+      thumbnail: data.thumbnail_url || (Array.isArray(parsedImages) && parsedImages.length > 0 ? parsedImages[0].url : null),
       variants: (data.product_variants || [])
         .filter((v: any) => v.status !== 'inactive' && v.status !== 'archived')
         .map((v: any) => ({
@@ -501,5 +505,5 @@ export async function getProductByHandle(handle: string): Promise<Product | null
     console.error("Error in getProductByHandle:", error)
     return null
   }
-}
+})
 

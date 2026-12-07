@@ -30,7 +30,7 @@ export default async function VerifyOTPPage({ searchParams }: Props) {
 
   return (
     <AuthSplitLayout
-      illustrationImage="/images/auth-pannels/otp-verification.png"
+      illustrationImage="/images/auth-pannels/otp-verification.webp"
       illustrationAlt="Email verification illustration"
     >
       <EmailOTPForm email={decodeURIComponent(email)} />

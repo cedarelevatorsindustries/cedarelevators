@@ -3,6 +3,7 @@
 import { useState } from "react"
 import Image from "next/image"
 import { Package, ZoomIn } from "lucide-react"
+import { getOptimizedImageUrl } from "@/lib/media/image-url"
 
 interface ProductHeroSectionProps {
   images: string[]
@@ -46,7 +47,7 @@ export default function ProductHeroSection({ images, productTitle }: ProductHero
               style={{ width: '100px', height: '100px' }}
             >
               <Image
-                src={image}
+                src={getOptimizedImageUrl(image, "thumbnail") || image}
                 alt={`${productTitle} thumbnail ${index + 1}`}
                 width={100}
                 height={100}
@@ -66,9 +67,10 @@ export default function ProductHeroSection({ images, productTitle }: ProductHero
       >
         <div className="w-full h-full relative overflow-hidden">
           <Image
-            src={images[selectedImage]}
+            src={getOptimizedImageUrl(images[selectedImage], "detail") || images[selectedImage]}
             alt={`${productTitle} - Image ${selectedImage + 1}`}
             fill
+            sizes="(max-width: 1024px) 100vw, 512px"
             className="object-cover"
             priority
             style={{

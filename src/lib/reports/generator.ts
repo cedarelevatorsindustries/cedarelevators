@@ -3,10 +3,6 @@
  * Generates custom reports in various formats
  */
 
-import { jsPDF } from 'jspdf'
-import * as XLSX from 'xlsx'
-
-
 export interface ReportConfig {
   type: 'sales' | 'inventory' | 'customer' | 'orders'
   format: 'pdf' | 'xlsx' | 'csv'
@@ -22,10 +18,11 @@ export interface ReportConfig {
 /**
  * Generate PDF Report
  */
-export function generatePDFReport(
+export async function generatePDFReport(
   title: string,
   data: Record<string, any>
-): { success: boolean; data: Blob } {
+): Promise<{ success: boolean; data: Blob }> {
+  const { jsPDF } = await import('jspdf')
   const doc = new jsPDF()
 
   // Title
@@ -52,10 +49,11 @@ export function generatePDFReport(
 /**
  * Generate Excel Report
  */
-export function generateExcelReport(
+export async function generateExcelReport(
   title: string,
   data: any[]
-): { success: boolean; data: Blob } {
+): Promise<{ success: boolean; data: Blob }> {
+  const XLSX = await import('xlsx')
   const worksheet = XLSX.utils.json_to_sheet(data)
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, worksheet, title)

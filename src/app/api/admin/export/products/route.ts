@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
     // Generate file
     const blob =
       format === 'xlsx'
-        ? exportToExcel(exportData, 'products', 'Products')
+        ? await exportToExcel(exportData, 'products', 'Products')
         : exportToCSV(exportData, 'products')
 
     const filename = `products-export-${new Date().toISOString().split('T')[0]}.${format}`

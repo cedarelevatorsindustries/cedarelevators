@@ -1,7 +1,7 @@
 "use server"
 
 import { createServerSupabase, createAdminClient } from "@/lib/supabase/server"
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import type { Product, ProductFormData } from "@/lib/types/products"
 import { cloudinary } from "@/lib/cloudinary/config"
 import { logger } from "@/lib/services/logger"
@@ -309,7 +309,9 @@ export async function createProduct(productData: ProductFormData): Promise<Actio
             dedupe_key: `product_created_${product.id}`,
         }).catch(() => {})
 
-        revalidatePath('/admin/products')
+        revalidateTag('products', 'max')
+    revalidateTag('collections', 'max')
+    revalidatePath('/admin/products')
         return { success: true, data: product as Product }
 
     } catch (error: any) {
@@ -554,7 +556,9 @@ export async function updateProduct(productId: string, productData: any): Promis
         }).catch(() => {})
 
         await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
-        revalidatePath('/admin/products')
+        revalidateTag('products', 'max')
+    revalidateTag('collections', 'max')
+    revalidatePath('/admin/products')
         revalidatePath(`/admin/products/${productId}`)
         revalidatePath(`/admin/products/${productId}/edit`)
         revalidatePath('/products')
@@ -583,7 +587,9 @@ export async function deleteProduct(id: string): Promise<ActionResult> {
             throw new Error('Failed to delete product')
         }
 
-        revalidatePath('/admin/products')
+        revalidateTag('products', 'max')
+    revalidateTag('collections', 'max')
+    revalidatePath('/admin/products')
         return { success: true }
     } catch (error: any) {
         logger.error('Error in deleteProduct', error)
@@ -607,6 +613,8 @@ export async function bulkDeleteProducts(productIds: string[]): Promise<ActionRe
         return { success: false, error: error.message }
     }
 
+    revalidateTag('products', 'max')
+    revalidateTag('collections', 'max')
     revalidatePath('/admin/products')
     return { success: true }
 }
@@ -627,6 +635,8 @@ export async function bulkUpdateProductStatus(productIds: string[], status: stri
         return { success: false, error: error.message }
     }
 
+    revalidateTag('products', 'max')
+    revalidateTag('collections', 'max')
     revalidatePath('/admin/products')
     return { success: true }
 }
@@ -656,7 +666,9 @@ export async function updateProductPriceVisibility(
         }
 
         await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
-        revalidatePath('/admin/products')
+        revalidateTag('products', 'max')
+    revalidateTag('collections', 'max')
+    revalidatePath('/admin/products')
         revalidatePath(`/admin/products/${productId}`)
         revalidatePath('/products')
 
@@ -692,7 +704,9 @@ export async function updateProductStatus(
         }
 
         await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
-        revalidatePath('/admin/products')
+        revalidateTag('products', 'max')
+    revalidateTag('collections', 'max')
+    revalidatePath('/admin/products')
         revalidatePath(`/admin/products/${productId}`)
         revalidatePath('/products')
 
@@ -798,7 +812,9 @@ export async function saveProductInventorySettings(
         }
 
         await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
-        revalidatePath('/admin/products')
+        revalidateTag('products', 'max')
+    revalidateTag('collections', 'max')
+    revalidatePath('/admin/products')
         revalidatePath(`/admin/products/${productId}`)
 
         return {
@@ -879,7 +895,9 @@ export async function updateProductClassifications(
         ])
 
         await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
-        revalidatePath('/admin/products')
+        revalidateTag('products', 'max')
+    revalidateTag('collections', 'max')
+    revalidatePath('/admin/products')
         revalidatePath(`/admin/products/${productId}`)
         revalidatePath(`/admin/products/${productId}/edit`)
 
@@ -1006,7 +1024,9 @@ export async function adjustProductInventory(
         }
 
         await invalidateCache(CACHE_KEYS.PRODUCTS.DETAIL(productId))
-        revalidatePath('/admin/products')
+        revalidateTag('products', 'max')
+    revalidateTag('collections', 'max')
+    revalidatePath('/admin/products')
         revalidatePath(`/admin/products/${productId}`)
 
         return {

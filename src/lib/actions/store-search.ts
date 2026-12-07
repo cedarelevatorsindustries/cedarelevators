@@ -1,7 +1,9 @@
 'use server'
 
-import { createServerSupabase } from '@/lib/supabase/server'
-import { auth } from '@clerk/nextjs/server'
+import { createServerSupabaseClient } from '@/lib/supabase/server'
+
+const PUBLIC_PRODUCT_SEARCH_COLUMNS =
+    'id, name, slug, sku, category, price, compare_at_price, thumbnail_url, short_description, description, status, images, tags, stock_quantity, created_at, updated_at'
 
 export interface StoreSearchFilters {
     query: string
@@ -35,11 +37,13 @@ export interface StoreSearchResult {
  */
 export async function storeSearch(filters: StoreSearchFilters): Promise<StoreSearchResult> {
     try {
-        const supabase = await createServerSupabase()
-        const { userId } = await auth()
+        const supabase = createServerSupabaseClient()
+        if (!supabase) {
+            return { success: false, error: 'Database unavailable' }
+        }
 
-        const page = filters.page || 1
-        const limit = filters.limit || 24
+        const page = Math.max(1, filters.page || 1)
+        const limit = Math.min(100, Math.max(1, filters.limit || 24))
         const searchQuery = filters.query?.trim()
 
         if (!searchQuery) {
@@ -49,15 +53,13 @@ export async function storeSearch(filters: StoreSearchFilters): Promise<StoreSea
         // =====================================================
         // STEP 1: Exact SKU Match Boost (Highest Priority)
         // =====================================================
-        // If user searches for exact SKU, return it immediately
-
         const { data: exactSkuMatch } = await supabase
             .from('products')
-            .select('*')
+            .select(PUBLIC_PRODUCT_SEARCH_COLUMNS)
             .eq('status', 'active')
             .eq('is_categorized', true)
             .ilike('sku', searchQuery)
-            .single()
+            .maybeSingle()
 
         if (exactSkuMatch) {
             return {
@@ -73,24 +75,27 @@ export async function storeSearch(filters: StoreSearchFilters): Promise<StoreSea
         // =====================================================
         // STEP 2: Full-Text Search with Ranking
         // =====================================================
+        const offset = (page - 1) * limit
+        let categoryFilter: string | null = filters.category_id || null
 
-        // Build the base query with full-text search
-        let query = supabase
-            .from('products')
-            .select('*', { count: 'exact' })
-            .eq('status', 'active')
-            .eq('is_categorized', true)
+        // search_products expects category slug/name text if present; resolve UUID category_id to title/slug when needed
+        if (categoryFilter && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(categoryFilter)) {
+            const { data: catRow } = await supabase
+                .from('categories')
+                .select('title')
+                .eq('id', categoryFilter)
+                .maybeSingle()
+            categoryFilter = catRow?.title || null
+        }
 
-        // Use RPC function for ranking
-
-        const { data: searchResults, error: searchError, count } = await supabase
+        const { data: searchResults, error: searchError } = await supabase
             .rpc('search_products', {
                 search_query: searchQuery,
-                category_filter: filters.category_id || null,
-                application_filter: filters.application_id || null,
-                elevator_type_filter: filters.elevator_type_id || null,
-                page_number: page,
-                page_size: limit
+                result_limit: limit,
+                result_offset: offset,
+                category_filter: categoryFilter,
+                min_price: filters.min_price ?? null,
+                max_price: filters.max_price ?? null
             })
 
         if (searchError) {
@@ -98,13 +103,41 @@ export async function storeSearch(filters: StoreSearchFilters): Promise<StoreSea
             return { success: false, error: searchError.message }
         }
 
+        let products = searchResults || []
+
+        // Apply optional relation filters without breaking the working RPC signature
+        if (products.length > 0 && filters.application_id) {
+            const { data: appLinks } = await supabase
+                .from('product_applications')
+                .select('product_id')
+                .eq('application_id', filters.application_id)
+                .in('product_id', products.map((p: any) => p.id))
+            const allowedIds = new Set((appLinks || []).map((l: any) => l.product_id))
+            products = products.filter((p: any) => allowedIds.has(p.id))
+        }
+
+        if (products.length > 0 && filters.elevator_type_id) {
+            const { data: typeLinks } = await supabase
+                .from('product_elevator_types')
+                .select('product_id')
+                .eq('elevator_type_id', filters.elevator_type_id)
+                .in('product_id', products.map((p: any) => p.id))
+            const allowedIds = new Set((typeLinks || []).map((l: any) => l.product_id))
+            products = products.filter((p: any) => allowedIds.has(p.id))
+        }
+
+        const rawTotal = products.length > 0 && (products[0] as any).total_count !== undefined
+            ? Number((products[0] as any).total_count)
+            : products.length
+        const total = (filters.application_id || filters.elevator_type_id) ? products.length : rawTotal
+
         return {
             success: true,
-            products: searchResults || [],
-            total: count || 0,
+            products,
+            total,
             page,
             limit,
-            totalPages: Math.ceil((count || 0) / limit)
+            totalPages: Math.max(1, Math.ceil(total / limit))
         }
     } catch (error: any) {
         console.error('Store search error:', error)
@@ -114,9 +147,6 @@ export async function storeSearch(filters: StoreSearchFilters): Promise<StoreSea
 
 /**
  * Search suggestions for autocomplete (fast, prefix-based)
- * 
- * Uses prefix search (:*) for fast autocomplete
- * Returns grouped results: products and categories
  */
 export async function searchSuggestions(query: string) {
     try {
@@ -124,34 +154,33 @@ export async function searchSuggestions(query: string) {
             return { success: true, suggestions: { products: [], categories: [] } }
         }
 
-        const supabase = await createServerSupabase()
+        const supabase = createServerSupabaseClient()
+        if (!supabase) {
+            return { success: false, error: 'Database unavailable' }
+        }
 
-        // =====================================================
-        // Products Suggestions (Prefix Search)
-        // =====================================================
-
-        const { data: products } = await supabase
-            .rpc('search_product_suggestions', {
-                search_query: query
-            })
-            .limit(5)
-
-        // =====================================================
-        // Category Suggestions (Simple ILIKE)
-        // =====================================================
-
-        const { data: categories } = await supabase
-            .from('categories')
-            .select('id, name, slug')
-            .ilike('name', `%${query}%`)
-            .eq('is_active', true)
-            .limit(3)
+        const [{ data: products }, { data: categories }] = await Promise.all([
+            supabase.rpc('get_search_suggestions', {
+                search_query: query,
+                result_limit: 5
+            }),
+            supabase
+                .from('categories')
+                .select('id, title, slug, handle')
+                .ilike('title', `%${query}%`)
+                .eq('is_active', true)
+                .limit(3)
+        ])
 
         return {
             success: true,
             suggestions: {
                 products: products || [],
-                categories: categories || []
+                categories: (categories || []).map((c: any) => ({
+                    id: c.id,
+                    name: c.title,
+                    slug: c.slug || c.handle
+                }))
             }
         }
     } catch (error: any) {
@@ -166,36 +195,40 @@ export async function searchSuggestions(query: string) {
  */
 export async function getSearchFilters() {
     try {
-        const supabase = await createServerSupabase()
+        const supabase = createServerSupabaseClient()
+        if (!supabase) {
+            return { success: false, error: 'Database unavailable' }
+        }
 
         const [categories, applications, elevatorTypes] = await Promise.all([
             supabase
                 .from('categories')
-                .select('id, name, slug')
-                .is('parent_id', null)
+                .select('id, title, slug, handle')
                 .eq('is_active', true)
-                .order('sort_order'),
+                .order('categories_card_position', { ascending: true, nullsFirst: false })
+                .order('title'),
 
             supabase
-                .from('categories')
-                .select('id, name, slug')
-                .not('application', 'is', null)
+                .from('applications')
+                .select('id, title, handle')
                 .eq('is_active', true)
-                .order('sort_order'),
+                .order('product_card_position', { ascending: true, nullsFirst: false })
+                .order('title'),
 
             supabase
                 .from('elevator_types')
-                .select('id, name, slug')
-                .eq('is_active', true)
-                .order('sort_order')
+                .select('id, title, slug')
+                .eq('status', 'active')
+                .order('card_position', { ascending: true, nullsFirst: false })
+                .order('title')
         ])
 
         return {
             success: true,
             filters: {
-                categories: categories.data || [],
-                applications: applications.data || [],
-                elevatorTypes: elevatorTypes.data || []
+                categories: (categories.data || []).map((c: any) => ({ id: c.id, name: c.title, slug: c.slug || c.handle })),
+                applications: (applications.data || []).map((a: any) => ({ id: a.id, name: a.title, slug: a.handle })),
+                elevatorTypes: (elevatorTypes.data || []).map((t: any) => ({ id: t.id, name: t.title, slug: t.slug }))
             }
         }
     } catch (error: any) {

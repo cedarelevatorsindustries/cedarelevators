@@ -70,27 +70,30 @@ export async function getSubcategories(categoryId: string) {
     // Fetch subcategories from subcategories table
     const { data, error } = await supabase
       .from('subcategories')
-      .select('*')
+      .select('id, title, handle, slug, description, thumbnail, thumbnail_image, categories_card_position, status, created_at, updated_at')
       .in('id', subcategoryIds)
       .eq('status', 'active')
       .order('title')
 
     if (error) throw error
 
-    // Get product counts for each subcategory
-    const subcategoriesWithCounts = await Promise.all(
-      (data || []).map(async (subcat) => {
-        const { count } = await supabase
-          .from('product_subcategories')
-          .select('*', { count: 'exact', head: true })
-          .eq('subcategory_id', subcat.id)
+    const subList = data || []
+    const countMap: Record<string, number> = {}
+    if (subList.length > 0) {
+      const { data: linkRows } = await supabase
+        .from('product_subcategories')
+        .select('subcategory_id')
+        .in('subcategory_id', subList.map(s => s.id))
 
-        return {
-          ...subcat,
-          product_count: count || 0
-        }
-      })
-    )
+      for (const row of linkRows || []) {
+        countMap[row.subcategory_id] = (countMap[row.subcategory_id] || 0) + 1
+      }
+    }
+
+    const subcategoriesWithCounts = subList.map((subcat) => ({
+      ...subcat,
+      product_count: countMap[subcat.id] || 0
+    }))
 
     return { success: true, data: subcategoriesWithCounts }
   } catch (error: any) {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { getPublicStorefrontSettings } from "@/lib/services/settings"
+import { usePriceVisibilityContext } from "@/lib/context/price-visibility-context"
 
 const DEFAULT_HIDDEN_MESSAGE =
   "Pricing available on request. Submit a quotation enquiry to receive a customized price."
@@ -36,13 +37,17 @@ function fetchOnce() {
 }
 
 export function usePriceVisibility(): PriceVisibilityState {
-  const [state, setState] = useState<PriceVisibilityState>(() => ({
-    showPrices: cachedResult ? cachedResult.showPrices : true,
-    hiddenMessage: cachedResult ? cachedResult.hiddenMessage : DEFAULT_HIDDEN_MESSAGE,
-    isLoaded: !!cachedResult,
-  }))
+  const ctx = usePriceVisibilityContext()
+  const [state, setState] = useState<PriceVisibilityState>(() =>
+    ctx ?? {
+      showPrices: cachedResult ? cachedResult.showPrices : true,
+      hiddenMessage: cachedResult ? cachedResult.hiddenMessage : DEFAULT_HIDDEN_MESSAGE,
+      isLoaded: !!cachedResult,
+    }
+  )
 
   useEffect(() => {
+    if (ctx) return
     let active = true
     fetchOnce().then((res) => {
       if (active) {
@@ -56,7 +61,7 @@ export function usePriceVisibility(): PriceVisibilityState {
     return () => {
       active = false
     }
-  }, [])
+  }, [ctx])
 
-  return state
+  return ctx ?? state
 }

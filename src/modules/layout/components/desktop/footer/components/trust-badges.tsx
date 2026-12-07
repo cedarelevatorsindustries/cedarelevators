@@ -5,27 +5,27 @@ import Image from "next/image"
 export function TrustBadges() {
   const badges = [
     {
-      image: "/images/banners/footer/Industry grade quality.png",
+      image: "/images/banners/footer/Industry grade quality.webp",
       title: "Industry-Grade Quality",
       alt: "Industry-Grade Quality"
     },
     {
-      image: "/images/banners/footer/Bulk order discount.png",
+      image: "/images/banners/footer/Bulk order discount.webp",
       title: "Bulk Order Discount",
       alt: "Bulk Order Discount"
     },
     {
-      image: "/images/banners/footer/AMC friendly spars.png",
+      image: "/images/banners/footer/AMC friendly spars.webp",
       title: "AMC Friendly Spares",
       alt: "AMC Friendly Spares"
     },
     {
-      image: "/images/banners/footer/track your order.png",
+      image: "/images/banners/footer/track your order.webp",
       title: "Track Your Order",
       alt: "Track Your Order"
     },
     {
-      image: "/images/banners/footer/secure payments.png",
+      image: "/images/banners/footer/secure payments.webp",
       title: "Secure Payment",
       alt: "Secure Payment"
     }
@@ -42,6 +42,7 @@ export function TrustBadges() {
                   src={badge.image}
                   alt={badge.alt}
                   fill
+                  sizes="64px"
                   className="object-contain"
                 />
               </div>

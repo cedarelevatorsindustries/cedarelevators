@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
+import { getOptimizedImageUrl } from "@/lib/media/image-url"
 import type { Application } from "@/lib/data/applications"
 
 interface ShopByApplicationProps {
@@ -64,9 +65,12 @@ export function ShopByApplication({ applications = [] }: ShopByApplicationProps)
               className="relative rounded-xl overflow-hidden border border-zinc-200/80 shadow-2xs w-[78vw] sm:w-[320px] md:w-auto flex-shrink-0 snap-center aspect-[4/3] flex flex-col justify-end p-4 sm:p-6"
             >
               {/* Background Image */}
-              <div
-                className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-                style={{ backgroundImage: `url(${app.image})` }}
+              <img
+                src={getOptimizedImageUrl(app.image, "card") || app.image}
+                alt={app.name}
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 w-full h-full object-cover"
               />
 
               {/* Darkened Gradient Overlay */}

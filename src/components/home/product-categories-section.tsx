@@ -1,7 +1,6 @@
-"use client"
-
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
+import { getOptimizedImageUrl } from "@/lib/media/image-url"
 import type { ProductCategory } from "@/lib/types/domain"
 
 interface ProductCategoriesSectionProps {
@@ -100,10 +99,13 @@ export function ProductCategoriesSection({ categories = [] }: ProductCategoriesS
                 >
                   {cat.image ? (
                     <img
-                      src={cat.image}
+                      src={getOptimizedImageUrl(cat.image, "thumbnail") || cat.image}
                       alt={cat.name}
+                      width={128}
+                      height={128}
                       className="w-12 h-12 sm:w-22 sm:h-22 md:w-28 md:h-28 lg:w-32 lg:h-32 object-contain pointer-events-none"
                       loading="lazy"
+                      decoding="async"
                     />
                   ) : (
                     <div className="w-full h-full bg-gradient-to-br from-blue-50 to-blue-100/70 flex items-center justify-center">

@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { createServerSupabaseClient, createAdminClient } from '@/lib/supabase/server'
 import type { CategoryFormData } from '@/lib/types/categories'
 
@@ -23,14 +23,18 @@ function ensureSupabase(client: ReturnType<typeof createServerSupabaseClient>) {
 // GET ALL SUBCATEGORIES
 // =============================================
 
+const SUBCATEGORY_COLUMNS =
+    'id, title, handle, slug, description, thumbnail, thumbnail_image, categories_card_position, seo_meta_title, seo_meta_description, status, created_at, updated_at'
+
 export async function getAllSubcategories() {
     try {
         const supabase = createAdminClient()
 
         const { data, error } = await supabase
             .from('subcategories')
-            .select('*')
+            .select(SUBCATEGORY_COLUMNS)
             .order('title', { ascending: true })
+            .returns<any[]>()
 
         if (error) throw error
 
@@ -62,32 +66,39 @@ export async function getSubcategoriesByParentId(parentId: string) {
         // Fetch subcategories from subcategories table
         const { data, error } = await supabase
             .from('subcategories')
-            .select('*')
+            .select(SUBCATEGORY_COLUMNS)
             .in('id', subcategoryIds)
             .order('categories_card_position', { ascending: true, nullsFirst: false })
             .order('title', { ascending: true })
+            .returns<any[]>()
 
         if (error) throw error
 
-        // Get product counts for each subcategory
-        const subcategoriesWithCounts = await Promise.all(
-            (data || []).map(async (sub) => {
-                const { count } = await supabase
-                    .from('product_subcategories')
-                    .select('*', { count: 'exact', head: true })
-                    .eq('subcategory_id', sub.id)
+        const subList = data || []
+        const fetchedIds = subList.map(s => s.id)
 
-                return {
-                    ...sub,
-                    name: sub.title,
-                    slug: sub.handle || sub.slug,
-                    thumbnail: sub.thumbnail_image || sub.thumbnail,
-                    parent_id: parentId,
-                    product_count: count || 0,
-                    status: sub.status || 'active'
-                }
-            })
-        )
+        // Batch-fetch product counts for all subcategories in a single query
+        const countMap: Record<string, number> = {}
+        if (fetchedIds.length > 0) {
+            const { data: linkRows } = await supabase
+                .from('product_subcategories')
+                .select('subcategory_id')
+                .in('subcategory_id', fetchedIds)
+
+            for (const row of linkRows || []) {
+                countMap[row.subcategory_id] = (countMap[row.subcategory_id] || 0) + 1
+            }
+        }
+
+        const subcategoriesWithCounts = subList.map((sub) => ({
+            ...sub,
+            name: sub.title,
+            slug: sub.handle || sub.slug,
+            thumbnail: sub.thumbnail_image || sub.thumbnail,
+            parent_id: parentId,
+            product_count: countMap[sub.id] || 0,
+            status: sub.status || 'active'
+        }))
 
         return { subcategories: subcategoriesWithCounts, success: true }
     } catch (error) {
@@ -104,13 +115,14 @@ export async function getSubcategoryById(id: string) {
     try {
         const supabase = ensureSupabase(createServerSupabaseClient())
 
-        const { data, error } = await supabase
+        const { data: rawData, error } = await supabase
             .from('subcategories')
-            .select('*')
+            .select(SUBCATEGORY_COLUMNS)
             .eq('id', id)
             .single()
 
         if (error) throw error
+        const data = rawData as any
 
         // Get parent_id from junction table (may have 0 or 1 rows)
         const { data: junctionData } = await supabase
@@ -189,6 +201,7 @@ export async function createSubcategory(formData: CategoryFormData) {
 
         console.log('[createSubcategory] Successfully created subcategory relationship')
 
+        revalidateTag('categories', 'max')
         revalidatePath('/admin/categories')
         revalidatePath('/')
 
@@ -260,6 +273,7 @@ export async function updateSubcategory(id: string, formData: Partial<CategoryFo
             }
         }
 
+        revalidateTag('categories', 'max')
         revalidatePath('/admin/categories')
         revalidatePath('/')
 
@@ -296,6 +310,7 @@ export async function deleteSubcategory(id: string) {
 
         if (error) throw error
 
+        revalidateTag('categories', 'max')
         revalidatePath('/admin/categories')
         revalidatePath('/')
 

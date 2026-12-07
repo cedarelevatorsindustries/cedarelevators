@@ -4,7 +4,6 @@
  */
 
 import Papa from 'papaparse'
-import * as XLSX from 'xlsx'
 
 export interface ImportResult<T> {
   success: boolean
@@ -86,6 +85,7 @@ export async function parseExcel<T>(
   file: File
 ): Promise<{ data: T[]; errors: ImportError[] }> {
   try {
+    const XLSX = await import('xlsx')
     const buffer = await file.arrayBuffer()
     const workbook = XLSX.read(buffer, { type: 'array' })
     const sheetName = workbook.SheetNames[0]

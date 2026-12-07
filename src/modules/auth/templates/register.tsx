@@ -24,13 +24,13 @@ export default function RegisterTemplate() {
   const getIllustrationImage = () => {
     switch (currentView) {
       case "account-type":
-        return "/images/auth-pannels/account-type-selection.png"
+        return "/images/auth-pannels/account-type-selection.webp"
       case "individual":
-        return "/images/auth-pannels/individual-account.png"
+        return "/images/auth-pannels/individual-account.webp"
       case "business":
-        return "/images/auth-pannels/business-accounnt.png"
+        return "/images/auth-pannels/business-accounnt.webp"
       default:
-        return "/images/auth-pannels/account-type-selection.png"
+        return "/images/auth-pannels/account-type-selection.webp"
     }
   }
 

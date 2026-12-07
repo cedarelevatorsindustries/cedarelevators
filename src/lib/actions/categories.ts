@@ -1,6 +1,6 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { getCached } from "@/lib/cache/redis"
 import { CACHE_KEYS, DEFAULT_TTL } from "@/lib/utils/cache-keys"
@@ -139,7 +139,7 @@ async function getCategoriesUncached(filters?: CategoryFilters) {
         const [subsRes, subProductRes] = await Promise.all([
           supabase
             .from('subcategories')
-            .select('*')
+            .select('id, title, handle, slug, description, thumbnail, thumbnail_image, categories_card_position, status, created_at, updated_at')
             .in('id', uniqueSubIds)
             .order('categories_card_position', { ascending: true, nullsFirst: false })
             .order('title', { ascending: true }),
@@ -367,6 +367,7 @@ export async function createCategory(formData: CategoryFormData) {
       'admin:*'
     ])
 
+    revalidateTag('categories', 'max')
     revalidatePath('/admin/categories')
     revalidatePath('/')
 
@@ -431,6 +432,7 @@ export async function updateCategory(id: string, formData: Partial<CategoryFormD
       'admin:*'
     ])
 
+    revalidateTag('categories', 'max')
     revalidatePath('/admin/categories')
     revalidatePath('/')
 
@@ -493,6 +495,7 @@ export async function deleteCategory(id: string) {
       'admin:*'
     ])
 
+    revalidateTag('categories', 'max')
     revalidatePath('/admin/categories')
     revalidatePath('/')
 

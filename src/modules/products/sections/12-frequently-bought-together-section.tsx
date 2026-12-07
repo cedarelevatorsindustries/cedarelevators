@@ -5,6 +5,7 @@ import { Product } from "@/lib/types/domain"
 import { Bookmark, Check, Package, LoaderCircle } from "lucide-react"
 import { useUser } from "@/lib/auth/client"
 import { useWishlist } from "@/lib/hooks/use-wishlist"
+import { getOptimizedImageUrl } from "@/lib/media/image-url"
 import { toast } from "sonner"
 
 interface FrequentlyBoughtTogetherSectionProps {
@@ -125,8 +126,10 @@ export default function FrequentlyBoughtTogetherSection({
                 }`}>
                 {product.thumbnail ? (
                   <img
-                    src={product.thumbnail}
+                    src={getOptimizedImageUrl(product.thumbnail, "card") || product.thumbnail}
                     alt={product.title || ""}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                 ) : (

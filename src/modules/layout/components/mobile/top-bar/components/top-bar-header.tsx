@@ -1,6 +1,7 @@
 "use client"
 
 import { Menu, Bookmark, ChevronLeft } from "lucide-react"
+import Image from "next/image"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useWishlist } from "@/lib/hooks/use-wishlist"
@@ -109,9 +110,17 @@ export function TopBarHeader({
         {pathname === '/' ? (
           <Link
             href="/"
-            className="font-bold leading-tight tracking-[-0.015em] text-sm whitespace-nowrap text-gray-900"
+            className="inline-flex items-center gap-1.5 font-bold leading-tight tracking-[-0.015em] text-sm whitespace-nowrap text-gray-900"
           >
-            {getPageTitle()}
+            <Image
+              src="/logo/CEIicon.png"
+              alt="Cedar Elevators"
+              width={20}
+              height={20}
+              className="h-5 w-5 shrink-0 object-contain"
+              priority
+            />
+            <span>{getPageTitle()}</span>
           </Link>
         ) : (
           <h2 className={`font-bold leading-tight tracking-[-0.015em] truncate text-base ${isTransparent ? 'text-white' : 'text-gray-900'

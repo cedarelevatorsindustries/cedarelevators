@@ -11,9 +11,17 @@ export function NavbarLogo({}: NavbarLogoProps = {}) {
   return (
     <LocalizedClientLink
       href="/"
-      className="flex items-center hover:opacity-80 transition-opacity"
+      className="flex items-center gap-2.5 hover:opacity-80 transition-opacity"
       aria-label="Cedar Elevators - Return to homepage"
     >
+      <Image
+        src="/logo/CEIicon.png"
+        alt="Cedar Elevators Icon"
+        width={32}
+        height={32}
+        className="h-8 w-8 shrink-0 object-contain transition-all duration-300"
+        priority
+      />
       <Image
         src="/logo/cedarelevatorstypo.png"
         alt="Cedar Elevators"

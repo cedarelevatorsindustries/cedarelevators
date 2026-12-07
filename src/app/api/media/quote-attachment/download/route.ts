@@ -11,7 +11,7 @@ import {
   parsePrivateStorageUri,
   PRIVATE_DOCUMENTS_BUCKET,
 } from '@/lib/media'
-import { verifySignedUploadSession } from '../route'
+import { verifySignedUploadSession } from '@/lib/media/upload-session'
 
 export async function GET(request: NextRequest) {
   try {

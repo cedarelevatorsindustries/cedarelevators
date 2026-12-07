@@ -3,6 +3,7 @@
 import { useRef } from "react"
 import Link from "next/link"
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react"
+import { getOptimizedImageUrl } from "@/lib/media/image-url"
 import type { ElevatorType } from "@/lib/data/elevator-types"
 
 interface ShopByElevatorTypeProps {
@@ -168,9 +169,12 @@ export function ShopByElevatorType({ elevatorTypes = [] }: ShopByElevatorTypePro
               className="elevator-type-card relative rounded-xl overflow-hidden border border-zinc-200 shadow-xs snap-start aspect-[4/3] flex flex-col justify-end p-4 sm:p-5"
             >
               {/* Image */}
-              <div
-                className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-                style={{ backgroundImage: `url(${type.image})` }}
+              <img
+                src={getOptimizedImageUrl(type.image, "card") || type.image}
+                alt={type.title}
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 w-full h-full object-cover"
               />
 
               {/* Darkened Gradient Overlay */}

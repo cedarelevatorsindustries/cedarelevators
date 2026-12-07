@@ -1,0 +1,13 @@
+Route,Device Profile,Before LCP (ms),After LCP (ms),Before FCP (ms),After FCP (ms),Before CLS,After CLS,Before Weight (KB),After Weight (KB),Before Load/HTML Notes,After Notes
+/,Desktop,1064,788,1064,708,0.0003,0.0003,948.3,1302.3,"Dynamic SSR (no-store), 155ms TTFB, 270.4 KB HTML","Static/ISR HIT (s-maxage=300), 24ms CDP TTFB (5.8ms warm), 515ms loadMs"
+/,Mobile,unavailable (not fired),unavailable (not fired),1412,1524,0.0317,0,3905.5,811.0,"8022ms loadMs, 3174.9 KB raw images (123 reqs)","1129ms loadMs (-85.9%), 454.7 KB images (-85.7%), 73 reqs"
+/products,Desktop,1048,548,984,496,0.0003,0.0003,3741.2,1207.3,"1890ms loadMs, 607.2 KB HTML (limit 100), 3114.1 KB images","568ms loadMs (-69.9%), 287.6 KB HTML (limit 24), 327.2 KB images"
+/products,Mobile,1988,1008,1804,960,0,0,3766.6,864.7,"10950ms loadMs, 5 long tasks (661 ms), 3113.7 KB images","1358ms loadMs (-87.6%), 2 long tasks (148 ms), 182.8 KB images (-94.1%)"
+/products?category=electrical-components,Desktop,2364,1668,1464,588,0.0037,0.0036,5050.2,2800.2,"3183.6 KB HTML (978 KB base64 PNG in subcategories.thumbnail)","279.2 KB HTML (-91.2%, zero base64), 1620ms loadMs"
+/products?category=electrical-components,Mobile,10660,1000,10660,1000,0.015,0.015,4916.6,2534.5,"Blocked on 3.26 MB HTML RSC stream, 10439ms domInteractive","1000ms LCP (-90.6%), 626ms domInteractive, 5108ms loadMs"
+/products/6-core-cable,Desktop,892,580,244,248,0.1233,0.0002,909.3,970.0,"CLS 0.1233 failure (>0.1) from footer shift below short loading skeleton","CLS 0.0002 (-99.8%), 343ms loadMs, parallelized related/bundle/reviews"
+/products/6-core-cable,Mobile,896,856,896,492,0.0004,0,734.7,575.0,"299.9 KB images, 1 long task (67 ms)","195.1 KB images, 0 long tasks, 1259ms loadMs"
+/quotes/new,Desktop,248,268,248,268,0.0005,0.0005,529.5,686.8,"1141.4 KB JS manifest (CartProvider supabase bundled)","941.3 KB JS manifest (-17.5%, CartProvider removed from LayoutWrapper)"
+/quotes/new,Mobile,996,896,996,896,0.0004,0.0004,504.0,510.1,"1238ms/59ms long task baseline","1138ms loadMs"
+/contact,Desktop,272,292,272,292,0.0021,0.002,446.8,518.5,"Static/ISR HIT, 41.4 KB HTML, 10ms TTFB","Static/ISR HIT, 40.6 KB HTML, 7ms CDP TTFB (5.2ms warm)"
+/contact,Mobile,1184,1040,1184,1040,0.0013,0.0013,705.2,685.2,"455.0 KB JS","899ms loadMs, 1040ms LCP"

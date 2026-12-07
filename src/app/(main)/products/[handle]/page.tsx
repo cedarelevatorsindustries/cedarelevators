@@ -5,12 +5,13 @@
 
 import { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { headers } from 'next/headers'
 import ProductDetailPage from '@/modules/products/templates/desktop-pdp-page'
 import MobileProductDetailPage from '@/modules/products/templates/mobile-pdp-page'
 import { getProductByHandle, listProducts } from '@/lib/data/products'
 import { getProductReviews } from '@/lib/actions/reviews'
 import { getCanonicalUrl } from '@/lib/config/urls'
+
+export const revalidate = 3600
 
 interface ProductPageProps {
   params: Promise<{
@@ -57,63 +58,55 @@ export default async function ProductPage({ params, searchParams }: ProductPageP
   const { handle } = await params
   const catalogContext = await searchParams
 
-  // Detect mobile device from user-agent
-  const headersList = await headers()
-  const userAgent = headersList.get('user-agent') || ''
-  const isMobile = /mobile|android|iphone|ipad|phone/i.test(userAgent)
-
-  // Get product from Medusa
+  // Get product (deduplicated with generateMetadata via React cache)
   const product = await getProductByHandle(handle)
 
   if (!product) {
     notFound()
   }
 
-  // Get related products (same category)
-  const relatedProducts: any[] = []
-  if (product.categories && product.categories.length > 0) {
-    const categoryId = product.categories[0].id
-    const { response } = await listProducts({
-      queryParams: {
-        category_id: [categoryId],
-        limit: 5
-      }
-    })
+  const primaryCategoryId =
+    product.categories && product.categories.length > 0
+      ? product.categories[0].id
+      : null
 
-    // Filter out current product
-    relatedProducts.push(...response.products.filter(p => p.id !== product.id).slice(0, 4))
-  }
+  // Fetch related products, bundle candidates, and reviews in parallel
+  const [relatedResult, bundleResult, reviewsResult] = await Promise.all([
+    primaryCategoryId
+      ? listProducts({ queryParams: { category_id: [primaryCategoryId], limit: 5 } })
+      : Promise.resolve(null),
+    listProducts({ queryParams: { limit: 4 } }),
+    getProductReviews(product.id),
+  ])
 
-  // Get bundle products (other products)
-  // Get bundle products (other products)
-  const { response: bundleResponse } = await listProducts({
-    queryParams: { limit: 4 }
-  })
-  const bundleProducts = bundleResponse.products.filter(p => p.id !== product.id).slice(0, 3)
-
-  // Get reviews
-  const { reviews } = await getProductReviews(product.id)
-  const productReviews = reviews || []
-
-  if (isMobile) {
-    return (
-      <MobileProductDetailPage
-        product={product}
-        relatedProducts={relatedProducts}
-        bundleProducts={bundleProducts}
-        catalogContext={catalogContext}
-        reviews={productReviews}
-      />
-    )
-  }
+  const relatedProducts = relatedResult
+    ? relatedResult.response.products.filter(p => p.id !== product.id).slice(0, 4)
+    : []
+  const bundleProducts = bundleResult.response.products
+    .filter(p => p.id !== product.id)
+    .slice(0, 3)
+  const productReviews = reviewsResult.reviews || []
 
   return (
-    <ProductDetailPage
-      product={product}
-      relatedProducts={relatedProducts}
-      bundleProducts={bundleProducts}
-      catalogContext={catalogContext}
-      reviews={productReviews}
-    />
+    <>
+      <div className="hidden md:block">
+        <ProductDetailPage
+          product={product}
+          relatedProducts={relatedProducts}
+          bundleProducts={bundleProducts}
+          catalogContext={catalogContext}
+          reviews={productReviews}
+        />
+      </div>
+      <div className="block md:hidden">
+        <MobileProductDetailPage
+          product={product}
+          relatedProducts={relatedProducts}
+          bundleProducts={bundleProducts}
+          catalogContext={catalogContext}
+          reviews={productReviews}
+        />
+      </div>
+    </>
   )
 }

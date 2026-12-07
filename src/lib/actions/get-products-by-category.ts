@@ -36,7 +36,7 @@ export async function getProductsByCategory(categoryId: string) {
             // Fetch subcategories with their details
             const { data: subcategories, error: subcatError } = await supabase
                 .from('subcategories')
-                .select('*')
+                .select('id, title, handle, thumbnail, categories_card_position')
                 .in('id', subcategoryIds)
                 .order('categories_card_position', { ascending: true, nullsFirst: false })
                 .order('title', { ascending: true })

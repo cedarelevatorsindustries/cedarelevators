@@ -1,6 +1,6 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import { createClerkSupabaseClient, createAdminClient } from "@/lib/supabase/server"
 import type {
   Application,
@@ -238,6 +238,7 @@ export async function createApplication(formData: ApplicationFormData) {
 
     if (error) throw error
 
+    revalidateTag('applications', 'max')
     revalidatePath('/admin/applications')
 
     return { application: data, success: true }
@@ -308,6 +309,7 @@ export async function updateApplication(id: string, formData: Partial<Applicatio
 
     if (error) throw error
 
+    revalidateTag('applications', 'max')
     revalidatePath('/admin/applications')
     revalidatePath(`/admin/applications/${id}`)
 
@@ -346,6 +348,7 @@ export async function deleteApplication(id: string) {
 
     if (error) throw error
 
+    revalidateTag('applications', 'max')
     revalidatePath('/admin/applications')
 
     return { success: true }

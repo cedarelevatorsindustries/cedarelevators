@@ -1,7 +1,9 @@
 import { Metadata } from "next"
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
-import { listCategories } from "@/lib/data/categories"
+import { getCachedCategories } from "@/lib/data/cached-catalog"
+
+export const revalidate = 3600
 
 export const metadata: Metadata = {
   title: "All Categories | Cedar Elevators",
@@ -9,7 +11,7 @@ export const metadata: Metadata = {
 }
 
 export default async function CategoriesPage() {
-  const categories = await listCategories()
+  const categories = await getCachedCategories()
 
   return (
     <div className="min-h-screen bg-white pt-[70px]">
