@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import {
   LayoutDashboard,
   FileText,
+  Users,
   Package,
   Layers,
   Image as ImageIcon,
@@ -20,6 +21,7 @@ import {
 const PRIMARY_MOBILE_NAV_ITEMS = [
   { key: "dashboard", title: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { key: "quotes", title: "Quotes", href: "/admin/quotes", icon: FileText, hasBadge: true },
+  { key: "customers", title: "Customers", href: "/admin/customers", icon: Users },
   { key: "products", title: "Products", href: "/admin/products", icon: Package },
   { key: "catalogue", title: "Catalogue", href: CATALOGUE_NAV_ITEMS[0].href, icon: Layers, isCatalogue: true },
   { key: "banners", title: "Banners", href: "/admin/banners", icon: ImageIcon },

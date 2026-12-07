@@ -5,6 +5,7 @@ import {
   downloadQuotePdfFromStorage,
   generateQuotationPdfBuffer,
   resolveQuotePdfItemThumbnails,
+  type QuotePdfItemSnapshot,
 } from '@/lib/services/quote-pdf'
 import { getVerifiedCompanyConfig } from '@/lib/services/quote-notifications'
 import { calculateQuoteTotals } from '@/lib/utils/quote-pricing'
@@ -114,7 +115,7 @@ export async function GET(
 
     const pdfItems =
       items.length > 0
-        ? await resolveQuotePdfItemThumbnails(
+        ? await resolveQuotePdfItemThumbnails<QuotePdfItemSnapshot>(
             items.map((item: any, idx: number) => {
               const calc = totals.items[idx]
               return {

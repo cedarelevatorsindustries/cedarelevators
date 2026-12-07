@@ -71,7 +71,6 @@ export function AdminDashboardShell({
   const phase2Routes = [
     "/admin/orders",
     "/admin/inventory",
-    "/admin/customers",
     "/admin/coupons",
     "/admin/business-verification",
   ]

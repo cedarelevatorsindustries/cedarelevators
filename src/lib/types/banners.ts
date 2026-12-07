@@ -1,205 +1,173 @@
 /**
  * Banner Management Types for Cedar Elevators
- * 
- * Banner Management handles ONLY:
- * - Catalog Carousel
- * 
- * Entity banners (category/application/type headers) are managed in their respective modules.
+ *
+ * Supports exactly two homepage banner placements:
+ * 1. 'homepage-hero'         — Hero Banner (top of homepage, conditionally replaces default hero)
+ * 2. 'shop-by-elevator-type' — Secondary promotional banner/carousel before Shop by Elevator Type
  */
 
-// Banner placement - ONLY Catalog Carousel
-// Other placements moved to entity tables (categories.banner_image, etc.)
+export type HomepageBannerPlacement = 'homepage-hero' | 'shop-by-elevator-type'
+
+// Keep legacy union members only for untouched legacy catalog consumers
 export type BannerPlacement =
-    | 'hero-carousel'        // Catalog Carousel
-    | 'all-products-carousel' // Alias for hero-carousel
+  | HomepageBannerPlacement
+  | 'hero-carousel'
+  | 'all-products-carousel'
 
-// DEPRECATED placements (moved to entity modules):
-// - 'category-header' → categories.banner_image
-// - 'application-header' → categories.banner_image (where application type)
-// - 'collection-banner' → collections.banner_image
-// - 'announcement-bar' → Out of scope
+export type BannerCtaType = 'button' | 'image' | 'none'
 
-// What the banner links to (carousel navigation)
+// Legacy compatibility types
 export type BannerLinkType = 'application' | 'category' | 'elevator-type' | 'collection'
-
-// DEPRECATED: Use BannerLinkType instead
 export type BannerTargetType = BannerLinkType
-
-// CTA button styles
 export type BannerCtaStyle = 'primary' | 'secondary' | 'outline'
-
-// Computed banner status
 export type BannerStatus = 'active' | 'scheduled' | 'expired' | 'disabled'
 
-/**
- * Banner entity from database
- */
-export interface Banner {
-    id: string
-    title: string
-    subtitle?: string | null
-    internal_name: string
-    image_url: string
-    image_alt?: string | null
-    mobile_image_url?: string | null
-    placement: BannerPlacement
-    // Collection association (null = general catalog banner)
-    collection_id?: string | null
-    // Link destination (required for carousel banners)
-    link_type?: BannerLinkType | null  // Preferred: use this
-    link_id?: string | null             // Preferred: use this
-    // DEPRECATED: Use link_type/link_id instead
-    target_type?: BannerTargetType | null
-    target_id?: string | null
-    cta_text?: string | null // REQUIRED for carousel banners
-    cta_link?: string | null // Optional manual override (use link_type/link_id instead)
-    cta_style: BannerCtaStyle
-    start_date?: string | null
-    end_date?: string | null
-    is_active: boolean
-    position: number
-    background_color?: string | null
-    text_color: string
-    created_at: string
-    updated_at: string
-    created_by?: string | null
-    // New slides column - single table architecture
-    slides?: BannerSlide[] | null
-}
-
-/**
- * Banner with computed status
- */
-export interface BannerWithStatus extends Banner {
-    status: BannerStatus
-}
-
-/**
- * Banner Slide entity - for multiple images per banner
- */
 export interface BannerSlide {
-    id: string
-    banner_id: string
-    image_url: string
-    mobile_image_url?: string | null
-    image_alt?: string | null
-    sort_order: number
-    created_at?: string
-    updated_at?: string
+  id: string
+  banner_id?: string
+  image_url: string
+  mobile_image_url?: string | null
+  image_alt?: string | null
+  link?: string | null
+  sort_order: number
+  created_at?: string
+  updated_at?: string
 }
 
-// DEPRECATED: BannerWithSlides is now just Banner
+export interface Banner {
+  id: string
+  internal_name: string
+  title?: string | null
+  subtitle?: string | null
+  image_url: string
+  image_alt?: string | null
+  mobile_image_url?: string | null
+  placement: BannerPlacement
+  cta_type: BannerCtaType
+  cta_text?: string | null
+  cta_link?: string | null
+  cta_style?: BannerCtaStyle | null
+  is_active: boolean
+  position: number
+  // Legacy optional fields
+  collection_id?: string | null
+  link_type?: BannerLinkType | null
+  link_id?: string | null
+  target_type?: BannerTargetType | null
+  target_id?: string | null
+  start_date?: string | null
+  end_date?: string | null
+  background_color?: string | null
+  text_color?: string | null
+  slides?: BannerSlide[] | null
+  created_at: string
+  updated_at: string
+  created_by?: string | null
+}
+
+export interface BannerWithStatus extends Banner {
+  status: BannerStatus
+}
+
 export type BannerWithSlides = Banner
 
-/**
- * Form data for creating/editing banners
- */
 export interface BannerFormData {
-    title: string
-    subtitle?: string
-    internal_name: string
-    image_url?: string
-    image_alt?: string
-    mobile_image_url?: string
-    placement?: BannerPlacement // Default to 'hero-carousel'
-    collection_id?: string | null // Collection association
-    // Link destination (required for carousel)
-    link_type?: BannerLinkType
-    link_id?: string
-    // DEPRECATED: Use link_type/link_id instead
-    target_type?: BannerTargetType
-    target_id?: string
-    cta_text?: string // REQUIRED for carousel
-    cta_link?: string // Optional manual override
-    cta_style?: BannerCtaStyle
-    start_date?: string
-    end_date?: string
-    is_active?: boolean
-    position?: number
-    background_color?: string
-    text_color?: string
-    slides?: BannerSlide[]
+  internal_name: string
+  placement: HomepageBannerPlacement
+  image_url: string
+  image_alt?: string | null
+  title?: string | null
+  subtitle?: string | null
+  cta_type?: BannerCtaType
+  cta_text?: string | null
+  cta_link?: string | null
+  is_active: boolean
+  position?: number
+  // Legacy optional compatibility fields
+  mobile_image_url?: string | null
+  collection_id?: string | null
+  link_type?: BannerLinkType | null
+  link_id?: string | null
+  target_type?: BannerTargetType | null
+  target_id?: string | null
+  cta_style?: BannerCtaStyle
+  start_date?: string | null
+  end_date?: string | null
+  background_color?: string | null
+  text_color?: string | null
+  slides?: BannerSlide[]
 }
 
-/**
- * Filters for banner queries
- */
 export interface BannerFilters {
-    placement?: BannerPlacement
-    status?: BannerStatus
-    target_type?: BannerTargetType
-    search?: string
+  placement?: HomepageBannerPlacement | 'all' | BannerPlacement
+  status?: 'all' | 'active' | 'disabled' | BannerStatus
+  target_type?: BannerTargetType
+  search?: string
 }
 
-/**
- * Banner statistics
- */
 export interface BannerStats {
-    total: number
-    active: number
-    scheduled: number
-    expired: number
-    disabled: number
+  total: number
+  active: number
+  heroCount: number
+  secondaryCount: number
+  scheduled: number
+  expired: number
+  disabled: number
 }
 
-/**
- * Placement configuration for UI
- */
 export interface PlacementConfig {
-    id: BannerPlacement
-    label: string
-    description: string
-    aspectRatio: string
-    recommendedSize: string
-    icon: string
+  id: HomepageBannerPlacement
+  label: string
+  shortLabel: string
+  description: string
+  aspectRatio: string
+  recommendedSize: string
 }
 
-// Banner placement - ONLY Catalog Carousel
-// Other placements moved to entity tables (categories.banner_image, etc.)
-export const BANNER_PLACEMENTS: PlacementConfig[] = [
-    {
-        id: 'hero-carousel', // Internal ID kept for compatibility
-        label: 'Catalog Carousel',
-        description: 'Catalog carousel for product discovery navigation (3-5 slides recommended)',
-        aspectRatio: '16:9',
-        recommendedSize: '1920x1080',
-        icon: 'Layout'
-    },
-    // DEPRECATED placements - managed in entity modules:
-    // {
-    //     id: 'category-header',
-    //     label: 'Category Page Header',
-    //     description: 'NOW MANAGED IN: Category Module → Visual Identity → Banner Image',
-    //     ...
-    // },
+export const HOMEPAGE_BANNER_PLACEMENTS: PlacementConfig[] = [
+  {
+    id: 'homepage-hero',
+    label: 'Hero Banner',
+    shortLabel: 'Hero Banner',
+    description:
+      'Replaces the default homepage hero when active. Supports image-only, clickable image, or direct CTA button.',
+    aspectRatio: '21:9',
+    recommendedSize: '1920 × 720 px',
+  },
+  {
+    id: 'shop-by-elevator-type',
+    label: 'Shop by Elevator Type',
+    shortLabel: 'Elevator Type Banner',
+    description:
+      'Appears immediately before the Shop by Elevator Type section. Displays as a single clickable image or carousel when multiple are active.',
+    aspectRatio: '21:6',
+    recommendedSize: '1600 × 450 px',
+  },
 ]
 
-/**
- * Helper to compute banner status
- */
+export const BANNER_PLACEMENTS = HOMEPAGE_BANNER_PLACEMENTS
+
+export function getPlacementLabel(placement: string): string {
+  if (placement === 'homepage-hero') return 'Hero Banner'
+  if (placement === 'shop-by-elevator-type') return 'Shop by Elevator Type'
+  return placement.replace(/-/g, ' ')
+}
+
+export function getCtaTypeLabel(ctaType?: string | null): string {
+  if (ctaType === 'button') return 'Direct CTA Button'
+  if (ctaType === 'image') return 'Clickable Image'
+  return 'Image Only'
+}
+
 export function computeBannerStatus(banner: Banner): BannerStatus {
-    if (!banner.is_active) return 'disabled'
-
-    const now = new Date()
-
-    if (banner.start_date && new Date(banner.start_date) > now) {
-        return 'scheduled'
-    }
-
-    if (banner.end_date && new Date(banner.end_date) < now) {
-        return 'expired'
-    }
-
-    return 'active'
+  if (!banner.is_active) return 'disabled'
+  return 'active'
 }
 
-/**
- * Helper to add status to banners
- */
 export function withStatus(banners: Banner[]): BannerWithStatus[] {
-    return banners.map(banner => ({
-        ...banner,
-        status: computeBannerStatus(banner)
-    }))
+  return banners.map((banner) => ({
+    ...banner,
+    cta_type: (banner.cta_type || 'none') as BannerCtaType,
+    status: computeBannerStatus(banner),
+  }))
 }
-

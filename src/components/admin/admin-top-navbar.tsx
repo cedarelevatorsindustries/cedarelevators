@@ -10,6 +10,7 @@ import {
   Settings,
   LayoutDashboard,
   FileText,
+  Users,
   Package,
   Layers,
   Image as ImageIcon,
@@ -37,6 +38,7 @@ interface NavItemConfig {
 const navItems: NavItemConfig[] = [
   { title: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { title: "Quotes", href: "/admin/quotes", icon: FileText, badge: true },
+  { title: "Customers", href: "/admin/customers", icon: Users },
   { title: "Products", href: "/admin/products", icon: Package },
   { title: "Catalog", href: "/admin/catalog", icon: Layers },
   { title: "Banners", href: "/admin/banners", icon: ImageIcon },

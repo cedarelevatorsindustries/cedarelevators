@@ -1,20 +1,20 @@
-"use client"
+'use client'
 
-import { useEffect } from "react"
-import { useRouter } from "next/navigation"
-import { use } from "react"
+import { use } from 'react'
+import { CatalogEditorWorkspace } from '@/components/admin/catalog/editor/catalog-editor-workspace'
 
 interface PageProps {
   params: Promise<{ id: string }>
 }
 
-export default function EditApplicationRedirect({ params }: PageProps) {
-  const router = useRouter()
+export default function EditApplicationPage({ params }: PageProps) {
   const resolvedParams = use(params)
 
-  useEffect(() => {
-    router.replace(`/admin/applications/create?id=${resolvedParams.id}`)
-  }, [resolvedParams.id, router])
-
-  return null
+  return (
+    <CatalogEditorWorkspace
+      initialEntity="applications"
+      initialMode="edit"
+      initialRecordId={resolvedParams.id}
+    />
+  )
 }

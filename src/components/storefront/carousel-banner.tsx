@@ -86,7 +86,7 @@ export function CarouselBanner({
             {/* Banner Image */}
             <img
               src={banner.image_url}
-              alt={banner.image_alt || banner.title}
+              alt={banner.image_alt || banner.title || banner.internal_name}
               className="h-full w-full object-cover"
             />
 

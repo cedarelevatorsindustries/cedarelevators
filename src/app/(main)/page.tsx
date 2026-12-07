@@ -7,8 +7,10 @@ import {
 } from "@/lib/data/cached-catalog"
 import { getCollectionsWithProductsByDisplayContext } from "@/lib/actions/collections-display-context"
 import { getPublicStoreSettings } from "@/lib/data/store-config"
+import { getHomepageBanners } from "@/lib/actions/banners"
 import { getCanonicalUrl } from "@/lib/config/urls"
-import { CompactHero } from "@/components/home/compact-hero"
+import { HomepageHero } from "@/components/home/homepage-hero"
+import { ElevatorTypeBanner } from "@/components/home/elevator-type-banner"
 import { HomepagePromotionBanner } from "@/components/home/homepage-promotion-banner"
 import { ShopByApplication } from "@/components/home/shop-by-application"
 import { ProductCategoriesSection } from "@/components/home/product-categories-section"
@@ -38,14 +40,16 @@ export default async function HomePage() {
     applications,
     elevatorTypes,
     { collections: rawCollections },
-    storeSettings
+    storeSettings,
+    homepageBanners
   ] = await Promise.all([
     listProducts({ queryParams: { limit: 20 } }),
     getCachedCategories(),
     getCachedApplications(),
     getCachedElevatorTypes(),
     getCollectionsWithProductsByDisplayContext("homepage"),
-    getPublicStoreSettings()
+    getPublicStoreSettings(),
+    getHomepageBanners()
   ])
 
   // Sort products to ensure products with valid Cloudinary photography appear first
@@ -90,8 +94,8 @@ export default async function HomePage() {
 
   return (
     <div className="w-full bg-white flex flex-col min-h-screen overflow-x-hidden pb-20 md:pb-0">
-      {/* SECTION 02 - COMPACT HERO */}
-      <CompactHero />
+      {/* SECTION 02 - HERO BANNER (falls back to default CompactHero when none active) */}
+      <HomepageHero heroBanner={homepageBanners.heroBanner} />
 
       {/* OPTIONAL PROMOTIONAL BANNER */}
       <HomepagePromotionBanner promotion={storeSettings?.homepage_promotion} />
@@ -104,6 +108,9 @@ export default async function HomePage() {
 
       {/* SECTION 06 - FEATURED PRODUCTS */}
       <FeaturedProducts products={serializedProducts} />
+
+      {/* SECONDARY PROMOTIONAL BANNER (immediately before Shop by Elevator Type) */}
+      <ElevatorTypeBanner banners={homepageBanners.secondaryBanners} />
 
       {/* SECTION 07 - SHOP BY ELEVATOR TYPE */}
       <ShopByElevatorType elevatorTypes={serializedElevatorTypes} />

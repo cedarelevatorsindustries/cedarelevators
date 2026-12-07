@@ -987,7 +987,7 @@ export async function resolveCustomerIssuedPdfBuffer(quote: any): Promise<{
   const taxTotal = Number(quote.tax_total || 0)
   const grandTotal = Number(quote.estimated_total || taxableAmount + taxTotal)
 
-  const pdfItems = await resolveQuotePdfItemThumbnails(
+  const pdfItems = await resolveQuotePdfItemThumbnails<QuotePdfItemSnapshot>(
     items.map((item: any) => ({
       productId: item.product_id || null,
       productName: item.product_name,

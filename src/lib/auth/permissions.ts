@@ -79,6 +79,19 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     ],
   },
   {
+    id: "customers",
+    title: "Customers",
+    description: "Quotation-derived customer directory and enquiry history.",
+    permissions: [
+      {
+        key: "customers.view",
+        name: "View customers directory",
+        description: "Browse the customer directory and inspect customer quotation history.",
+        module: "Customers",
+      },
+    ],
+  },
+  {
     id: "products",
     title: "Products",
     description: "Elevator product catalog and technical specifications.",
@@ -303,6 +316,7 @@ export const BUILTIN_ROLE_DEFAULTS: Record<
       "quotes.price",
       "quotes.issue",
       "quotes.customer_details",
+      "customers.view",
       "products.view",
       "products.create",
       "products.edit",
@@ -334,6 +348,7 @@ export const BUILTIN_ROLE_DEFAULTS: Record<
       "quotes.price",
       "quotes.issue",
       "quotes.customer_details",
+      "customers.view",
       "products.view",
       "products.create",
       "products.edit",

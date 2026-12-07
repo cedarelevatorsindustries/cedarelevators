@@ -807,7 +807,7 @@ export async function sendQuoteInvoiceToCustomer(invoiceId: string): Promise<{
       try {
         pdfBuffer = await downloadInvoicePdfFromStorage(invoice.pdf_storage_path)
       } catch {
-        const resolvedFallbackItems = await resolveQuotePdfItemThumbnails(
+        const resolvedFallbackItems = await resolveQuotePdfItemThumbnails<InvoicePdfPayload['items'][number]>(
           items.map((it: any) => ({
             productId: it.product_id || null,
             productName: it.product_name,

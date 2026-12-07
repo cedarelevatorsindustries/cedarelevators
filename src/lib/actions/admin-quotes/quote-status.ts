@@ -10,6 +10,7 @@ import {
   generateQuotationPdfBuffer,
   resolveQuotePdfItemThumbnails,
   uploadQuotePdfToPrivateStorage,
+  type QuotePdfItemSnapshot,
 } from '@/lib/services/quote-pdf'
 import {
   dispatchQuoteNotification,
@@ -363,7 +364,7 @@ export async function issueQuotation(
         ]
 
     // 4. Generate official PDF and verify private storage persistence BEFORE marking 'quoted'
-    const pdfItemsSnapshot = await resolveQuotePdfItemThumbnails(
+    const pdfItemsSnapshot = await resolveQuotePdfItemThumbnails<QuotePdfItemSnapshot>(
       items.length > 0
         ? items.map((item: any, idx: number) => {
             const calc = totals.items[idx]

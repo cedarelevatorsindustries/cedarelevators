@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/server'
 import {
   downloadInvoicePdfFromStorage,
   generateInvoicePdfBuffer,
+  type InvoicePdfPayload,
 } from '@/lib/services/quote-invoice-pdf'
 import { resolveQuotePdfItemThumbnails } from '@/lib/services/quote-pdf'
 import { previewQuoteInvoice } from '@/lib/actions/admin-quotes/quote-invoice'
@@ -125,7 +126,7 @@ async function reproducePdfFromSnapshot(invoice: any, quoteId: string): Promise<
   const customer = invoice.customer_snapshot || {}
   const items = Array.isArray(invoice.items) ? invoice.items : []
 
-  const resolvedItems = await resolveQuotePdfItemThumbnails(
+  const resolvedItems = await resolveQuotePdfItemThumbnails<InvoicePdfPayload['items'][number]>(
     items.map((it: any) => ({
       productId: it.product_id || null,
       productName: it.product_name,

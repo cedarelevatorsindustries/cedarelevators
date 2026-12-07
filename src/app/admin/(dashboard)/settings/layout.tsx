@@ -13,7 +13,7 @@ export default function SettingsLayout({
   return (
     <QueryProvider>
       <SettingsProvider>
-        <div className="cedar-admin-theme cedar-admin-shell min-h-screen w-full bg-[#FAF9F6] flex flex-col px-4 sm:px-6 lg:px-10 pt-5 sm:pt-7 pb-28">
+        <div className="cedar-admin-theme min-h-screen w-full bg-[linear-gradient(135deg,#FFF5EC_0%,#FFFCF8_48%,#FFF0E2_100%)] text-[#171717] flex flex-col px-4 sm:px-6 lg:px-10 pt-5 sm:pt-7 pb-28">
           {/* Centered 1200px Settings Workspace */}
           <div className="flex flex-col w-full max-w-[1200px] mx-auto">
             <SettingsHeader />
