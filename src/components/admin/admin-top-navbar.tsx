@@ -168,7 +168,7 @@ export function AdminTopNavbar({
         <div
           className="absolute inset-0 bg-cover bg-center"
           style={{
-            backgroundImage: `url('/image.webp')`,
+            backgroundImage: `url('/images/hero/admin-hero-bg.webp')`,
           }}
         />
         {/* Dark gradient overlay for contrast */}

@@ -6,6 +6,7 @@ import Image from "next/image"
 import { MapPin, Phone, Mail, ChevronUp } from "lucide-react"
 import { getStoreSettings } from "@/lib/services/settings"
 import { SocialIcons } from "./components/social-icons"
+import { TrustBadges } from "./components/trust-badges"
 
 interface FooterProps {
   isAuthenticated?: boolean
@@ -205,6 +206,9 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
           </div>
         </div>
       </div>
+
+      {/* Full-Width Trust & Feature Badges */}
+      <TrustBadges />
 
       {/* Bottom Copyright Bar - Classic Style */}
       <div className="bg-white border-t border-gray-200 py-4">

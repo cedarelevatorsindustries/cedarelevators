@@ -3,11 +3,18 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { useForm, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertCircle, Loader2, ArrowRight, CheckCircle2 } from 'lucide-react'
+import { AlertCircle, Loader2, ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { unifiedQuoteSchema, type UnifiedQuoteValues } from '../forms/quote-schema'
+import {
+  GSTIN_REGEX,
+  unifiedQuoteSchema,
+  type QuoteVerificationDocument,
+  type UnifiedQuoteValues,
+} from '../forms/quote-schema'
+import { FileUpload, type UploadedFile } from '@/components/common/file-upload'
 import { QuoteItemsInput, type InitialQuoteItemMeta } from './quote-items-input'
 import { QuotationPageShell, QuotationPageHeader } from './shared/quotation-page-shell'
 import { QuotationSection } from './shared/quotation-section'
@@ -75,6 +82,7 @@ export function QuoteForm({
       phone: '',
       company_name: '',
       gst_number: '',
+      verification_documents: [],
       project_name: '',
       project_location: '',
       notes: '',
@@ -104,6 +112,7 @@ export function QuoteForm({
       phone?: unknown
       company_name?: unknown
       gst_number?: unknown
+      verification_documents?: unknown
       project_name?: unknown
       project_location?: unknown
       notes?: unknown
@@ -122,6 +131,21 @@ export function QuoteForm({
           }))
         : []
 
+      const normalizedDocs = Array.isArray(values.verification_documents)
+        ? values.verification_documents
+          .filter(
+            (doc): doc is QuoteVerificationDocument =>
+              Boolean(
+                doc &&
+                  typeof doc === 'object' &&
+                  typeof (doc as any).name === 'string' &&
+                  typeof (doc as any).url === 'string' &&
+                  (doc as any).url.startsWith('supabase://')
+              )
+          )
+          .slice(0, 2)
+        : []
+
       saveQuoteDraft({
         version: 1,
         sourceKey: computedSourceKey,
@@ -131,6 +155,7 @@ export function QuoteForm({
         phone: typeof values.phone === 'string' ? values.phone : '',
         company_name: typeof values.company_name === 'string' ? values.company_name : '',
         gst_number: typeof values.gst_number === 'string' ? values.gst_number : '',
+        verification_documents: normalizedDocs,
         project_name: typeof values.project_name === 'string' ? values.project_name : '',
         project_location: typeof values.project_location === 'string' ? values.project_location : '',
         notes: typeof values.notes === 'string' ? values.notes : '',
@@ -212,6 +237,7 @@ export function QuoteForm({
         phone: draft.phone,
         company_name: draft.company_name,
         gst_number: draft.gst_number,
+        verification_documents: draft.verification_documents || [],
         project_name: draft.project_name,
         project_location: draft.project_location,
         notes: draft.notes,
@@ -236,6 +262,51 @@ export function QuoteForm({
 
   const watchedItems = watch('items') || []
   const watchedNotes = watch('notes') || ''
+  const watchedGstin = (watch('gst_number') || '').trim().toUpperCase()
+  const rawVerificationDocs = watch('verification_documents')
+  const watchedVerificationDocs = useMemo(
+    () => rawVerificationDocs || [],
+    [rawVerificationDocs]
+  )
+
+  const hasValidGstin = watchedGstin.length > 0 && GSTIN_REGEX.test(watchedGstin)
+  const hasVerificationDocs = watchedVerificationDocs.length > 0
+  const isBusinessVerified = hasValidGstin || hasVerificationDocs
+
+  const verificationUploadValue: UploadedFile[] = useMemo(
+    () =>
+      watchedVerificationDocs.map((doc) => ({
+        name: doc.name,
+        url: doc.url,
+        size: doc.size ?? 0,
+        mimeType: doc.mimeType,
+        publicId: doc.storagePath,
+      })),
+    [watchedVerificationDocs]
+  )
+
+  const handleVerificationDocsChange = useCallback(
+    (uploadedFiles: UploadedFile[]) => {
+      const mapped: QuoteVerificationDocument[] = uploadedFiles.map((f) => ({
+        name: f.name,
+        url: f.url,
+        size: f.size,
+        mimeType: f.mimeType,
+        storagePath: f.publicId,
+      }))
+      setValue('verification_documents', mapped, { shouldDirty: true, shouldValidate: true })
+      if (mapped.length > 0) {
+        clearErrors('verification_documents')
+      }
+    },
+    [setValue, clearErrors]
+  )
+
+  useEffect(() => {
+    if (isBusinessVerified && errors.verification_documents) {
+      clearErrors('verification_documents')
+    }
+  }, [isBusinessVerified, errors.verification_documents, clearErrors])
 
   const distinctProductCount = useMemo(() => {
     const ids = new Set(
@@ -261,8 +332,9 @@ export function QuoteForm({
   const onInvalidSubmit = (fieldErrors: FieldErrors<UnifiedQuoteValues>) => {
     const firstKey = Object.keys(fieldErrors)[0] as keyof UnifiedQuoteValues | undefined
     if (firstKey && firstKey !== 'items') {
+      const targetKey = firstKey === 'verification_documents' ? 'gst_number' : firstKey
       try {
-        setFocus(firstKey)
+        setFocus(targetKey)
       } catch {
         // Ignore if non-focusable
       }
@@ -289,6 +361,13 @@ export function QuoteForm({
         phone: data.phone.trim(),
         company_name: data.company_name?.trim() || '',
         gst_number: data.gst_number?.trim() ? data.gst_number.trim().toUpperCase() : '',
+        verification_documents: (data.verification_documents || []).map((doc) => ({
+          name: doc.name,
+          url: doc.url,
+          size: doc.size,
+          mimeType: doc.mimeType,
+          storagePath: doc.storagePath,
+        })),
         project_name: data.project_name?.trim() || '',
         project_location: data.project_location?.trim() || '',
         notes: data.notes?.trim() || '',
@@ -601,30 +680,148 @@ export function QuoteForm({
                 </p>
               ) : null}
             </div>
+          </div>
 
-            <div>
-              <label htmlFor="quote-gstin" className="block text-sm text-gray-800 mb-1.5">
-                GSTIN <span className="text-gray-400 text-xs">(Optional)</span>
-              </label>
-              <input
-                id="quote-gstin"
-                type="text"
-                maxLength={15}
-                aria-invalid={Boolean(errors.gst_number)}
-                aria-describedby={errors.gst_number ? 'quote-gstin-error' : 'quote-gstin-hint'}
-                {...register('gst_number')}
-                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 uppercase font-mono focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${errors.gst_number ? 'border-red-400' : 'border-gray-300'
-                  }`}
-                placeholder="33ABCDE1234F1Z5"
-              />
-              {errors.gst_number ? (
-                <p id="quote-gstin-error" role="alert" className="text-red-600 text-xs mt-1.5 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                  <span>{errors.gst_number.message}</span>
-                </p>
-              ) : (
-                <p id="quote-gstin-hint" className="text-xs text-gray-500 mt-1">
-                  Optional 15-character tax registration number.
+          {/* Business Verification Block (GSTIN or Document Upload, or Both) */}
+          <div className="mt-8 pt-6 border-t border-gray-100">
+            <div
+              className={`rounded-xl border p-6 sm:p-8 lg:p-9 transition-colors ${
+                errors.verification_documents
+                  ? 'bg-red-50/40 border-red-300'
+                  : isBusinessVerified
+                    ? 'bg-emerald-50/40 border-emerald-200'
+                    : 'bg-gray-50/70 border-gray-200'
+              }`}
+            >
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+                {/* Left Column: Title, Description & Illustration */}
+                <div className="lg:col-span-5 flex flex-col justify-between gap-6 lg:pr-8 lg:border-r lg:border-gray-200/70">
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h3 className="text-base font-semibold text-gray-900 flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-orange-600 shrink-0" />
+                        <span>Business Verification</span>
+                      </h3>
+                      {isBusinessVerified ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-medium">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>
+                            {hasValidGstin && hasVerificationDocs
+                              ? 'GSTIN & Document'
+                              : hasValidGstin
+                                ? 'GSTIN Added'
+                                : 'Document Added'}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-800 text-xs font-medium">
+                          Required
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm text-gray-600 leading-relaxed">
+                      Enter your GSTIN, upload a visiting card or business document, or provide both.
+                    </p>
+                  </div>
+
+                  <div className="relative w-full max-w-[210px] h-40 mx-auto lg:mx-0 mt-1">
+                    <Image
+                      src="/images/verification/verification_illustration.webp"
+                      alt="Business Verification"
+                      fill
+                      sizes="210px"
+                      className="object-contain"
+                    />
+                  </div>
+                </div>
+
+                {/* Right Column: Two Verification Fields Stacked One by One */}
+                <div className="lg:col-span-7 space-y-5">
+                  {/* Option 1: GSTIN */}
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <label
+                        htmlFor="quote-gstin"
+                        className="block text-sm font-medium text-gray-800"
+                      >
+                        GSTIN Number
+                      </label>
+                      {hasValidGstin && (
+                        <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Valid
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      id="quote-gstin"
+                      type="text"
+                      maxLength={15}
+                      aria-invalid={Boolean(errors.gst_number)}
+                      aria-describedby={errors.gst_number ? 'quote-gstin-error' : 'quote-gstin-hint'}
+                      {...register('gst_number')}
+                      className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 uppercase font-mono focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${
+                        errors.gst_number ? 'border-red-400' : 'border-gray-300'
+                      }`}
+                      placeholder="33ABCDE1234F1Z5"
+                    />
+                    {errors.gst_number ? (
+                      <p
+                        id="quote-gstin-error"
+                        role="alert"
+                        className="text-red-600 text-xs mt-1.5 flex items-center gap-1"
+                      >
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>{errors.gst_number.message}</span>
+                      </p>
+                    ) : (
+                      <p id="quote-gstin-hint" className="text-xs text-gray-500 mt-1.5">
+                        15-character GSTIN
+                      </p>
+                    )}
+                  </div>
+
+                  {/* OR / BOTH Divider */}
+                  <div className="flex items-center gap-3 py-0.5">
+                    <div className="h-px flex-1 bg-gray-200" />
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-gray-500 bg-white border border-gray-200 px-3 py-0.5 rounded-full">
+                      Or / Both
+                    </span>
+                    <div className="h-px flex-1 bg-gray-200" />
+                  </div>
+
+                  {/* Option 2: Visiting Card / Business Document Upload */}
+                  <div>
+                    <span className="block text-sm font-medium text-gray-800 mb-2">
+                      Business Document
+                    </span>
+                    <FileUpload
+                      compact
+                      maxFiles={2}
+                      maxSizeBytes={10 * 1024 * 1024}
+                      acceptedTypes={[
+                        'application/pdf',
+                        'image/jpeg',
+                        'image/jpg',
+                        'image/png',
+                        'image/webp',
+                      ]}
+                      value={verificationUploadValue}
+                      onFilesChange={handleVerificationDocsChange}
+                      helperText="Visiting card, tax invoice, or license (PDF, JPG, PNG • max 10MB)"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {errors.verification_documents && (
+                <p
+                  id="quote-verification-error"
+                  role="alert"
+                  className="text-red-600 text-xs mt-5 pt-4 border-t border-red-200/70 flex items-center gap-1.5"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errors.verification_documents.message as string}</span>
                 </p>
               )}
             </div>

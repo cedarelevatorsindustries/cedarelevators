@@ -9,6 +9,14 @@ export interface QuoteDraftItemMeta {
   specifications?: Record<string, any> | null
 }
 
+export interface QuoteDraftVerificationDoc {
+  name: string
+  url: string
+  size?: number
+  mimeType?: string
+  storagePath?: string
+}
+
 export interface StoredQuoteDraft {
   version: 1
   sourceKey: string
@@ -18,6 +26,7 @@ export interface StoredQuoteDraft {
   phone: string
   company_name: string
   gst_number: string
+  verification_documents?: QuoteDraftVerificationDoc[]
   project_name: string
   project_location: string
   notes: string
@@ -48,6 +57,20 @@ export function readQuoteDraft(): StoredQuoteDraft | null {
       phone: typeof parsed.phone === 'string' ? parsed.phone : '',
       company_name: typeof parsed.company_name === 'string' ? parsed.company_name : '',
       gst_number: typeof parsed.gst_number === 'string' ? parsed.gst_number : '',
+      verification_documents: Array.isArray(parsed.verification_documents)
+        ? parsed.verification_documents
+            .filter(
+              (doc): doc is QuoteDraftVerificationDoc =>
+                Boolean(
+                  doc &&
+                    typeof doc === 'object' &&
+                    typeof doc.name === 'string' &&
+                    typeof doc.url === 'string' &&
+                    doc.url.startsWith('supabase://')
+                )
+            )
+            .slice(0, 2)
+        : [],
       project_name: typeof parsed.project_name === 'string' ? parsed.project_name : '',
       project_location: typeof parsed.project_location === 'string' ? parsed.project_location : '',
       notes: typeof parsed.notes === 'string' ? parsed.notes : '',

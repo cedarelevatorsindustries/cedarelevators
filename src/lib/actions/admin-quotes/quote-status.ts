@@ -368,6 +368,7 @@ export async function issueQuotation(
         ? items.map((item: any, idx: number) => {
             const calc = totals.items[idx]
             return {
+              productId: item.product_id || null,
               productName: item.product_name,
               sku: item.variant_sku || item.product_sku || null,
               variantTitle: item.variant_title || null,

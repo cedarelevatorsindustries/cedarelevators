@@ -5,6 +5,8 @@ import { JsonLd } from "@/components/seo/json-ld"
 import { generateOrganizationSchema, generateWebSiteSchema } from "@/lib/seo/structured-data"
 import { Toaster } from "@/components/ui/sonner"
 import { PwaInstallPrompt } from "@/components/pwa/pwa-install-prompt"
+import { SwManager } from "@/components/pwa/sw-manager"
+import { ConnectivityBanner } from "@/components/pwa/connectivity-banner"
 import { QueryProvider } from "@/components/providers/query-provider"
 import { getSiteUrl } from "@/lib/config/urls"
 
@@ -73,7 +75,7 @@ export const metadata: Metadata = {
       { url: '/web-app-manifest-512x512.png', sizes: '512x512', type: 'image/png' },
     ],
     apple: [
-      { url: '/web-app-manifest-192x192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/apple-icon.png', sizes: '180x180', type: 'image/png' },
     ],
   },
   // Mobile-specific format detection
@@ -81,11 +83,6 @@ export const metadata: Metadata = {
     telephone: true,
     email: true,
     address: true,
-  },
-  // Enhanced mobile web app support
-  other: {
-    'mobile-web-app-capable': 'yes',
-    'apple-mobile-web-app-status-bar-style': 'black-translucent',
   },
 }
 
@@ -95,10 +92,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#F97316' },
-    { media: '(prefers-color-scheme: dark)', color: '#EA580C' },
-  ],
+  viewportFit: 'cover',
+  themeColor: '#F97316',
 }
 
 // GeistSans is self-hosted locally via the official `geist` package (variable font supporting 200, 300, 400)
@@ -115,43 +110,14 @@ export default function RootLayout({
           <JsonLd data={generateOrganizationSchema()} />
           <JsonLd data={generateWebSiteSchema()} />
 
-          {/* PWA Meta Tags */}
-          <meta name="theme-color" content="#F97316" />
-          <meta name="mobile-web-app-capable" content="yes" />
-          <link rel="apple-touch-icon" href="/web-app-manifest-192x192.png" />
-
           {/* Preconnect to external domains */}
           <link rel="preconnect" href="https://res.cloudinary.com" />
-
-          {/* Service Worker & Cache Purger to prevent stale bundle retention across browser profiles */}
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `
-                (function() {
-                  if (typeof window !== 'undefined') {
-                    if ('serviceWorker' in navigator) {
-                      navigator.serviceWorker.getRegistrations().then(function(registrations) {
-                        for (var i = 0; i < registrations.length; i++) {
-                          registrations[i].unregister();
-                        }
-                      });
-                    }
-                    if ('caches' in window) {
-                      caches.keys().then(function(names) {
-                        for (var i = 0; i < names.length; i++) {
-                          caches.delete(names[i]);
-                        }
-                      });
-                    }
-                  }
-                })();
-              `,
-            }}
-          />
         </head>
         <body className={`${GeistSans.className} antialiased`}>
           <QueryProvider>
             {children}
+            <SwManager />
+            <ConnectivityBanner />
             <PwaInstallPrompt />
           </QueryProvider>
           <Toaster />

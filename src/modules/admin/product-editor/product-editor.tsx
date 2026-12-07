@@ -18,7 +18,6 @@ import { StatusSidebarCard } from "./cards/status-sidebar-card"
 import { PreviewSidebarCard } from "./cards/preview-sidebar-card"
 import { OrganizationSidebarCard } from "./cards/organization-sidebar-card"
 import { TagsSidebarCard } from "./cards/tags-sidebar-card"
-import { SeoSidebarCard } from "./cards/seo-sidebar-card"
 import {
   sanitizeProductSlug,
   type ProductEditorFormData,
@@ -577,7 +576,7 @@ export function ProductEditor({
           />
         </div>
 
-        {/* RIGHT SIDEBAR (~28-32%, 5 independent cards) */}
+        {/* RIGHT SIDEBAR (~28-32%, 4 independent cards) */}
         <aside className="lg:col-span-4 space-y-5 min-w-0">
           <StatusSidebarCard status={formData.status} onChange={updateFormData} />
 
@@ -604,19 +603,6 @@ export function ProductEditor({
           <TagsSidebarCard
             tags={formData.tags}
             onChange={(tags) => updateFormData({ tags })}
-          />
-
-          <SeoSidebarCard
-            formData={{
-              metaTitle: formData.metaTitle,
-              metaDescription: formData.metaDescription,
-              urlHandle: formData.urlHandle,
-              title: formData.title,
-              description: formData.description,
-              shortDescription: formData.shortDescription,
-            }}
-            errors={errors}
-            onChange={updateFormData}
           />
         </aside>
       </div>

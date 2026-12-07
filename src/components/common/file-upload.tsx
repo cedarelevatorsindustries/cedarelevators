@@ -1,13 +1,14 @@
 'use client'
 
-import React, { useState, useRef } from 'react'
-import { Upload, X, FileText, Loader2, CheckCircle, AlertCircle } from 'lucide-react'
+import React, { useState, useRef, useEffect } from 'react'
+import { Upload, X, FileText, Loader2, CheckCircle } from 'lucide-react'
 import { toast } from 'sonner'
 
-interface UploadedFile {
+export interface UploadedFile {
     name: string
     url: string
     size: number
+    mimeType?: string
     publicId?: string
 }
 
@@ -17,19 +18,29 @@ interface FileUploadProps {
     acceptedTypes?: string[]
     onFilesChange: (files: UploadedFile[]) => void
     value?: UploadedFile[]
+    compact?: boolean
+    helperText?: string
 }
 
 export function FileUpload({
     maxFiles = 2,
     maxSizeBytes = 10 * 1024 * 1024, // 10MB default
-    acceptedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'],
+    acceptedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png', 'image/webp'],
     onFilesChange,
-    value = []
+    value = [],
+    compact = false,
+    helperText,
 }: FileUploadProps) {
     const [files, setFiles] = useState<UploadedFile[]>(value)
     const [isDragging, setIsDragging] = useState(false)
     const [uploadingFiles, setUploadingFiles] = useState<Set<string>>(new Set())
     const fileInputRef = useRef<HTMLInputElement>(null)
+    const filesRef = useRef<UploadedFile[]>(value)
+
+    useEffect(() => {
+        setFiles(value)
+        filesRef.current = value
+    }, [value])
 
     const uploadAttachment = async (file: File): Promise<UploadedFile | null> => {
         const formData = new FormData()
@@ -51,6 +62,7 @@ export function FileUpload({
                 name: data.name || file.name,
                 url: data.storageUri,
                 size: data.size || file.size,
+                mimeType: data.mimeType || file.type || undefined,
                 publicId: data.storagePath
             }
         } catch (error: any) {
@@ -68,7 +80,7 @@ export function FileUpload({
 
         // Check file type
         if (!acceptedTypes.includes(file.type)) {
-            return 'File type not supported (only PDF, JPG, PNG allowed)'
+            return 'File type not supported (only PDF, JPG, PNG, WebP allowed)'
         }
 
         return null
@@ -80,10 +92,12 @@ export function FileUpload({
         const newFilesArray = Array.from(fileList)
 
         // Check total files limit
-        if (files.length + newFilesArray.length > maxFiles) {
+        if (filesRef.current.length + newFilesArray.length > maxFiles) {
             toast.error(`Maximum ${maxFiles} files allowed`)
             return
         }
+
+        let currentFiles = [...filesRef.current]
 
         // Validate and upload each file
         for (const file of newFilesArray) {
@@ -107,9 +121,10 @@ export function FileUpload({
             })
 
             if (uploadedFile) {
-                const updatedFiles = [...files, uploadedFile]
-                setFiles(updatedFiles)
-                onFilesChange(updatedFiles)
+                currentFiles = [...currentFiles, uploadedFile]
+                filesRef.current = currentFiles
+                setFiles(currentFiles)
+                onFilesChange(currentFiles)
                 toast.success(`${file.name} uploaded successfully`)
             }
         }
@@ -142,11 +157,15 @@ export function FileUpload({
 
     const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         handleFiles(e.target.files)
+        if (fileInputRef.current) {
+            fileInputRef.current.value = ''
+        }
     }
 
     const removeFile = async (index: number) => {
         const target = files[index]
         const updatedFiles = files.filter((_, i) => i !== index)
+        filesRef.current = updatedFiles
         setFiles(updatedFiles)
         onFilesChange(updatedFiles)
         if (target?.url?.startsWith('supabase://')) {
@@ -168,7 +187,7 @@ export function FileUpload({
     const canAddMore = files.length < maxFiles
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-3">
             {/* Upload Zone */}
             {canAddMore && (
                 <div
@@ -177,24 +196,25 @@ export function FileUpload({
                     onDragLeave={handleDragLeave}
                     onDrop={handleDrop}
                     className={`
-                        border-2 border-dashed rounded-lg p-8 text-center transition-all cursor-pointer
+                        border-2 border-dashed rounded-lg text-center transition-all cursor-pointer
+                        ${compact ? 'px-5 py-6' : 'p-8'}
                         ${isDragging
                             ? 'border-orange-500 bg-orange-50'
-                            : 'border-gray-300 bg-gray-50 hover:border-orange-500'
+                            : 'border-gray-300 bg-white hover:border-orange-500'
                         }
                     `}
                 >
-                    <Upload className={`w-10 h-10 mx-auto mb-3 ${isDragging ? 'text-orange-500' : 'text-gray-400'}`} />
+                    <Upload className={`${compact ? 'w-6 h-6 mb-1.5' : 'w-10 h-10 mb-3'} mx-auto ${isDragging ? 'text-orange-500' : 'text-gray-400'}`} />
                     <p className="text-sm font-medium text-gray-700">
-                        {isDragging ? 'Drop files here' : 'Click to upload or drag and drop'}
+                        {isDragging ? 'Drop files here' : 'Click to upload or drag & drop'}
                     </p>
                     <p className="text-xs text-gray-500 mt-1">
-                        PDF, JPG, PNG up to {Math.round(maxSizeBytes / 1024 / 1024)}MB • Max {maxFiles} files
+                        {helperText || `PDF, JPG, PNG, WebP up to ${Math.round(maxSizeBytes / 1024 / 1024)}MB • Max ${maxFiles} files`}
                     </p>
                     <input
                         ref={fileInputRef}
                         type="file"
-                        multiple
+                        multiple={maxFiles > 1}
                         accept={acceptedTypes.join(',')}
                         onChange={handleFileInputChange}
                         className="hidden"
@@ -215,12 +235,12 @@ export function FileUpload({
 
             {/* Uploaded Files List */}
             {files.map((file, index) => (
-                <div key={index} className="flex items-center gap-3 p-3 bg-white border border-gray-200 rounded-lg group hover:border-gray-300 transition-colors">
+                <div key={`${file.url}-${index}`} className="flex items-center gap-3 p-2.5 bg-white border border-gray-200 rounded-lg group hover:border-gray-300 transition-colors">
                     <div className="flex-shrink-0">
                         {file.name.toLowerCase().endsWith('.pdf') ? (
                             <FileText className="w-5 h-5 text-red-500" />
                         ) : (
-                            <CheckCircle className="w-5 h-5 text-green-500" />
+                            <CheckCircle className="w-5 h-5 text-emerald-600" />
                         )}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -230,17 +250,18 @@ export function FileUpload({
                     <button
                         type="button"
                         onClick={() => removeFile(index)}
+                        aria-label={`Remove ${file.name}`}
                         className="flex-shrink-0 p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
                     >
-                        <X className="w-5 h-5" />
+                        <X className="w-4 h-4" />
                     </button>
                 </div>
             ))}
 
             {/* Files limit info */}
             {files.length > 0 && (
-                <p className="text-xs text-gray-500 text-center">
-                    {files.length} of {maxFiles} files uploaded
+                <p className="text-xs text-gray-500 text-right">
+                    {files.length} of {maxFiles} {maxFiles === 1 ? 'document' : 'documents'} uploaded
                 </p>
             )}
         </div>

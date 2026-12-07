@@ -1,12 +1,24 @@
 'use client'
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+
+const activeQueryClients = new Set<QueryClient>()
+
+/**
+ * Clears all active React Query in-memory caches across the app (used on admin logout).
+ */
+export function clearRegisteredQueryClients() {
+    activeQueryClients.forEach((client) => {
+        client.cancelQueries()
+        client.clear()
+    })
+}
 
 /**
  * React Query Provider Component
  * Provides QueryClient to all child components
- * 
+ *
  * Optimized settings:
  * - staleTime: 2 minutes (reduces refetching)
  * - gcTime: 10 minutes (keeps data in cache longer)
@@ -29,10 +41,16 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
             })
     )
 
+    useEffect(() => {
+        activeQueryClients.add(queryClient)
+        return () => {
+            activeQueryClients.delete(queryClient)
+        }
+    }, [queryClient])
+
     return (
         <QueryClientProvider client={queryClient}>
             {children}
         </QueryClientProvider>
     )
 }
-

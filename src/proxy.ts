@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextRequest, NextResponse } from 'next/server'
+import { isAdminHost } from '@/lib/pwa/manifest-config'
 
 const DORMANT_COMMERCE_PREFIXES = [
   '/checkout',
@@ -83,10 +84,7 @@ export default async function proxy(request: NextRequest) {
     process.env.VERCEL_ENV === 'preview' || hostWithoutPort.endsWith('.vercel.app')
 
   // Admin subdomain identification
-  const isAdminSubdomain =
-    hostWithoutPort === 'admin.localhost' ||
-    hostWithoutPort === 'admin.cedarelevators.in' ||
-    Boolean(configuredAdminDomain && hostWithoutPort === configuredAdminDomain)
+  const isAdminSubdomain = isAdminHost(rawHost)
 
   // =========================================================================
   // 1. ADMIN SUBDOMAIN ROUTING (admin.cedarelevators.in or admin.localhost:3000)
@@ -97,10 +95,22 @@ export default async function proxy(request: NextRequest) {
       url.pathname.startsWith('/videos/') ||
       url.pathname.startsWith('/logo/') ||
       url.pathname.startsWith('/images/') ||
+      url.pathname.startsWith('/icons/') ||
       url.pathname.startsWith('/_next/') ||
-      url.pathname === '/favicon.ico'
+      url.pathname === '/favicon.ico' ||
+      url.pathname === '/manifest.webmanifest' ||
+      url.pathname === '/admin/manifest.webmanifest' ||
+      url.pathname === '/sw.js' ||
+      url.pathname.startsWith('/workbox-') ||
+      url.pathname.startsWith('/fallback-') ||
+      url.pathname.startsWith('/worker-') ||
+      url.pathname === '/~offline'
     ) {
-      return NextResponse.next() // Allow API routes and static media to pass through directly
+      const passResponse = NextResponse.next()
+      if (url.pathname.startsWith('/api/admin')) {
+        passResponse.headers.set('Cache-Control', 'private, no-store')
+      }
+      return passResponse // Allow API routes, PWA files, and static media to pass through directly
     }
 
     // Redirect legacy login entry points to root on subdomain
@@ -198,9 +208,13 @@ export default async function proxy(request: NextRequest) {
   }
 
   // =========================================================================
-  // 4. ALL OTHER CUSTOMER-FACING STOREFRONT ROUTES: ALLOW THROUGH
+  // 4. ALL OTHER CUSTOMER-FACING STOREFRONT & API ROUTES: ALLOW THROUGH
   // =========================================================================
-  return NextResponse.next()
+  const finalResponse = NextResponse.next()
+  if (url.pathname.startsWith('/api/admin')) {
+    finalResponse.headers.set('Cache-Control', 'private, no-store')
+  }
+  return finalResponse
 }
 
 export const config = {

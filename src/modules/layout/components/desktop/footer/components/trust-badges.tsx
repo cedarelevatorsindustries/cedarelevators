@@ -23,21 +23,16 @@ export function TrustBadges() {
       image: "/images/banners/footer/track your order.webp",
       title: "Track Your Order",
       alt: "Track Your Order"
-    },
-    {
-      image: "/images/banners/footer/secure payments.webp",
-      title: "Secure Payment",
-      alt: "Secure Payment"
     }
   ]
 
   return (
-    <div className="bg-blue-50 py-8">
-      <div className="max-w-[1440px] mx-auto px-6">
-        <div className="grid grid-cols-5 gap-8 text-center">
+    <div className="w-full bg-gray-50/80 border-t border-gray-200 py-6">
+      <div className="w-full px-4 sm:px-6 md:px-8 lg:px-12">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 lg:gap-8 text-center">
           {badges.map((badge, index) => (
-            <div key={index} className="flex flex-col items-center">
-              <div className="relative w-16 h-16 mb-3">
+            <div key={index} className="flex flex-col items-center justify-center gap-2.5">
+              <div className="relative w-14 h-14 sm:w-16 sm:h-16">
                 <Image
                   src={badge.image}
                   alt={badge.alt}
@@ -46,7 +41,7 @@ export function TrustBadges() {
                   className="object-contain"
                 />
               </div>
-              <div className="text-sm font-semibold text-gray-700">
+              <div className="text-xs sm:text-sm font-semibold text-gray-800">
                 {badge.title}
               </div>
             </div>

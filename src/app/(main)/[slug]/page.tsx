@@ -117,6 +117,8 @@ export default async function PolicyPage({ params }: PolicyPageProps) {
     )
 }
 
+export const dynamicParams = false
+
 // Generate static params for all valid paths
 export async function generateStaticParams() {
     return VALID_PATHS.map(path => ({

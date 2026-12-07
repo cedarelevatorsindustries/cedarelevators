@@ -5,6 +5,7 @@ import {
   downloadInvoicePdfFromStorage,
   generateInvoicePdfBuffer,
 } from '@/lib/services/quote-invoice-pdf'
+import { resolveQuotePdfItemThumbnails } from '@/lib/services/quote-pdf'
 import { previewQuoteInvoice } from '@/lib/actions/admin-quotes/quote-invoice'
 
 /**
@@ -35,6 +36,21 @@ export async function GET(
       }
 
       const p = result.preview
+      const resolvedItems = await resolveQuotePdfItemThumbnails(
+        p.items.map((it) => ({
+          productId: it.productId,
+          productName: it.productName,
+          sku: it.sku,
+          variantTitle: it.variantTitle,
+          thumbnailUrl: it.thumbnailUrl,
+          unit: it.unit,
+          quantity: it.quantity,
+          unitPrice: it.unitPrice,
+          discountPercentage: it.discountPercentage,
+          lineTotal: it.lineTotal,
+        }))
+      )
+
       const pdfBuffer = generateInvoicePdfBuffer({
         invoiceNumber: 'PREVIEW',
         invoiceDate: new Date().toISOString(),
@@ -42,16 +58,7 @@ export async function GET(
         currency: p.currency,
         company: p.company,
         customer: p.customer,
-        items: p.items.map((it) => ({
-          productName: it.productName,
-          sku: it.sku,
-          variantTitle: it.variantTitle,
-          unit: it.unit,
-          quantity: it.quantity,
-          unitPrice: it.unitPrice,
-          discountPercentage: it.discountPercentage,
-          lineTotal: it.lineTotal,
-        })),
+        items: resolvedItems,
         subtotal: p.subtotal,
         discountTotal: p.discountTotal,
         taxableAmount: p.taxableAmount,
@@ -91,10 +98,10 @@ export async function GET(
       try {
         pdfBuffer = await downloadInvoicePdfFromStorage(invoice.pdf_storage_path)
       } catch {
-        pdfBuffer = reproducePdfFromSnapshot(invoice, quoteId)
+        pdfBuffer = await reproducePdfFromSnapshot(invoice, quoteId)
       }
     } else {
-      pdfBuffer = reproducePdfFromSnapshot(invoice, quoteId)
+      pdfBuffer = await reproducePdfFromSnapshot(invoice, quoteId)
     }
 
     return new NextResponse(new Uint8Array(pdfBuffer), {
@@ -113,10 +120,25 @@ export async function GET(
   }
 }
 
-function reproducePdfFromSnapshot(invoice: any, quoteId: string): Buffer {
+async function reproducePdfFromSnapshot(invoice: any, quoteId: string): Promise<Buffer> {
   const company = invoice.company_snapshot || {}
   const customer = invoice.customer_snapshot || {}
   const items = Array.isArray(invoice.items) ? invoice.items : []
+
+  const resolvedItems = await resolveQuotePdfItemThumbnails(
+    items.map((it: any) => ({
+      productId: it.product_id || null,
+      productName: it.product_name,
+      sku: it.sku,
+      variantTitle: it.variant_title,
+      thumbnailUrl: it.product_thumbnail || null,
+      unit: it.unit || 'Unit',
+      quantity: Number(it.quantity) || 1,
+      unitPrice: Number(it.unit_price) || 0,
+      discountPercentage: Number(it.discount_percentage) || 0,
+      lineTotal: Number(it.line_total) || 0,
+    }))
+  )
 
   return generateInvoicePdfBuffer({
     invoiceNumber: invoice.invoice_number,
@@ -141,16 +163,7 @@ function reproducePdfFromSnapshot(invoice: any, quoteId: string): Buffer {
       projectName: customer.projectName || null,
       projectLocation: customer.projectLocation || null,
     },
-    items: items.map((it: any) => ({
-      productName: it.product_name,
-      sku: it.sku,
-      variantTitle: it.variant_title,
-      unit: it.unit || 'Unit',
-      quantity: Number(it.quantity) || 1,
-      unitPrice: Number(it.unit_price) || 0,
-      discountPercentage: Number(it.discount_percentage) || 0,
-      lineTotal: Number(it.line_total) || 0,
-    })),
+    items: resolvedItems,
     subtotal: Number(invoice.subtotal || 0),
     discountTotal: Number(invoice.discount_total || 0),
     taxableAmount: Number(invoice.taxable_amount || 0),

@@ -1,7 +1,9 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
+import Lottie, { type LottieRefCurrentProps } from 'lottie-react'
 import {
   CheckCircle2,
   Copy,
@@ -64,6 +66,30 @@ export default function QuoteConfirmationPage({
   emailStatus = 'sent',
 }: QuoteConfirmationProps) {
   const [copied, setCopied] = useState(false)
+  const [animationData, setAnimationData] = useState<object | null>(null)
+  const [animationComplete, setAnimationComplete] = useState(false)
+  const lottieRef = useRef<LottieRefCurrentProps>(null)
+
+  useEffect(() => {
+    if (!hasContext || !quoteNumber) return
+    let active = true
+    fetch('/animation/Tick Animation.json')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return
+        if (data) {
+          setAnimationData(data)
+        } else {
+          setAnimationComplete(true)
+        }
+      })
+      .catch(() => {
+        if (active) setAnimationComplete(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [hasContext, quoteNumber])
 
   const handleCopy = () => {
     if (!quoteNumber) return
@@ -111,8 +137,29 @@ export default function QuoteConfirmationPage({
       <div className="max-w-3xl mx-auto space-y-6">
         {/* Centered Header */}
         <div className="bg-white rounded-2xl border border-gray-200/90 shadow-[0_1px_2px_rgba(17,24,39,0.03)] p-6 sm:p-8 text-center space-y-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center mx-auto text-emerald-700">
-            <CheckCircle2 className="w-6 h-6" />
+          <div className="w-20 h-20 flex items-center justify-center mx-auto">
+            {!animationComplete && animationData ? (
+              <Lottie
+                lottieRef={lottieRef}
+                animationData={animationData}
+                loop={false}
+                autoplay={true}
+                style={{ width: 80, height: 80 }}
+                onComplete={() => setAnimationComplete(true)}
+              />
+            ) : animationComplete ? (
+              <Image
+                src="/animation/tick.svg"
+                alt="Quotation submitted successfully"
+                width={64}
+                height={64}
+                className="w-16 h-16"
+              />
+            ) : (
+              <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-700">
+                <CheckCircle2 className="w-8 h-8" />
+              </div>
+            )}
           </div>
 
           <div className="space-y-1.5 max-w-lg mx-auto">

@@ -276,6 +276,25 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
   const itemsCount: number = Number(rpcResult.items_count ?? resolvedItems.length)
   const isDuplicate = Boolean(rpcResult.duplicate)
 
+  // Save uploaded business verification documents as quote attachments (for newly created quotes)
+  if (!isDuplicate && valid.verification_documents && valid.verification_documents.length > 0) {
+    const attachRows = valid.verification_documents.map((doc) => ({
+      quote_id: quoteId,
+      file_name: doc.name,
+      file_url: doc.url,
+      file_size: doc.size ?? null,
+      mime_type: doc.mimeType ?? null,
+    }))
+
+    const { error: attachError } = await supabase
+      .from('quote_attachments')
+      .insert(attachRows)
+
+    if (attachError) {
+      console.error('[QuoteService] Failed to save business verification documents:', attachError)
+    }
+  }
+
   // Dispatch emails only for newly created quotes (never duplicate alerts on idempotent retries)
   const submittedAt = new Date().toISOString()
   let emailStatus: 'sent' | 'failed' = 'sent'

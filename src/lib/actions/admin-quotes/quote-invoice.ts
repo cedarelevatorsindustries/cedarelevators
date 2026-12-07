@@ -12,6 +12,7 @@ import {
   uploadInvoicePdfToPrivateStorage,
   type InvoicePdfPayload,
 } from '@/lib/services/quote-invoice-pdf'
+import { resolveQuotePdfItemThumbnails } from '@/lib/services/quote-pdf'
 import { sendInvoiceEmail } from '@/lib/services/email'
 import { logQuoteAction } from './quote-audit'
 import type {
@@ -33,6 +34,7 @@ export interface InvoicePreviewData {
     productName: string
     sku: string | null
     variantTitle: string | null
+    thumbnailUrl: string | null
     unit: string
     specifications: Record<string, any> | null
     quantity: number
@@ -147,6 +149,7 @@ async function buildInvoicePreviewFromQuote(quoteId: string): Promise<{
             productName: item.product_name,
             sku: item.variant_sku || item.product_sku || null,
             variantTitle: item.variant_title || null,
+            thumbnailUrl: item.product_thumbnail || null,
             unit,
             specifications: item.specifications || null,
             quantity: Number(item.quantity) || 1,
@@ -164,6 +167,7 @@ async function buildInvoicePreviewFromQuote(quoteId: string): Promise<{
             productName: 'Custom Engineering / General Quotation',
             sku: null,
             variantTitle: null,
+            thumbnailUrl: null,
             unit: 'Unit',
             specifications: null,
             quantity: 1,
@@ -323,7 +327,22 @@ export async function issueQuoteInvoice(
     const invoiceNumber = await generateUniqueInvoiceNumber()
     const issuedAt = new Date().toISOString()
 
-    // Generate PDF buffer from snapshot before persisting
+    // Resolve product thumbnails and generate PDF buffer from snapshot before persisting
+    const invoicePdfItems = await resolveQuotePdfItemThumbnails(
+      preview.items.map((it) => ({
+        productId: it.productId,
+        productName: it.productName,
+        sku: it.sku,
+        variantTitle: it.variantTitle,
+        thumbnailUrl: it.thumbnailUrl,
+        unit: it.unit,
+        quantity: it.quantity,
+        unitPrice: it.unitPrice,
+        discountPercentage: it.discountPercentage,
+        lineTotal: it.lineTotal,
+      }))
+    )
+
     const pdfBuffer = generateInvoicePdfBuffer({
       invoiceNumber,
       invoiceDate: issuedAt,
@@ -331,16 +350,7 @@ export async function issueQuoteInvoice(
       currency: preview.currency,
       company: preview.company,
       customer: preview.customer,
-      items: preview.items.map((it) => ({
-        productName: it.productName,
-        sku: it.sku,
-        variantTitle: it.variantTitle,
-        unit: it.unit,
-        quantity: it.quantity,
-        unitPrice: it.unitPrice,
-        discountPercentage: it.discountPercentage,
-        lineTotal: it.lineTotal,
-      })),
+      items: invoicePdfItems,
       subtotal: preview.subtotal,
       discountTotal: preview.discountTotal,
       taxableAmount: preview.taxableAmount,
@@ -797,6 +807,20 @@ export async function sendQuoteInvoiceToCustomer(invoiceId: string): Promise<{
       try {
         pdfBuffer = await downloadInvoicePdfFromStorage(invoice.pdf_storage_path)
       } catch {
+        const resolvedFallbackItems = await resolveQuotePdfItemThumbnails(
+          items.map((it: any) => ({
+            productId: it.product_id || null,
+            productName: it.product_name,
+            sku: it.sku,
+            variantTitle: it.variant_title,
+            thumbnailUrl: it.product_thumbnail || null,
+            unit: it.unit || 'Unit',
+            quantity: Number(it.quantity) || 1,
+            unitPrice: Number(it.unit_price) || 0,
+            discountPercentage: Number(it.discount_percentage) || 0,
+            lineTotal: Number(it.line_total) || 0,
+          }))
+        )
         pdfBuffer = generateInvoicePdfBuffer({
           invoiceNumber: invoice.invoice_number,
           invoiceDate: invoice.invoice_date || invoice.issued_at,
@@ -820,16 +844,7 @@ export async function sendQuoteInvoiceToCustomer(invoiceId: string): Promise<{
             projectName: customerSnapshot.projectName || null,
             projectLocation: customerSnapshot.projectLocation || null,
           },
-          items: items.map((it: any) => ({
-            productName: it.product_name,
-            sku: it.sku,
-            variantTitle: it.variant_title,
-            unit: it.unit || 'Unit',
-            quantity: Number(it.quantity) || 1,
-            unitPrice: Number(it.unit_price) || 0,
-            discountPercentage: Number(it.discount_percentage) || 0,
-            lineTotal: Number(it.line_total) || 0,
-          })),
+          items: resolvedFallbackItems,
           subtotal: Number(invoice.subtotal || 0),
           discountTotal: Number(invoice.discount_total || 0),
           taxableAmount: Number(invoice.taxable_amount || 0),

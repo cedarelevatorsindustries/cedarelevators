@@ -31,9 +31,13 @@ export interface InvoicePdfPayload {
     projectLocation?: string | null
   }
   items: Array<{
+    productId?: string | null
     productName: string
     sku?: string | null
     variantTitle?: string | null
+    thumbnailUrl?: string | null
+    thumbnailDataUrl?: string | null
+    thumbnailFormat?: 'JPEG' | 'PNG'
     unit: string
     quantity: number
     unitPrice: number
@@ -342,6 +346,42 @@ export function generateInvoicePdfBuffer(data: InvoicePdfPayload): Buffer {
       1: { cellWidth: contentWidth * 0.14, halign: 'right' },
       2: { cellWidth: contentWidth * 0.19, halign: 'right' },
       3: { cellWidth: contentWidth * 0.19, halign: 'right' },
+    },
+    didParseCell: (hookData) => {
+      if (hookData.section === 'head') {
+        hookData.cell.styles.halign = hookData.column.index >= 1 ? 'right' : 'left'
+      } else if (hookData.section === 'body' && hookData.column.index === 0) {
+        const item = data.items[hookData.row.index]
+        if (item?.thumbnailDataUrl) {
+          hookData.cell.styles.cellPadding = { top: 4, right: 3, bottom: 4, left: 17.5 }
+          hookData.cell.styles.minCellHeight = 17.5
+        }
+      }
+    },
+    didDrawCell: (hookData) => {
+      if (hookData.section === 'body' && hookData.column.index === 0) {
+        const item = data.items[hookData.row.index]
+        if (item?.thumbnailDataUrl) {
+          const imgX = hookData.cell.x + 2.5
+          const imgY = hookData.cell.y + 2.8
+          const imgSize = 12
+          try {
+            doc.addImage(
+              item.thumbnailDataUrl,
+              item.thumbnailFormat || 'JPEG',
+              imgX,
+              imgY,
+              imgSize,
+              imgSize
+            )
+            doc.setDrawColor(...borderColor)
+            doc.setLineWidth(0.2)
+            doc.rect(imgX, imgY, imgSize, imgSize, 'S')
+          } catch {
+            // Skip malformed image silently
+          }
+        }
+      }
     },
   })
 

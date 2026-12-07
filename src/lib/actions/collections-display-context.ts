@@ -30,10 +30,6 @@ const _getCachedCollectionsByDisplayContext = unstable_cache(
                 .eq('is_active', true)
                 .order('display_order', { ascending: true })
 
-            if (forGuest) {
-                query = query.eq('show_in_guest', true)
-            }
-
             if (context === 'homepage') {
                 query = query.eq('collection_type', 'general')
             } else if (context === 'categories') {

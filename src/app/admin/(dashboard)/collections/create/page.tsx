@@ -211,22 +211,6 @@ export default function CreateCollectionPage() {
                 </p>
               </div>
 
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label htmlFor="show_in_guest">Show to Guest Users</Label>
-                  <p className="text-xs text-gray-500">
-                    Display this collection on guest user homepage
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  id="show_in_guest"
-                  checked={formData.show_in_guest}
-                  onChange={(e) => setFormData({ ...formData, show_in_guest: e.target.checked })}
-                  className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
-                />
-              </div>
-
               <div className="space-y-2">
                 <Label htmlFor="status">Status</Label>
                 <Select

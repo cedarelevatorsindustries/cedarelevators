@@ -622,3 +622,7 @@ body:has([data-error-page="true"]) footer,
 body:has([data-error-page="true"]) [class*="fixed"][class*="bottom-"] {
   display: none !important;
 }
+
+.safe-area-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}

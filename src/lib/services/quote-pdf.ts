@@ -31,6 +31,7 @@ export interface QuotePdfCustomerSnapshot {
 }
 
 export interface QuotePdfItemSnapshot {
+  productId?: string | null
   productName: string
   sku?: string | null
   variantTitle?: string | null
@@ -71,7 +72,8 @@ export interface QuotePdfPayload {
 function toPdfCompatibleThumbnailUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim()
   if (trimmed.includes('res.cloudinary.com') && trimmed.includes('/upload/')) {
-    return trimmed.replace('/upload/', '/upload/f_jpg,w_120,h_120,c_fill,q_80/')
+    const withoutAutoFormat = trimmed.replace(/\bf_(auto|webp|avif)\b/g, 'f_jpg')
+    return withoutAutoFormat.replace('/upload/', '/upload/f_jpg,w_160,h_160,c_pad,b_white,q_85/')
   }
   return trimmed
 }
@@ -83,20 +85,95 @@ function detectImageFormat(buf: Buffer): 'JPEG' | 'PNG' | null {
   return null
 }
 
+function loadLocalPublicImage(relativeUrl: string): { dataUrl: string; format: 'JPEG' | 'PNG' } | null {
+  try {
+    const cleanRel = relativeUrl.split('?')[0].replace(/^\/+/, '')
+    if (!cleanRel || cleanRel.includes('..')) return null
+    const fullPath = path.join(process.cwd(), 'public', cleanRel)
+    if (!fs.existsSync(fullPath)) return null
+    const buf = fs.readFileSync(fullPath)
+    const fmt = detectImageFormat(buf)
+    if (!fmt) return null
+    const mime = fmt === 'JPEG' ? 'image/jpeg' : 'image/png'
+    return {
+      dataUrl: `data:${mime};base64,${buf.toString('base64')}`,
+      format: fmt,
+    }
+  } catch {
+    return null
+  }
+}
+
+export interface PdfThumbnailItem {
+  productId?: string | null
+  thumbnailUrl?: string | null
+  thumbnailDataUrl?: string | null
+  thumbnailFormat?: 'JPEG' | 'PNG'
+}
+
 /**
  * Prefetches product thumbnails as base64 data URLs for synchronous jsPDF rendering.
+ * Falls back to querying the products table when thumbnailUrl is missing but productId is present.
  * Never throws; items whose thumbnails fail or use unsupported formats gracefully render without an image.
  */
-export async function resolveQuotePdfItemThumbnails(
-  items: QuotePdfItemSnapshot[]
-): Promise<QuotePdfItemSnapshot[]> {
+export async function resolveQuotePdfItemThumbnails<T extends PdfThumbnailItem>(
+  items: T[]
+): Promise<T[]> {
+  // Batch-lookup missing thumbnail URLs from products table when productId is available
+  const missingProductIds = Array.from(
+    new Set(
+      items
+        .filter((it) => !it.thumbnailDataUrl && !it.thumbnailUrl && it.productId)
+        .map((it) => it.productId as string)
+    )
+  )
+
+  const fallbackUrlMap = new Map<string, string>()
+  if (missingProductIds.length > 0) {
+    try {
+      const supabase = createAdminClient()
+      const { data: prodRows } = await supabase
+        .from('products')
+        .select('id, thumbnail_url, images')
+        .in('id', missingProductIds)
+
+      for (const row of prodRows || []) {
+        const url =
+          (typeof row.thumbnail_url === 'string' && row.thumbnail_url.trim()) ||
+          (Array.isArray(row.images) && typeof row.images[0] === 'string' ? row.images[0].trim() : '')
+        if (url) {
+          fallbackUrlMap.set(row.id, url)
+        }
+      }
+    } catch {
+      // Non-fatal: continue without fallback thumbnails
+    }
+  }
+
   return Promise.all(
     items.map(async (item) => {
-      if (item.thumbnailDataUrl || !item.thumbnailUrl) return item
+      if (item.thumbnailDataUrl) return item
+      const resolvedUrl =
+        item.thumbnailUrl?.trim() ||
+        (item.productId ? fallbackUrlMap.get(item.productId) : undefined) ||
+        null
+      if (!resolvedUrl) return item
+
+      if (resolvedUrl.startsWith('/')) {
+        const localImg = loadLocalPublicImage(resolvedUrl)
+        if (!localImg) return item
+        return {
+          ...item,
+          thumbnailUrl: resolvedUrl,
+          thumbnailDataUrl: localImg.dataUrl,
+          thumbnailFormat: localImg.format,
+        }
+      }
+
       try {
-        const fetchUrl = toPdfCompatibleThumbnailUrl(item.thumbnailUrl)
+        const fetchUrl = toPdfCompatibleThumbnailUrl(resolvedUrl)
         const controller = new AbortController()
-        const timer = setTimeout(() => controller.abort(), 3000)
+        const timer = setTimeout(() => controller.abort(), 5000)
         const res = await fetch(fetchUrl, { signal: controller.signal })
         clearTimeout(timer)
         if (!res.ok) return item
@@ -106,6 +183,7 @@ export async function resolveQuotePdfItemThumbnails(
         const mime = fmt === 'JPEG' ? 'image/jpeg' : 'image/png'
         return {
           ...item,
+          thumbnailUrl: resolvedUrl,
           thumbnailDataUrl: `data:${mime};base64,${buf.toString('base64')}`,
           thumbnailFormat: fmt,
         }
@@ -550,8 +628,8 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
       } else if (hookData.section === 'body' && hookData.column.index === 0) {
         const item = data.items[hookData.row.index]
         if (item?.thumbnailDataUrl) {
-          hookData.cell.styles.cellPadding = { top: 4.4, right: 3, bottom: 4.4, left: 14.5 }
-          hookData.cell.styles.minCellHeight = 16
+          hookData.cell.styles.cellPadding = { top: 4.4, right: 3, bottom: 4.4, left: 17.5 }
+          hookData.cell.styles.minCellHeight = 17.5
         }
       }
     },
@@ -560,8 +638,8 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
         const item = data.items[hookData.row.index]
         if (item?.thumbnailDataUrl) {
           const imgX = hookData.cell.x + 2.5
-          const imgY = hookData.cell.y + 3.5
-          const imgSize = 9.5
+          const imgY = hookData.cell.y + 2.8
+          const imgSize = 12
           try {
             doc.addImage(
               item.thumbnailDataUrl,
@@ -911,6 +989,7 @@ export async function resolveCustomerIssuedPdfBuffer(quote: any): Promise<{
 
   const pdfItems = await resolveQuotePdfItemThumbnails(
     items.map((item: any) => ({
+      productId: item.product_id || null,
       productName: item.product_name,
       sku: item.variant_sku || item.product_sku || null,
       variantTitle: item.variant_title || null,

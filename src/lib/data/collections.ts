@@ -6,22 +6,15 @@ import type { Collection } from '@/lib/types/collections'
  * @param isGuest - Whether user is a guest
  * @param isAuth - Whether user is authenticated
  */
-export async function getGeneralCollections(isGuest: boolean = false, isAuth: boolean = false) {
+export async function getGeneralCollections(_isGuest: boolean = false, _isAuth: boolean = false) {
     const supabase = await createClerkSupabaseClient()
 
-    let query = supabase
+    const { data, error } = await supabase
         .from('collections')
         .select('*')
         .eq('collection_type', 'general')
         .eq('is_active', true)
         .order('display_order', { ascending: true })
-
-    // Filter by guest visibility if user is a guest
-    if (isGuest) {
-        query = query.eq('show_in_guest', true)
-    }
-
-    const { data, error } = await query
 
     if (error) {
         console.error('Error fetching general collections:', error)

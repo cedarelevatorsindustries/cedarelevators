@@ -6,12 +6,9 @@ import { useRouter } from 'next/navigation'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
-  CheckCircle2,
   Eye,
   EyeOff,
-  Globe,
   Layers,
-  Package,
   Trash2,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -19,12 +16,10 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
-import { DashboardMetricCard } from '@/components/admin/dashboard/dashboard-metric-card'
 import {
   CatalogDeleteDialog,
   CatalogErrorState,
   CatalogThumbnail,
-  formatCatalogDate,
 } from '@/components/admin/catalog/plp/catalog-shared-primitives'
 import {
   CatalogPdpHeader,
@@ -159,10 +154,8 @@ export function CollectionPdpView({ idOrSlug }: { idOrSlug: string }) {
     )
   }
 
-  const { entity, previewImages, products, stats } = pdp
+  const { entity, previewImages, products } = pdp
   const typeLabel = formatCollectionType(entity.collection_type, entity.is_business_only)
-  const statusDisplay =
-    entity.status.charAt(0).toUpperCase() + entity.status.slice(1).toLowerCase()
 
   return (
     <div className="space-y-5 pb-12">
@@ -221,38 +214,6 @@ export function CollectionPdpView({ idOrSlug }: { idOrSlug: string }) {
         }
       />
 
-      {/* B. Overview Statistics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <DashboardMetricCard
-          label="Products"
-          value={stats.totalUniqueProducts.toLocaleString('en-IN')}
-          icon={Package}
-          accent
-          subtitle="Curated products in collection"
-        />
-        <DashboardMetricCard
-          label="Collection Type"
-          value={typeLabel}
-          icon={Layers}
-          sentiment="neutral"
-          subtitle="Merchandising context"
-        />
-        <DashboardMetricCard
-          label="Guest Visibility"
-          value={entity.show_in_guest ? 'Visible' : 'Hidden'}
-          icon={Globe}
-          sentiment={entity.show_in_guest ? 'positive' : 'neutral'}
-          subtitle={entity.show_in_guest ? 'Shown to guest visitors' : 'Signed-in visitors only'}
-        />
-        <DashboardMetricCard
-          label="Status"
-          value={statusDisplay}
-          icon={CheckCircle2}
-          sentiment={entity.is_active ? 'positive' : 'warning'}
-          subtitle={`Updated ${formatCatalogDate(entity.updated_at)}`}
-        />
-      </div>
-
       {/* Main Content + Supporting Sidebar */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-8 space-y-5">
@@ -270,16 +231,10 @@ export function CollectionPdpView({ idOrSlug }: { idOrSlug: string }) {
                   {entity.description || 'No description provided for this collection.'}
                 </p>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-gray-100 text-xs">
+              <div className="pt-3 border-t border-gray-100 text-xs">
                 <div className="flex items-center justify-between sm:block">
                   <span className="text-gray-500 block">Collection Type</span>
                   <span className="font-medium text-gray-900">{typeLabel}</span>
-                </div>
-                <div className="flex items-center justify-between sm:block">
-                  <span className="text-gray-500 block">Guest Visibility</span>
-                  <span className="font-medium text-gray-900">
-                    {entity.show_in_guest ? 'Visible to Guest Visitors' : 'Hidden from Guests'}
-                  </span>
                 </div>
               </div>
             </CardContent>
@@ -351,10 +306,6 @@ export function CollectionPdpView({ idOrSlug }: { idOrSlug: string }) {
             updatedAt={entity.updated_at}
             extraRows={[
               { label: 'Collection Type', value: typeLabel },
-              {
-                label: 'Guest Visibility',
-                value: entity.show_in_guest ? 'Visible' : 'Hidden',
-              },
             ]}
           />
         </div>

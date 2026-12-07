@@ -30,7 +30,10 @@ export default function MobileBottomNavigation({ className = "", customConfig }:
   const filteredNavItems = getFilteredNavItems()
 
   return (
-    <div className={`md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40 ${className}`}>
+    <div
+      className={`md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40 ${className}`}
+      style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+    >
       <div className={`grid h-16`} style={{ gridTemplateColumns: `repeat(${filteredNavItems.length}, minmax(0, 1fr))` }}>
         {filteredNavItems.map((item) => (
           <NavItem

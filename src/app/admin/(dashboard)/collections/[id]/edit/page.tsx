@@ -75,7 +75,7 @@ export default function EditCollectionPage({ params }: PageProps) {
         category_id: collection.category_id || undefined,
         is_business_only: collection.is_business_only || false,
         display_order: collection.display_order || 0,
-        show_in_guest: collection.show_in_guest ?? true,
+        show_in_guest: true,
         status: collection.status || (collection.is_active ? 'active' : 'draft'),
       })
     }
@@ -244,22 +244,6 @@ export default function EditCollectionPage({ params }: PageProps) {
                 <p className="text-xs text-gray-500">
                   Lower numbers appear first. Use 0 for default ordering.
                 </p>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label htmlFor="show_in_guest">Show to Guest Users</Label>
-                  <p className="text-xs text-gray-500">
-                    Display this collection on guest user homepage
-                  </p>
-                </div>
-                <input
-                  type="checkbox"
-                  id="show_in_guest"
-                  checked={formData.show_in_guest}
-                  onChange={(e) => setFormData({ ...formData, show_in_guest: e.target.checked })}
-                  className="rounded border-gray-300 text-orange-600 focus:ring-orange-500"
-                />
               </div>
 
               <div className="space-y-2">

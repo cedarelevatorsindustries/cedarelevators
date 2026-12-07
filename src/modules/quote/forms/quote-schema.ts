@@ -2,6 +2,23 @@ import { z } from 'zod'
 
 export const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/
 
+export const quoteVerificationDocSchema = z.object({
+  name: z.string().trim().min(1, 'Document name is required').max(255),
+  url: z
+    .string()
+    .trim()
+    .min(1, 'Document URL is required')
+    .max(1000)
+    .refine((val) => val.startsWith('supabase://'), {
+      message: 'Invalid verification document reference',
+    }),
+  size: z.number().int().nonnegative().optional(),
+  mimeType: z.string().max(100).optional(),
+  storagePath: z.string().max(500).optional(),
+})
+
+export type QuoteVerificationDocument = z.infer<typeof quoteVerificationDocSchema>
+
 export const quoteItemSchema = z.object({
   product_id: z.string().min(1, 'Product is required'),
   variant_id: z.string().optional().nullable(),
@@ -54,6 +71,10 @@ export const unifiedQuoteSchema = z
       })
       .optional()
       .or(z.literal('')),
+    verification_documents: z
+      .array(quoteVerificationDocSchema)
+      .max(2, 'Maximum 2 verification documents allowed')
+      .default([]),
     project_name: z
       .string()
       .trim()
@@ -93,6 +114,20 @@ export const unifiedQuoteSchema = z
           message: 'Company name is required for bulk quotation requests with 2 or more products.',
         })
       }
+    }
+
+    // Business verification: must provide a valid GSTIN, upload at least one verification document, or both
+    const normalizedGstin = (data.gst_number || '').trim().toUpperCase()
+    const hasValidGstin = normalizedGstin.length > 0 && GSTIN_REGEX.test(normalizedGstin)
+    const hasVerificationDocs = (data.verification_documents || []).length > 0
+
+    if (!hasValidGstin && !hasVerificationDocs) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['verification_documents'],
+        message:
+          'Business verification is required: enter your GSTIN or upload a company visiting card / business document (or both).',
+      })
     }
   })
 
