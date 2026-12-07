@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
 import { AlertCircle, ArrowLeft, Loader2, Save } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -197,6 +198,7 @@ export function ProductEditor({
   hiddenPriceMessage = "Price on request. Contact us for a quotation.",
 }: ProductEditorProps) {
   const router = useRouter()
+  const queryClient = useQueryClient()
   const { confirm, ConfirmDialog } = useConfirmDialog()
   const topHeaderRef = useRef<HTMLDivElement>(null)
 
@@ -315,12 +317,12 @@ export function ProductEditor({
         }))
 
       const rawThumb =
-        formData.thumbnail_url ||
         sanitizedImages.find((img) => img.is_primary)?.url ||
-        sanitizedImages[0]?.url
+        sanitizedImages[0]?.url ||
+        null
 
       const primaryImageUrl =
-        rawThumb && !rawThumb.startsWith("data:") ? rawThumb : undefined
+        rawThumb && !rawThumb.startsWith("data:") ? rawThumb : null
 
       const commonPayload: Record<string, any> = {
         name: formData.title.trim(),
@@ -362,6 +364,7 @@ export function ProductEditor({
         }
 
         toast.success("Product created successfully")
+        await queryClient.invalidateQueries({ queryKey: ["products"] })
         const createdId = result.data?.id
         router.push(createdId ? `/admin/products/${createdId}` : "/admin/products")
         router.refresh()
@@ -372,6 +375,8 @@ export function ProductEditor({
         }
 
         toast.success("Product updated successfully")
+        await queryClient.invalidateQueries({ queryKey: ["products"] })
+        await queryClient.invalidateQueries({ queryKey: ["product", product.id] })
         router.push(`/admin/products/${product.id}`)
         router.refresh()
       }

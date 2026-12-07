@@ -340,6 +340,30 @@ export async function updateProduct(productId: string, productData: any): Promis
             ...productToUpdate
         } = productData
 
+        // Snapshot previous images/thumbnail so removed Cloudinary assets can be destroyed after save
+        let previousMediaUrls: Array<{ url?: string | null; public_id?: string | null }> = []
+        if (Array.isArray(images)) {
+            const { data: existingMedia } = await supabase
+                .from('products')
+                .select('images, thumbnail_url')
+                .eq('id', productId)
+                .maybeSingle()
+
+            if (existingMedia) {
+                if (Array.isArray(existingMedia.images)) {
+                    for (const img of existingMedia.images as any[]) {
+                        previousMediaUrls.push({
+                            url: img?.url,
+                            public_id: img?.public_id,
+                        })
+                    }
+                }
+                if (existingMedia.thumbnail_url) {
+                    previousMediaUrls.push({ url: existingMedia.thumbnail_url })
+                }
+            }
+        }
+
         // Handle image uploads
         const processedImages = await Promise.all(
             (images || []).map(async (img: any, index: number) => {
@@ -379,13 +403,15 @@ export async function updateProduct(productId: string, productData: any): Promis
             })
         )
 
-        // Resolve Cloudinary thumbnail URL (never store data: base64 in thumbnail_url)
-        const resolvedUpdateThumbnail =
-            processedImages.find(img => img.is_primary)?.url ||
-            processedImages[0]?.url ||
-            (productToUpdate.thumbnail_url && !String(productToUpdate.thumbnail_url).startsWith('data:')
+        // Resolve Cloudinary thumbnail URL (clear to null when all images are removed)
+        const imagesExplicitlyProvided = Array.isArray(images)
+        const resolvedUpdateThumbnail = imagesExplicitlyProvided
+            ? processedImages.find(img => img.is_primary)?.url ||
+              processedImages[0]?.url ||
+              null
+            : productToUpdate.thumbnail_url && !String(productToUpdate.thumbnail_url).startsWith('data:')
                 ? productToUpdate.thumbnail_url
-                : undefined)
+                : undefined
 
         const updatePayload: Record<string, any> = {
             ...productToUpdate,
@@ -428,6 +454,47 @@ export async function updateProduct(productId: string, productData: any): Promis
         }
 
         const updatedProduct = updatedProducts[0]
+
+        // Destroy any removed product images from Cloudinary (best-effort, non-blocking)
+        if (imagesExplicitlyProvided && previousMediaUrls.length > 0) {
+            const extractPublicId = (url?: string | null, publicId?: string | null): string | null => {
+                if (publicId && typeof publicId === 'string' && publicId.trim()) {
+                    return publicId.trim()
+                }
+                if (!url || typeof url !== 'string' || !url.includes('res.cloudinary.com')) {
+                    return null
+                }
+                const cleanUrl = url.split('?')[0]
+                const match = cleanUrl.match(/\/upload\/(?:[^/]+\/)*?(?:v\d+\/)?(.+?)\.[a-zA-Z0-9]+$/)
+                return match?.[1] || null
+            }
+
+            const keptIds = new Set<string>()
+            for (const img of processedImages) {
+                const pid = extractPublicId(img?.url, img?.public_id)
+                if (pid) keptIds.add(pid)
+            }
+            if (typeof resolvedUpdateThumbnail === 'string') {
+                const thumbPid = extractPublicId(resolvedUpdateThumbnail)
+                if (thumbPid) keptIds.add(thumbPid)
+            }
+
+            const toDelete = new Set<string>()
+            for (const prev of previousMediaUrls) {
+                const pid = extractPublicId(prev.url, prev.public_id)
+                if (pid && !keptIds.has(pid)) {
+                    toDelete.add(pid)
+                }
+            }
+
+            if (toDelete.size > 0) {
+                await Promise.allSettled(
+                    Array.from(toDelete).map((pid) =>
+                        cloudinary.uploader.destroy(pid, { invalidate: true })
+                    )
+                )
+            }
+        }
 
         // Update elevator types junction table
         if (elevator_type_ids !== undefined) {

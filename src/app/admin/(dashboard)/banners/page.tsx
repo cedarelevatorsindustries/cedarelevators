@@ -354,7 +354,11 @@ export default function AdminBannersPage() {
 
                         <td className="px-4 py-3.5 max-w-[240px]">
                           <p className="text-xs font-medium text-gray-800">
-                            {isHero ? getCtaTypeLabel(banner.cta_type) : 'Clickable Image'}
+                            {isHero
+                              ? getCtaTypeLabel(banner.cta_type)
+                              : Array.isArray(banner.slides) && banner.slides.length > 1
+                                ? `Carousel (${banner.slides.length} slides)`
+                                : 'Clickable Image'}
                             {isHero && banner.cta_type === 'button' && banner.cta_text
                               ? ` · "${banner.cta_text}"`
                               : ''}

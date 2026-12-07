@@ -18,6 +18,9 @@ import {
   CheckCircle2,
   AlertCircle,
   ArrowRight,
+  ChevronUp,
+  ChevronDown,
+  Plus,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -31,6 +34,7 @@ import {
   type Banner,
   type BannerCtaType,
   type BannerFormData,
+  type BannerSlide,
   type HomepageBannerPlacement,
 } from '@/lib/types/banners'
 
@@ -47,13 +51,25 @@ export function BannerForm({ mode, initialBanner }: BannerFormProps) {
   const createMutation = useCreateBanner()
   const updateMutation = useUpdateBanner()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const slideInputRef = useRef<HTMLInputElement>(null)
 
   const initialPlacement: HomepageBannerPlacement =
     initialBanner?.placement === 'shop-by-elevator-type'
       ? 'shop-by-elevator-type'
       : 'homepage-hero'
 
+  const initialSlides: BannerSlide[] =
+    initialPlacement === 'shop-by-elevator-type' &&
+    Array.isArray(initialBanner?.slides) &&
+    initialBanner.slides.length > 0
+      ? [...initialBanner.slides].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+      : []
+
   const [placement, setPlacement] = useState<HomepageBannerPlacement>(initialPlacement)
+  const [displayMode, setDisplayMode] = useState<'single' | 'carousel'>(
+    initialSlides.length > 1 ? 'carousel' : 'single'
+  )
+  const [slides, setSlides] = useState<BannerSlide[]>(initialSlides)
   const [internalName, setInternalName] = useState(initialBanner?.internal_name || '')
   const [imageUrl, setImageUrl] = useState(initialBanner?.image_url || '')
   const [title, setTitle] = useState(initialBanner?.title || '')
@@ -81,40 +97,66 @@ export function BannerForm({ mode, initialBanner }: BannerFormProps) {
     setFormError(null)
     if (next === 'shop-by-elevator-type') {
       setCtaType('image')
+    } else {
+      setDisplayMode('single')
     }
   }
 
-  const handleFileUpload = async (file: File) => {
+  const handleDisplayModeChange = (modeChoice: 'single' | 'carousel') => {
+    setDisplayMode(modeChoice)
+    setFormError(null)
+    if (modeChoice === 'carousel' && slides.length === 0 && imageUrl.trim()) {
+      setSlides([
+        {
+          id: `slide-${Date.now()}`,
+          image_url: imageUrl.trim(),
+          link: ctaLink.trim() || null,
+          sort_order: 0,
+        },
+      ])
+    } else if (modeChoice === 'single' && !imageUrl.trim() && slides.length > 0) {
+      setImageUrl(slides[0].image_url)
+    }
+  }
+
+  const uploadSingleImageFile = async (file: File): Promise<string | null> => {
     if (!ACCEPTED_TYPES.includes(file.type)) {
-      toast.error('Please upload a JPG, PNG, or WebP image.')
-      return
+      toast.error(`${file.name}: Please upload a JPG, PNG, or WebP image.`)
+      return null
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      toast.error('Image must be 10MB or smaller.')
-      return
+      toast.error(`${file.name}: Image must be 10MB or smaller.`)
+      return null
     }
 
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append(
+      'category',
+      placement === 'homepage-hero' ? 'banner-homepage' : 'banner-promotional'
+    )
+
+    const res = await fetch('/api/media/upload', {
+      method: 'POST',
+      body: formData,
+    })
+    const result = await res.json()
+
+    if (!res.ok || !result.success || !result.url) {
+      throw new Error(result.error || 'Image upload failed')
+    }
+
+    return result.url as string
+  }
+
+  const handleFileUpload = async (file: File) => {
     setIsUploading(true)
     try {
-      const formData = new FormData()
-      formData.append('file', file)
-      formData.append(
-        'category',
-        placement === 'homepage-hero' ? 'banner-homepage' : 'banner-promotional'
-      )
-
-      const res = await fetch('/api/media/upload', {
-        method: 'POST',
-        body: formData,
-      })
-      const result = await res.json()
-
-      if (!res.ok || !result.success || !result.url) {
-        throw new Error(result.error || 'Image upload failed')
+      const uploadedUrl = await uploadSingleImageFile(file)
+      if (uploadedUrl) {
+        setImageUrl(uploadedUrl)
+        toast.success('Banner image uploaded')
       }
-
-      setImageUrl(result.url)
-      toast.success('Banner image uploaded')
     } catch (err: any) {
       toast.error(err?.message || 'Failed to upload banner image')
     } finally {
@@ -125,6 +167,66 @@ export function BannerForm({ mode, initialBanner }: BannerFormProps) {
     }
   }
 
+  const handleSlidesUpload = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return
+    const files = Array.from(fileList)
+    setIsUploading(true)
+    try {
+      const added: BannerSlide[] = []
+      for (const file of files) {
+        const uploadedUrl = await uploadSingleImageFile(file)
+        if (uploadedUrl) {
+          added.push({
+            id: `slide-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            image_url: uploadedUrl,
+            link: null,
+            sort_order: slides.length + added.length,
+          })
+        }
+      }
+      if (added.length > 0) {
+        setSlides((prev) => {
+          const next = [...prev, ...added].map((s, idx) => ({ ...s, sort_order: idx }))
+          if (!imageUrl.trim() && next[0]?.image_url) {
+            setImageUrl(next[0].image_url)
+          }
+          return next
+        })
+        toast.success(
+          added.length === 1 ? 'Slide image added' : `${added.length} slide images added`
+        )
+      }
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to upload slide image')
+    } finally {
+      setIsUploading(false)
+      if (slideInputRef.current) {
+        slideInputRef.current.value = ''
+      }
+    }
+  }
+
+  const moveSlide = (index: number, direction: -1 | 1) => {
+    setSlides((prev) => {
+      const target = index + direction
+      if (target < 0 || target >= prev.length) return prev
+      const copy = [...prev]
+      const [moved] = copy.splice(index, 1)
+      copy.splice(target, 0, moved)
+      return copy.map((s, idx) => ({ ...s, sort_order: idx }))
+    })
+  }
+
+  const removeSlide = (index: number) => {
+    setSlides((prev) => prev.filter((_, idx) => idx !== index).map((s, idx) => ({ ...s, sort_order: idx })))
+  }
+
+  const updateSlideLink = (index: number, value: string) => {
+    setSlides((prev) =>
+      prev.map((s, idx) => (idx === index ? { ...s, link: value } : s))
+    )
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setFormError(null)
@@ -133,8 +235,29 @@ export function BannerForm({ mode, initialBanner }: BannerFormProps) {
       setFormError('Please enter a banner name for internal identification.')
       return
     }
-    if (!imageUrl.trim()) {
-      setFormError('Please upload a banner image.')
+
+    const isCarouselMode = !isHero && displayMode === 'carousel'
+    const normalizedSlides: BannerSlide[] = isCarouselMode
+      ? slides
+          .filter((s) => s.image_url?.trim())
+          .map((s, idx) => ({
+            id: s.id || `slide-${idx}`,
+            image_url: s.image_url.trim(),
+            link: s.link?.trim() || null,
+            sort_order: idx,
+          }))
+      : []
+
+    const effectivePrimaryImage = isCarouselMode
+      ? normalizedSlides[0]?.image_url || ''
+      : imageUrl.trim()
+
+    if (!effectivePrimaryImage) {
+      setFormError(
+        isCarouselMode
+          ? 'Please upload at least one slide image for the carousel.'
+          : 'Please upload a banner image.'
+      )
       return
     }
 
@@ -162,7 +285,7 @@ export function BannerForm({ mode, initialBanner }: BannerFormProps) {
     const payload: BannerFormData = {
       internal_name: internalName.trim(),
       placement,
-      image_url: imageUrl.trim(),
+      image_url: effectivePrimaryImage,
       image_alt: isHero && title.trim() ? title.trim() : internalName.trim(),
       title: isHero ? title.trim() || null : null,
       subtitle: isHero ? subtitle.trim() || null : null,
@@ -171,6 +294,7 @@ export function BannerForm({ mode, initialBanner }: BannerFormProps) {
       cta_link: isHero && ctaType === 'none' ? null : ctaLink.trim(),
       position: isHero ? 0 : Math.max(0, Number(position) || 0),
       is_active: isActive,
+      slides: normalizedSlides,
     }
 
     try {
@@ -330,7 +454,60 @@ export function BannerForm({ mode, initialBanner }: BannerFormProps) {
                 </p>
               </div>
 
-              {/* Banner Image Upload */}
+              {/* Display Mode Selector (Shop by Elevator Type only) */}
+              {!isHero && (
+                <div className="space-y-2">
+                  <Label className="text-sm text-gray-800">Display Mode</Label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleDisplayModeChange('single')}
+                      className={`text-left rounded-lg border p-3 transition-all ${
+                        displayMode === 'single'
+                          ? 'border-orange-500 bg-orange-50/50'
+                          : 'border-gray-200 bg-white hover:border-gray-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 text-xs font-semibold text-gray-900">
+                        <ImageIcon
+                          className={`w-3.5 h-3.5 ${
+                            displayMode === 'single' ? 'text-orange-600' : 'text-gray-400'
+                          }`}
+                        />
+                        <span>Single Image</span>
+                      </div>
+                      <p className="text-[11px] text-gray-500 mt-1">
+                        Display one full-width clickable banner image.
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDisplayModeChange('carousel')}
+                      className={`text-left rounded-lg border p-3 transition-all ${
+                        displayMode === 'carousel'
+                          ? 'border-orange-500 bg-orange-50/50'
+                          : 'border-gray-200 bg-white hover:border-gray-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 text-xs font-semibold text-gray-900">
+                        <GalleryHorizontalEnd
+                          className={`w-3.5 h-3.5 ${
+                            displayMode === 'carousel' ? 'text-orange-600' : 'text-gray-400'
+                          }`}
+                        />
+                        <span>Multiple Images (Carousel)</span>
+                      </div>
+                      <p className="text-[11px] text-gray-500 mt-1">
+                        Upload multiple banner slides with navigation arrows &amp; dots.
+                      </p>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Banner Image Upload (Single Mode OR Hero) */}
+              {(isHero || displayMode === 'single') ? (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label className="text-sm text-gray-800">
@@ -426,6 +603,135 @@ export function BannerForm({ mode, initialBanner }: BannerFormProps) {
                   className="hidden"
                 />
               </div>
+              ) : (
+                /* Multiple Images Carousel Uploader */
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm text-gray-800">
+                      Carousel Slide Images <span className="text-red-500">*</span>
+                    </Label>
+                    <span className="text-xs text-gray-500">
+                      {slides.length} {slides.length === 1 ? 'slide' : 'slides'} · {placementConfig.recommendedSize}
+                    </span>
+                  </div>
+
+                  {slides.length > 0 && (
+                    <div className="space-y-2.5">
+                      {slides.map((slide, idx) => (
+                        <div
+                          key={slide.id || idx}
+                          className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl border border-gray-200 bg-white"
+                        >
+                          <div className="relative w-full sm:w-36 aspect-[21/7] rounded-lg overflow-hidden border border-gray-200 bg-gray-100 shrink-0">
+                            <Image
+                              src={slide.image_url}
+                              alt={`Slide ${idx + 1}`}
+                              fill
+                              sizes="144px"
+                              className="object-cover"
+                            />
+                            <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/70 text-[10px] font-medium text-white">
+                              #{idx + 1}
+                            </span>
+                          </div>
+
+                          <div className="flex-1 min-w-0 space-y-1">
+                            <Label className="text-xs text-gray-600">
+                              Slide {idx + 1} Destination URL{' '}
+                              <span className="text-gray-400">(optional override)</span>
+                            </Label>
+                            <Input
+                              value={slide.link || ''}
+                              onChange={(e) => updateSlideLink(idx, e.target.value)}
+                              placeholder={ctaLink || '/products (defaults to main URL)'}
+                              className="h-8 text-xs bg-white border-gray-300"
+                            />
+                          </div>
+
+                          <div className="flex items-center gap-1 self-end sm:self-center shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => moveSlide(idx, -1)}
+                              disabled={idx === 0}
+                              aria-label="Move slide up"
+                              className="p-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-30"
+                            >
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveSlide(idx, 1)}
+                              disabled={idx === slides.length - 1}
+                              aria-label="Move slide down"
+                              className="p-1.5 rounded-md border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-30"
+                            >
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeSlide(idx)}
+                              aria-label={`Remove slide ${idx + 1}`}
+                              className="p-1.5 rounded-md border border-gray-200 text-gray-500 hover:text-red-600 hover:bg-red-50"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div
+                    onClick={() => !isUploading && slideInputRef.current?.click()}
+                    onDragOver={(e) => {
+                      e.preventDefault()
+                      setIsDragging(true)
+                    }}
+                    onDragLeave={(e) => {
+                      e.preventDefault()
+                      setIsDragging(false)
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      setIsDragging(false)
+                      handleSlidesUpload(e.dataTransfer.files)
+                    }}
+                    className={`rounded-xl border-2 border-dashed p-6 text-center transition-colors cursor-pointer ${
+                      isDragging
+                        ? 'border-orange-500 bg-orange-50/60'
+                        : 'border-gray-300 bg-gray-50/50 hover:border-orange-400'
+                    }`}
+                  >
+                    {isUploading ? (
+                      <div className="flex flex-col items-center gap-2 text-gray-600">
+                        <Loader2 className="w-6 h-6 animate-spin text-orange-600" />
+                        <p className="text-sm font-medium">Uploading slide images...</p>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center gap-1">
+                        <Plus className="w-6 h-6 text-orange-500 mb-0.5" />
+                        <p className="text-sm font-medium text-gray-800">
+                          {slides.length === 0
+                            ? 'Upload multiple carousel images'
+                            : 'Add more slide images'}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          Select one or multiple JPG, PNG, or WebP files (max 10MB each)
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  <input
+                    ref={slideInputRef}
+                    type="file"
+                    multiple
+                    accept={ACCEPTED_TYPES.join(',')}
+                    onChange={(e) => handleSlidesUpload(e.target.files)}
+                    className="hidden"
+                  />
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -654,33 +960,47 @@ export function BannerForm({ mode, initialBanner }: BannerFormProps) {
               </CardTitle>
             </CardHeader>
             <CardContent className="px-4 pb-4 space-y-2.5">
-              {imageUrl ? (
-                <div className="relative w-full aspect-[16/7] rounded-lg overflow-hidden border border-gray-200 bg-gray-900">
-                  <Image
-                    src={imageUrl}
-                    alt={internalName || 'Preview'}
-                    fill
-                    sizes="360px"
-                    className="object-cover"
-                  />
-                  {isHero && (title.trim() || subtitle.trim() || (ctaType === 'button' && ctaText.trim())) && (
-                    <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 to-transparent p-3.5 flex flex-col justify-center">
-                      {title.trim() && (
-                        <p className="text-xs font-semibold text-white line-clamp-1">
-                          {title.trim()}
-                        </p>
-                      )}
-                      {subtitle.trim() && (
-                        <p className="text-[10px] text-white/85 line-clamp-2 mt-0.5">
-                          {subtitle.trim()}
-                        </p>
-                      )}
-                      {ctaType === 'button' && ctaText.trim() && (
-                        <span className="mt-2 inline-flex items-center gap-1 self-start rounded bg-[#E85A24] px-2 py-1 text-[10px] font-medium text-white">
-                          <span>{ctaText.trim()}</span>
-                          <ArrowRight className="w-2.5 h-2.5" />
-                        </span>
-                      )}
+              {(!isHero && displayMode === 'carousel' ? slides[0]?.image_url : imageUrl) ? (
+                <div className="space-y-2">
+                  <div className="relative w-full aspect-[16/7] rounded-lg overflow-hidden border border-gray-200 bg-gray-900">
+                    <Image
+                      src={(!isHero && displayMode === 'carousel' ? slides[0]?.image_url : imageUrl) || ''}
+                      alt={internalName || 'Preview'}
+                      fill
+                      sizes="360px"
+                      className="object-cover"
+                    />
+                    {isHero && (title.trim() || subtitle.trim() || (ctaType === 'button' && ctaText.trim())) && (
+                      <div className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/35 to-transparent p-3.5 flex flex-col justify-center">
+                        {title.trim() && (
+                          <p className="text-xs font-semibold text-white line-clamp-1">
+                            {title.trim()}
+                          </p>
+                        )}
+                        {subtitle.trim() && (
+                          <p className="text-[10px] text-white/85 line-clamp-2 mt-0.5">
+                            {subtitle.trim()}
+                          </p>
+                        )}
+                        {ctaType === 'button' && ctaText.trim() && (
+                          <span className="mt-2 inline-flex items-center gap-1 self-start rounded bg-[#E85A24] px-2 py-1 text-[10px] font-medium text-white">
+                            <span>{ctaText.trim()}</span>
+                            <ArrowRight className="w-2.5 h-2.5" />
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {!isHero && displayMode === 'carousel' && slides.length > 1 && (
+                    <div className="flex items-center justify-center gap-1.5">
+                      {slides.map((s, idx) => (
+                        <span
+                          key={s.id || idx}
+                          className={`h-1.5 rounded-full ${
+                            idx === 0 ? 'w-4 bg-orange-600' : 'w-1.5 bg-gray-300'
+                          }`}
+                        />
+                      ))}
                     </div>
                   )}
                 </div>
