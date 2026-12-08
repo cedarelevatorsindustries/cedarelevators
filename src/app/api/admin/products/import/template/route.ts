@@ -1,6 +1,15 @@
 import { NextResponse } from 'next/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 
 export async function GET() {
+  const authCheck = await requirePermission('products.view')
+  if (!authCheck.authorized) {
+    return NextResponse.json(
+      { error: authCheck.error },
+      { status: authCheck.status, headers: { 'Cache-Control': 'private, no-store' } }
+    )
+  }
+
   const headers = [
     'product_title',
     'product_description',

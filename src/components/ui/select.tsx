@@ -160,7 +160,7 @@ function SelectValue({ placeholder }: SelectValueProps) {
 
   // If we have a stored label, use it. Otherwise show placeholder or nothing.
   if (!value) {
-    return <span style={{ color: "#A09B94" }}>{placeholder}</span>
+    return <span style={{ color: "#57534E" }}>{placeholder}</span>
   }
 
   // Use the stored label if available

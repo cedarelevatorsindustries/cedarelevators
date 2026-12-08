@@ -4,10 +4,19 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { requireAdmin } from '@/lib/auth/require-admin'
 import { getActivityLogs, getActivityStats } from '@/lib/admin/activity-log'
 
 export async function GET(request: NextRequest) {
   try {
+    const authCheck = await requireAdmin('staff')
+    if (!authCheck.authorized) {
+      return NextResponse.json(
+        { error: authCheck.error },
+        { status: authCheck.status }
+      )
+    }
+
     const searchParams = request.nextUrl.searchParams
     const action = searchParams.get('action')
 

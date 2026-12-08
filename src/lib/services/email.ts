@@ -1059,3 +1059,166 @@ export async function sendInvoiceEmail(
     return { success: false, error: err?.message || 'Failed to send invoice email' }
   }
 }
+
+export interface AdminLoginOtpEmailOptions {
+  otp: string
+  adminName?: string
+  expiresInMinutes: number
+  from?: string
+  replyTo?: string
+  subject?: string
+  supportContact?: string
+  isTestPreview?: boolean
+}
+
+/**
+ * Render the minimal, responsive Cedar Elevators branded Admin Login OTP email HTML.
+ * Never includes passwords, TOTP secrets, or session tokens.
+ */
+export function renderAdminLoginOtpEmailHtml(options: {
+  otp: string
+  adminName?: string
+  expiresInMinutes: number
+  supportContact?: string
+  isTestPreview?: boolean
+}): string {
+  const safeOtp = escapeHtml(options.otp)
+  const greetingName = options.adminName ? escapeHtml(options.adminName) : 'Administrator'
+  const minutes = Math.max(1, Math.round(options.expiresInMinutes))
+  const support = options.supportContact ? escapeHtml(options.supportContact) : ''
+  const testBanner = options.isTestPreview
+    ? `<div style="background-color:#fff7ed;border:1px solid #fdba74;border-radius:6px;padding:10px 14px;margin-bottom:20px;font-size:12px;color:#9a3412;">
+        <strong>Test Delivery:</strong> This is a test preview sent from Cedar Elevators Admin Security Settings.
+       </div>`
+    : ''
+
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cedar Elevators Admin Verification Code</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f4f3ef;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#171717;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f3ef;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e6e3dc;box-shadow:0 4px 16px rgba(0,0,0,0.04);">
+            <!-- Header -->
+            <tr>
+              <td style="background-color:#141715;padding:24px 28px;border-bottom:3px solid #e85a24;">
+                <p style="margin:0;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#e85a24;">
+                  CEDAR ELEVATORS INDUSTRIES
+                </p>
+                <h1 style="margin:6px 0 0 0;font-size:19px;font-weight:600;color:#ffffff;letter-spacing:-0.2px;">
+                  Admin Verification Code
+                </h1>
+              </td>
+            </tr>
+
+            <!-- Body -->
+            <tr>
+              <td style="padding:28px;">
+                ${testBanner}
+                <p style="margin:0 0 12px 0;font-size:14px;line-height:1.6;color:#27272a;">
+                  Hello ${greetingName},
+                </p>
+                <p style="margin:0 0 22px 0;font-size:14px;line-height:1.6;color:#52525b;">
+                  A verification code was requested to complete your sign-in to the Cedar Elevators Admin Panel. Enter the 6-digit code below to continue:
+                </p>
+
+                <!-- OTP Box -->
+                <div style="background-color:#faf9f6;border:1px solid #e6e3dc;border-radius:10px;padding:20px 16px;text-align:center;margin:0 0 22px 0;">
+                  <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#141715;padding-left:8px;">
+                    ${safeOtp}
+                  </div>
+                  <p style="margin:10px 0 0 0;font-size:12px;color:#71717a;">
+                    Expires in <strong>${minutes} minute${minutes === 1 ? '' : 's'}</strong> &bull; Single-use only
+                  </p>
+                </div>
+
+                <!-- Security Notice -->
+                <div style="background-color:#fef2f2;border-left:3px solid #dc2626;border-radius:6px;padding:12px 14px;margin:0 0 20px 0;">
+                  <p style="margin:0;font-size:12.5px;line-height:1.55;color:#7f1d1d;">
+                    <strong>Security notice:</strong> Never share this code with anyone. Cedar Elevators staff will never ask you for your password, authenticator code, or email verification code.
+                  </p>
+                </div>
+
+                <p style="margin:0;font-size:12.5px;line-height:1.6;color:#71717a;">
+                  If you did not initiate this admin login, immediately change your password and notify a Super Administrator.
+                </p>
+                ${
+                  support
+                    ? `<p style="margin:14px 0 0 0;font-size:12px;color:#71717a;">Need help? Contact <strong>${support}</strong></p>`
+                    : ''
+                }
+              </td>
+            </tr>
+
+            <!-- Footer -->
+            <tr>
+              <td style="background-color:#faf9f6;padding:16px 28px;border-top:1px solid #eae8e2;text-align:center;">
+                <p style="margin:0;font-size:11px;color:#8e8b85;">
+                  &copy; ${new Date().getFullYear()} Cedar Elevators Industries &bull; Automated Security Notification
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`
+}
+
+/**
+ * Send Step 3 Admin Login Email OTP using Resend.
+ * Never logs the OTP value.
+ */
+export async function sendAdminLoginOtpEmail(
+  to: string,
+  options: AdminLoginOtpEmailOptions
+): Promise<{ success: boolean; messageId?: string; error?: string }> {
+  try {
+    const apiKey = process.env.RESEND_API_KEY?.trim()
+    if (!apiKey) {
+      return { success: false, error: 'Resend API key is not configured on the server.' }
+    }
+
+    const client = new Resend(apiKey)
+    const from =
+      options.from?.trim() ||
+      process.env.ADMIN_OTP_FROM?.trim() ||
+      FROM_EMAIL
+    const replyTo =
+      options.replyTo?.trim() ||
+      process.env.ADMIN_OTP_REPLY_TO?.trim() ||
+      undefined
+    const subject =
+      options.subject?.trim() || 'Your Cedar Elevators Admin Verification Code'
+
+    const html = renderAdminLoginOtpEmailHtml({
+      otp: options.otp,
+      adminName: options.adminName,
+      expiresInMinutes: options.expiresInMinutes,
+      supportContact: options.supportContact,
+      isTestPreview: options.isTestPreview,
+    })
+
+    const { data, error } = await client.emails.send({
+      from,
+      to,
+      ...(replyTo ? { replyTo } : {}),
+      subject: options.isTestPreview ? `[Test] ${subject}` : subject,
+      html,
+    })
+
+    if (error) {
+      return { success: false, error: error.message }
+    }
+
+    return { success: true, messageId: data?.id }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to deliver OTP email' }
+  }
+}

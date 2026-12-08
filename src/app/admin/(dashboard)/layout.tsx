@@ -41,6 +41,7 @@ export default async function AdminLayout({
     <AdminDashboardShell
       initialAuthStatus={initialAuthStatus}
       initialAuthError={session.error}
+      initialMaskedEmail={session.maskedEmail}
       initialProfile={initialProfile}
       initialUser={initialUser}
       initialNavCounts={initialNavCounts}

@@ -62,7 +62,7 @@ function EditorialContent() {
       <div className="pt-4 flex flex-row flex-nowrap sm:flex-wrap items-center gap-2.5 sm:gap-4">
         <Link
           href="/products"
-          className="type-button inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm rounded-lg bg-orange-600 hover:bg-orange-500 text-white transition-colors min-h-[44px] whitespace-nowrap flex-1 sm:flex-initial"
+          className="type-button inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm rounded-lg bg-orange-700 hover:bg-orange-800 text-white transition-colors min-h-[44px] whitespace-nowrap flex-1 sm:flex-initial"
         >
           <span>Explore the Collection</span>
           <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 flex-shrink-0" />
@@ -243,7 +243,7 @@ export function ExclusiveCedar({ collections = [] }: ExclusiveCedarProps) {
                           ? `/quotes/new?product=${encodeURIComponent(productSlug)}&productId=${encodeURIComponent(p.id)}`
                           : `/quotes/new?product=${encodeURIComponent(productSlug)}`
                       }
-                      className="inline-flex items-center justify-center py-1.5 px-2.5 rounded-md bg-orange-600 hover:bg-orange-500 text-xs font-medium text-white transition-colors"
+                      className="inline-flex items-center justify-center py-1.5 px-2.5 rounded-md bg-orange-700 hover:bg-orange-800 text-xs font-medium text-white transition-colors"
                     >
                       Enquire
                     </Link>

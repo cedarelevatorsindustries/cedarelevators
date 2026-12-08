@@ -5,19 +5,27 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 
 export const dynamic = 'force-dynamic'
+
+const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const supabase = createServerSupabaseClient()
-    if (!supabase) {
-      throw new Error('Failed to initialize Supabase client')
+    const authCheck = await requirePermission('products.edit')
+    if (!authCheck.authorized) {
+      return NextResponse.json(
+        { success: false, error: authCheck.error },
+        { status: authCheck.status, headers: ADMIN_NO_STORE }
+      )
     }
+
+    const supabase = createAdminClient()
     const body = await request.json()
     const { id } = await params
 
@@ -67,10 +75,15 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const supabase = createServerSupabaseClient()
-    if (!supabase) {
-      throw new Error('Failed to initialize Supabase client')
+    const authCheck = await requirePermission('products.delete')
+    if (!authCheck.authorized) {
+      return NextResponse.json(
+        { success: false, error: authCheck.error },
+        { status: authCheck.status, headers: ADMIN_NO_STORE }
+      )
     }
+
+    const supabase = createAdminClient()
     const { id } = await params
 
     const { error } = await supabase

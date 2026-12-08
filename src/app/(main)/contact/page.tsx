@@ -127,7 +127,7 @@ export default function ContactPage() {
                                         <span>Monday - Saturday:</span>
                                         <span className="font-medium text-gray-900">9:30 AM - 7:00 PM</span>
                                     </div>
-                                    <div className="flex justify-between max-w-xs text-gray-400">
+                                    <div className="flex justify-between max-w-xs text-gray-600">
                                         <span>Sunday:</span>
                                         <span>Closed</span>
                                     </div>

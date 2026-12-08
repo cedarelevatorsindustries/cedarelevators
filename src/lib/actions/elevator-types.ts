@@ -2,6 +2,7 @@
 
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import type {
   ElevatorType,
   ElevatorTypeFilters,
@@ -165,6 +166,11 @@ export async function getElevatorTypeBySlug(slug: string) {
 
 export async function createElevatorType(formData: ElevatorTypeFormData) {
   try {
+    const authCheck = await requirePermission('catalogue.elevator_types')
+    if (!authCheck.authorized) {
+      return { success: false, error: authCheck.error }
+    }
+
     const supabase = createAdminClient()
 
     // Check if slug already exists
@@ -214,6 +220,11 @@ export async function createElevatorType(formData: ElevatorTypeFormData) {
 
 export async function updateElevatorType(id: string, formData: Partial<ElevatorTypeFormData>) {
   try {
+    const authCheck = await requirePermission('catalogue.elevator_types')
+    if (!authCheck.authorized) {
+      return { success: false, error: authCheck.error }
+    }
+
     const supabase = createAdminClient()
 
     // If slug is being updated, check uniqueness
@@ -261,6 +272,11 @@ export async function updateElevatorType(id: string, formData: Partial<ElevatorT
 
 export async function deleteElevatorType(id: string) {
   try {
+    const authCheck = await requirePermission('catalogue.elevator_types')
+    if (!authCheck.authorized) {
+      return { success: false, error: authCheck.error }
+    }
+
     const supabase = createAdminClient()
 
     // Check if there are products associated with this elevator type via junction table
@@ -296,6 +312,11 @@ export async function deleteElevatorType(id: string) {
 
 export async function uploadElevatorTypeImage(file: File) {
   try {
+    const authCheck = await requirePermission('catalogue.elevator_types')
+    if (!authCheck.authorized) {
+      return { url: null, error: authCheck.error, success: false }
+    }
+
     const { uploadToCloudinary } = await import('@/lib/cloudinary/upload')
 
     const result = await uploadToCloudinary(file, 'cedar/elevator-types')

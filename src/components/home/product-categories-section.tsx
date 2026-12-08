@@ -72,7 +72,7 @@ export function ProductCategoriesSection({ categories = [] }: ProductCategoriesS
           </div>
           <Link
             href="/categories"
-            className="type-nav inline-flex items-center gap-1 text-orange-600 hover:text-blue-600 transition-colors"
+            className="type-nav inline-flex items-center gap-1 text-orange-700 hover:text-blue-700 transition-colors"
           >
             <span>All Categories</span>
             <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />

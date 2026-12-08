@@ -13,10 +13,13 @@ import { expireOverdueQuotes } from '@/lib/actions/admin-quotes'
  */
 export async function GET(request: Request) {
     try {
-        // Optional: Basic authentication check
+        const cronSecret = process.env.CRON_SECRET
         const authHeader = request.headers.get('authorization')
-        if (process.env.CRON_SECRET && authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+        if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+            return NextResponse.json(
+                { error: 'Unauthorized' },
+                { status: 401, headers: { 'Cache-Control': 'private, no-store' } }
+            )
         }
 
         console.log('[Cron] Starting daily quote expiry check...')

@@ -1,136 +1,89 @@
 "use server"
 
 import { createAdminClient, createServerSupabaseClient } from "@/lib/supabase/server"
+import { requireAdmin } from "@/lib/auth/require-admin"
+import { resolveAdminAccess } from "@/lib/auth/rbac-server"
 import { isValidSkuFormat } from "@/lib/utils/reference-numbers"
+import { deriveVariantSkuLocal, normalizeManualSku } from "@/lib/utils/sku"
 
-function deriveCategoryCodeLocal(title?: string | null, slug?: string | null): string {
-  const source = `${title || ""} ${slug || ""}`.toLowerCase()
-  if (/door/.test(source)) return "DR"
-  if (/traction|motor|machine/.test(source)) return "TR"
-  if (/control/.test(source)) return "CT"
-  if (/cabin|car/.test(source)) return "CB"
-  if (/safety|governor|buffer/.test(source)) return "SF"
-  if (/sensor|reed/.test(source)) return "SN"
-  if (/indicator|display/.test(source)) return "IN"
-  if (/cable|wire|harness/.test(source)) return "CL"
-  if (/rail|guide/.test(source)) return "GR"
-  if (/brake/.test(source)) return "BK"
-  if (/rope|belt/.test(source)) return "RP"
-  if (/relay|contactor/.test(source)) return "RL"
-  if (/button|cop|lop|panel/.test(source)) return "BT"
-  if (/drive|inverter|vfd/.test(source)) return "DV"
-  if (/hydraulic/.test(source)) return "HY"
-  if (/landing/.test(source)) return "LD"
-  if (/electronic|pcb|board/.test(source)) return "EL"
-  if (/mechanical|hardware|bolt|fastener/.test(source)) return "MC"
-
-  const cleaned = source.toUpperCase().replace(/[^A-Z0-9\s]+/g, " ").trim()
-  const words = cleaned.split(/\s+/).filter(Boolean)
-  let code = ""
-  if (words.length >= 2) {
-    code = words.slice(0, 3).map((w) => w[0]).join("")
-  } else {
-    code = cleaned.replace(/[^A-Z0-9]/g, "").slice(0, 3)
+async function assertProductWritePermission(): Promise<void> {
+  const authCheck = await requireAdmin("staff")
+  if (!authCheck.authorized) {
+    throw new Error(authCheck.error)
   }
-  return code.length >= 2 ? code.slice(0, 4) : "GN"
-}
-
-async function resolveCategoryCodeFromDb(categoryId?: string | null): Promise<string | null> {
-  if (!categoryId) return null
-  try {
-    const supabase = createAdminClient()
-    let cat: { code?: string | null; title?: string | null; slug?: string | null } | null = null
-
-    const primary = await supabase
-      .from("categories")
-      .select("code, title, slug")
-      .eq("id", categoryId)
-      .maybeSingle()
-
-    if (primary.error) {
-      const fallback = await supabase
-        .from("categories")
-        .select("title, slug")
-        .eq("id", categoryId)
-        .maybeSingle()
-      cat = fallback.data
-    } else {
-      cat = primary.data
-    }
-
-    if (!cat) return null
-    if (cat.code && cat.code.trim()) {
-      return cat.code.trim().toUpperCase()
-    }
-
-    // Ask DB function to derive code if available; otherwise derive locally
-    const { data: derived, error: rpcError } = await supabase.rpc("derive_category_code", {
-      p_title: cat.title || "",
-      p_slug: cat.slug || null,
-    })
-    if (!rpcError && derived) {
-      return String(derived)
-    }
-
-    return deriveCategoryCodeLocal(cat.title, cat.slug)
-  } catch {
-    return null
+  const access = await resolveAdminAccess(authCheck.adminUser)
+  if (
+    !access.isSuperAdmin &&
+    !access.permissions.includes("products.create") &&
+    !access.permissions.includes("products.edit")
+  ) {
+    throw new Error("Forbidden: Missing required permission (products.create or products.edit)")
   }
 }
 
-async function generateSkuFallback(categoryCode: string): Promise<string> {
+async function generateSkuFallback(): Promise<string> {
   const supabase = createAdminClient()
-  const normalizedCode = (categoryCode || "GN")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "")
-    .slice(0, 4)
-  const code = normalizedCode.length >= 2 ? normalizedCode : "GN"
-  const prefix = `CED-${code}-`
 
+  let prefix = "JC"
+  let separator = "-"
+  let padding = 3
+
+  try {
+    const { data: cfg } = await supabase
+      .from("reference_configs")
+      .select("prefix, separator, padding")
+      .eq("ref_key", "SKU")
+      .maybeSingle()
+    if (cfg) {
+      prefix = (cfg.prefix || "JC").trim()
+      separator = cfg.separator ?? "-"
+      padding = Math.max(2, Number(cfg.padding) || 3)
+    }
+  } catch {
+    // Use defaults
+  }
+
+  const likePrefix = `${prefix}${separator}`
   const [{ data: prodSkus }, { data: varSkus }] = await Promise.all([
-    supabase.from("products").select("sku").ilike("sku", `${prefix}%`),
-    supabase.from("product_variants").select("sku").ilike("sku", `${prefix}%`),
+    supabase.from("products").select("sku").ilike("sku", `${likePrefix}%`),
+    supabase.from("product_variants").select("sku").ilike("sku", `${likePrefix}%`),
   ])
 
   let maxNum = 0
-  const allSkus = [...(prodSkus || []), ...(varSkus || [])]
-  for (const row of allSkus) {
-    const sku = String(row?.sku || "")
-    const match = sku.match(new RegExp(`^CED-${code}-(\\d+)$`, "i"))
+  const regex = new RegExp(`^${prefix}${separator === "-" ? "-" : separator}(\\d+)$`, "i")
+  for (const row of [...(prodSkus || []), ...(varSkus || [])]) {
+    const match = String(row?.sku || "").match(regex)
     if (match) {
       const num = parseInt(match[1], 10)
-      if (Number.isFinite(num) && num > maxNum) {
-        maxNum = num
-      }
+      if (Number.isFinite(num) && num > maxNum) maxNum = num
     }
   }
 
   let nextNum = maxNum + 1
-  for (let attempt = 0; attempt < 25; attempt++) {
-    const candidate = `${prefix}${String(nextNum).padStart(3, "0")}`
-    const [{ data: existingProd }, { data: existingVar }] = await Promise.all([
-      supabase.from("products").select("id").eq("sku", candidate).maybeSingle(),
-      supabase.from("product_variants").select("id").eq("sku", candidate).maybeSingle(),
-    ])
-    if (!existingProd && !existingVar) {
-      return candidate
-    }
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const numStr =
+      String(nextNum).length >= padding
+        ? String(nextNum)
+        : String(nextNum).padStart(padding, "0")
+    const candidate = `${prefix}${separator}${numStr}`
+    const exists = await checkSKUExists(candidate)
+    if (!exists) return candidate
     nextNum++
   }
 
-  return `${prefix}${Date.now().toString().slice(-4)}`
+  return `${prefix}${separator}${Date.now().toString().slice(-4)}`
 }
 
 /**
- * Generate a unique sequential SKU in format configured in DB (default: CED-[CAT]-[NUMBER])
- * Uses atomic database counter RPC `generate_next_sku`.
+ * Generate a unique sequential SKU using DB-configured format (default: JC-001, JC-002, ...).
+ * Auto-expands naturally at JC-1000+. Concurrency-safe via `generate_next_sku` RPC.
  */
-export async function generateSKU(categoryId?: string | null): Promise<string> {
+export async function generateSKU(_categoryId?: string | null): Promise<string> {
+  await assertProductWritePermission()
   const supabase = createAdminClient()
-  const catCode = (await resolveCategoryCodeFromDb(categoryId)) || "GN"
 
   const { data, error } = await supabase.rpc("generate_next_sku", {
-    p_category_code: catCode,
+    p_category_code: null,
   })
 
   if (!error && data) {
@@ -144,7 +97,7 @@ export async function generateSKU(categoryId?: string | null): Promise<string> {
 
   if (isMissingRpc) {
     console.warn("[SKUGenerator] generate_next_sku RPC unavailable, using fallback:", errMsg)
-    return generateSkuFallback(catCode)
+    return generateSkuFallback()
   }
 
   console.error("[SKUGenerator] RPC error:", error)
@@ -152,41 +105,69 @@ export async function generateSKU(categoryId?: string | null): Promise<string> {
 }
 
 /**
- * Generate a unique SKU for a variant belonging to a product,
- * resolving the product's primary category from the database.
+ * Derive a unique option-based variant SKU from the parent product SKU (e.g. JC-001-NC, JC-014-24V).
  */
-export async function generateSKUForProductId(productId: string): Promise<string> {
+export async function generateVariantSKU(
+  parentSku: string,
+  variantLabel?: string | null,
+  fallbackIndex = 1
+): Promise<string> {
+  await assertProductWritePermission()
   const supabase = createAdminClient()
 
-  let categoryId: string | null = null
+  const { data, error } = await supabase.rpc("derive_variant_sku", {
+    p_parent_sku: parentSku,
+    p_variant_label: variantLabel || null,
+    p_fallback_index: fallbackIndex,
+  })
+
+  if (!error && data) {
+    return String(data)
+  }
+
+  // Local fallback with uniqueness loop
+  const base = deriveVariantSkuLocal(parentSku, variantLabel, fallbackIndex)
+  let candidate = base
+  let suffix = 2
+  while (await checkSKUExists(candidate)) {
+    candidate = `${base}-${suffix}`
+    suffix++
+  }
+  return candidate
+}
+
+/**
+ * Generate a unique variant SKU for a product ID (resolves parent product SKU first).
+ */
+export async function generateSKUForProductId(
+  productId: string,
+  variantLabel?: string | null,
+  fallbackIndex = 1
+): Promise<string> {
+  await assertProductWritePermission()
+  const supabase = createAdminClient()
+
   const { data: prod } = await supabase
     .from("products")
-    .select("category_id")
+    .select("sku")
     .eq("id", productId)
     .maybeSingle()
 
-  if (prod?.category_id) {
-    categoryId = prod.category_id
-  } else {
-    const { data: catLink } = await supabase
-      .from("product_categories")
-      .select("category_id")
-      .eq("product_id", productId)
-      .limit(1)
-      .maybeSingle()
-    categoryId = catLink?.category_id || null
+  if (prod?.sku && prod.sku.trim()) {
+    return generateVariantSKU(prod.sku, variantLabel, fallbackIndex)
   }
 
-  return generateSKU(categoryId)
+  return generateSKU()
 }
 
 /**
  * Generate multiple unique SKUs at once
  */
-export async function generateSKUs(count: number, categoryId?: string | null): Promise<string[]> {
+export async function generateSKUs(count: number, _categoryId?: string | null): Promise<string[]> {
+  await assertProductWritePermission()
   const skus: string[] = []
   for (let i = 0; i < count; i++) {
-    skus.push(await generateSKU(categoryId))
+    skus.push(await generateSKU())
   }
   return skus
 }
@@ -195,29 +176,38 @@ export async function generateSKUs(count: number, categoryId?: string | null): P
  * Validate SKU format
  */
 export async function isValidSKU(sku: string): Promise<boolean> {
-  return isValidSkuFormat(sku)
+  return Boolean(normalizeManualSku(sku)) || isValidSkuFormat(sku)
 }
 
 /**
- * Check if SKU already exists in database
+ * Check if SKU already exists in products or product_variants (case-insensitive).
+ * Optionally excludes a specific productId or variantId (for edit flows).
  */
-export async function checkSKUExists(sku: string): Promise<boolean> {
-  const supabase = createServerSupabaseClient()
+export async function checkSKUExists(
+  sku: string,
+  excludeProductId?: string | null,
+  excludeVariantId?: string | null
+): Promise<boolean> {
+  await assertProductWritePermission()
+  const normalized = normalizeManualSku(sku)
+  if (!normalized) return false
+
+  const supabase = createAdminClient() || createServerSupabaseClient()
   if (!supabase) {
     throw new Error("Failed to create Supabase client")
   }
 
-  const { data: product } = await supabase
-    .from("products")
-    .select("id")
-    .eq("sku", sku)
-    .maybeSingle()
+  let prodQuery = supabase.from("products").select("id").ilike("sku", normalized)
+  if (excludeProductId) {
+    prodQuery = prodQuery.neq("id", excludeProductId)
+  }
+  const { data: product } = await prodQuery.limit(1).maybeSingle()
+  if (product) return true
 
-  const { data: variant } = await supabase
-    .from("product_variants")
-    .select("id")
-    .eq("sku", sku)
-    .maybeSingle()
-
-  return !!(product || variant)
+  let varQuery = supabase.from("product_variants").select("id").ilike("sku", normalized)
+  if (excludeVariantId) {
+    varQuery = varQuery.neq("id", excludeVariantId)
+  }
+  const { data: variant } = await varQuery.limit(1).maybeSingle()
+  return Boolean(variant)
 }

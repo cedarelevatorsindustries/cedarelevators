@@ -1,6 +1,7 @@
 'use server'
 
 import { createServerSupabaseClient, createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import { revalidatePath } from 'next/cache'
 
 // ============================================================================
@@ -97,6 +98,11 @@ export async function upsertPolicyAction(
     data: { title: string; content: PolicySection[]; last_updated: string }
 ): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.policies')
+        if (!authCheck.authorized) {
+            return { error: authCheck.error }
+        }
+
         const supabase = createAdminClient()
 
         const { error } = await supabase
@@ -140,6 +146,11 @@ export async function updatePolicyStatusAction(
     status: PolicyStatus
 ): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.policies')
+        if (!authCheck.authorized) {
+            return { error: authCheck.error }
+        }
+
         const supabase = createAdminClient()
 
         const { error } = await supabase

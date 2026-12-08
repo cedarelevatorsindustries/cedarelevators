@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import { cookies } from 'next/headers'
 import { createAdminClient } from '@/lib/supabase/server'
 import { getSiteUrl } from '@/lib/config/urls'
+import { getGuestQuoteSecret } from '@/lib/auth/guest-quote-secret'
 
 export const GUEST_HISTORY_COOKIE = 'cedar_guest_quote_session'
 const QUOTE_ACCESS_TOKEN_TTL_DAYS = 90
@@ -10,11 +11,7 @@ const OTP_MAX_ATTEMPTS = 5
 const GUEST_SESSION_TTL_HOURS = 24
 
 function getServerPepper(): string {
-  return (
-    process.env.GUEST_QUOTE_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    'cedar-dev-quote-pepper-do-not-use-in-prod'
-  )
+  return getGuestQuoteSecret()
 }
 
 export function getAppBaseUrl(): string {

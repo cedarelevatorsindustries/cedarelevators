@@ -26,10 +26,10 @@ function getSectionMeta(pathname: string): { title: string; description: string 
       description: "Configure transactional email identity and quotation alert preferences.",
     }
   }
-  if (pathname === "/admin/settings/profile") {
+  if (pathname === "/admin/settings/profile" || pathname === "/admin/settings/security") {
     return {
-      title: "My Account",
-      description: "Manage your personal administrator profile and account password.",
+      title: "Accounts",
+      description: "Manage your profile, password, and 2-step verification.",
     }
   }
   return {

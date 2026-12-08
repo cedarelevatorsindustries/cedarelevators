@@ -3,14 +3,14 @@
  * Tracks all admin actions for audit trail
  */
 
-import { createServerSupabase } from '@/lib/supabase/server'
+import { createServerSupabase, createAdminClient } from '@/lib/supabase/server'
 
 export interface ActivityLog {
   id?: string
   admin_id: string
   admin_email: string
   action: string
-  resource_type: 'product' | 'category' | 'order' | 'customer' | 'setting' | 'user'
+  resource_type: 'product' | 'category' | 'order' | 'customer' | 'setting' | 'user' | 'security'
   resource_id?: string
   details?: any
   ip_address?: string
@@ -53,6 +53,48 @@ export async function logActivity(
   } catch (error: any) {
     console.error('Activity logging error:', error)
     return { success: false, error: error.message }
+  }
+}
+
+/**
+ * Server-side security audit logger using service-role client.
+ * Reuses the existing public.admin_activity_logs table so pre-auth,
+ * MFA, OTP, policy, and recovery events are always reliably persisted.
+ *
+ * SECURITY: Never pass passwords, OTP values, TOTP secrets, API keys,
+ * or session tokens in `details`.
+ */
+export async function logSecurityEvent(params: {
+  admin_id: string
+  admin_email: string
+  action: string
+  resource_id?: string
+  details?: Record<string, unknown>
+  ip_address?: string
+  user_agent?: string
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const supabaseAdmin = createAdminClient()
+    const { error } = await supabaseAdmin.from('admin_activity_logs').insert({
+      admin_id: params.admin_id,
+      admin_email: params.admin_email,
+      action: params.action,
+      resource_type: 'security',
+      resource_id: params.resource_id || params.admin_id,
+      details: params.details || {},
+      ip_address: params.ip_address || null,
+      user_agent: params.user_agent || null,
+    })
+
+    if (error) {
+      console.error('[logSecurityEvent] Failed to persist security event:', error.message)
+      return { success: false, error: error.message }
+    }
+
+    return { success: true }
+  } catch (error: any) {
+    console.error('[logSecurityEvent] Exception:', error?.message)
+    return { success: false, error: error?.message || 'Audit log error' }
   }
 }
 

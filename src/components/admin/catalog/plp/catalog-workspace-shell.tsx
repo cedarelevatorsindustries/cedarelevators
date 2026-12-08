@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useMemo } from 'react'
+import React from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { motion } from 'framer-motion'
 import {
   Building2,
   FolderTree,
@@ -14,7 +14,6 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import Dock, { type DockItemData } from '@/components/admin/settings/dock'
 import { cn } from '@/lib/utils'
 
 export type CatalogTabId = 'categories' | 'applications' | 'elevator-types' | 'collections'
@@ -88,34 +87,16 @@ export function CatalogWorkspaceShell({
   primaryAction,
   children,
 }: CatalogWorkspaceShellProps) {
-  const router = useRouter()
   const currentTab = CATALOG_TABS.find((t) => t.id === activeTab) || CATALOG_TABS[0]
 
-  const dockItems: DockItemData[] = useMemo(
-    () =>
-      CATALOG_TABS.map((tab) => {
-        const Icon = tab.icon
-        const isActive = tab.id === activeTab
-        return {
-          icon: (
-            <Icon
-              className={`w-[1em] h-[1em] ${isActive ? 'text-[#E85A24]' : 'text-[#3F3F46]'}`}
-            />
-          ),
-          label: tab.label,
-          active: isActive,
-          onClick: () => {
-            if (tab.id !== activeTab) {
-              router.push(tab.href)
-            }
-          },
-        }
-      }),
-    [activeTab, router]
-  )
-
   return (
-    <div className="space-y-5 pb-24 lg:pb-28">
+    <motion.div
+      key={activeTab}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-5 pb-24 lg:pb-28"
+    >
       {/* Page Header (Matches Products & Quotes page hierarchy) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -198,30 +179,6 @@ export function CatalogWorkspaceShell({
 
       {/* Active Tab Workspace Content */}
       <div className="space-y-5">{children}</div>
-
-      {/* Desktop Floating Catalog Dock (Mobile uses AdminMobileCatalogueTabs + AdminMobileDock) */}
-      <div
-        aria-label="Catalog sections dock"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 hidden h-24 lg:block"
-      >
-        <Dock
-          items={dockItems}
-          position="bottom"
-          theme="light"
-          baseItemSize={48}
-          magnification={62}
-          distance={120}
-          panelHeight={64}
-          gap={12}
-          roundness={0.55}
-          accentColor="#E85A24"
-          badgeColor="#E85A24"
-          showLabels={true}
-          showIndicators={true}
-          showBadges={false}
-          className="pointer-events-auto"
-        />
-      </div>
-    </div>
+    </motion.div>
   )
 }

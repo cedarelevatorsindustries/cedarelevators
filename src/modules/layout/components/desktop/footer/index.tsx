@@ -137,7 +137,7 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
                 </Link>
               </li>
               <li>
-                <Link href="/quotes/new" className="text-orange-600 hover:text-orange-700 font-medium transition-colors">
+                <Link href="/quotes/new" className="text-orange-700 hover:text-orange-800 font-medium transition-colors">
                   Request a Quote
                 </Link>
               </li>
@@ -235,7 +235,7 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
                   href="https://mergex.in"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-600 hover:text-blue-800 transition-colors font-medium"
+                  className="text-blue-700 underline underline-offset-2 hover:text-blue-900 transition-colors font-medium"
                 >
                   Mergex
                 </a>

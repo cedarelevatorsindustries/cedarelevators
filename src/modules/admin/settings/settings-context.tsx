@@ -1,16 +1,7 @@
 "use client"
 
 import React, { createContext, useContext, useState, useCallback, useRef } from "react"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ActionBar } from "@/components/matos-ui/action-bar"
 
 interface SettingsContextType {
   registerSaveHandler: (handler: () => Promise<void>) => void
@@ -90,27 +81,19 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
 
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Unsaved changes</AlertDialogTitle>
-            <AlertDialogDescription>
-              You have unsaved changes in this section. If you leave now, your changes will be lost.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={handleCancelLeave}>
-              Stay on Page
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDiscardAndLeave}
-              className="bg-[#D84B45] hover:bg-[#B83B35] text-white"
-            >
-              Discard Changes
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ActionBar
+        open={confirmOpen}
+        tone="destructive"
+        placement="bottomCenter"
+        title="Discard unsaved changes?"
+        description="You have unsaved changes in this section. Leaving now will discard them."
+        cancelLabel="Stay on Page"
+        confirmLabel="Discard Changes"
+        actions={{
+          onConfirm: handleDiscardAndLeave,
+          onCancel: handleCancelLeave,
+        }}
+      />
     </SettingsContext.Provider>
   )
 }

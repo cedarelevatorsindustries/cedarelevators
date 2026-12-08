@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@clerk/nextjs/server'
-import { hasRole } from '@/lib/auth/admin-roles'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import { getProductsForElevatorType } from '@/lib/actions/elevator-types'
+
+const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
 
 /**
  * GET /api/admin/elevator-types/[id]/products - Get all products assigned to this elevator type
@@ -11,15 +12,12 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { userId } = await auth()
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    // Check admin role
-    const isAuthorized = await hasRole('staff')
-    if (!isAuthorized) {
-      return NextResponse.json({ error: 'Forbidden - Admin access required' }, { status: 403 })
+    const authCheck = await requirePermission('products.view')
+    if (!authCheck.authorized) {
+      return NextResponse.json(
+        { error: authCheck.error },
+        { status: authCheck.status, headers: ADMIN_NO_STORE }
+      )
     }
 
     const { id } = await params

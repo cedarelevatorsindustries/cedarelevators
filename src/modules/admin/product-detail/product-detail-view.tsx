@@ -62,6 +62,7 @@ import { VariantDrawer } from "./variant-drawer"
 import { ClassificationDrawer, type ClassificationUpdateResult } from "./classification-drawer"
 import { InventoryDrawer } from "./inventory-drawer"
 import { cn } from "@/lib/utils"
+import { CopyableSku } from "@/components/common/copyable-sku"
 
 interface NormalizedImage {
   url: string
@@ -483,9 +484,7 @@ export function ProductDetailView({
 
               {product.sku && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-[#77736D]">
-                  <span>
-                    SKU: <span className="font-mono text-[#171717]">{product.sku}</span>
-                  </span>
+                  <CopyableSku sku={product.sku} label="SKU:" size="xs" className="text-[#171717]" />
                 </div>
               )}
             </div>
@@ -631,9 +630,9 @@ export function ProductDetailView({
                   <span className="block text-[11px] font-medium uppercase tracking-wider text-[#77736D]">
                     SKU
                   </span>
-                  <p className="text-sm font-mono text-[#171717] mt-0.5">
-                    {product.sku || "Not assigned"}
-                  </p>
+                  <div className="mt-0.5 text-[#171717]">
+                    <CopyableSku sku={product.sku} size="sm" fallback="Not assigned" />
+                  </div>
                 </div>
 
                 <div>
@@ -838,8 +837,8 @@ export function ProductDetailView({
                             <TableCell className="text-xs font-medium text-[#171717]">
                               {variant.name || "Default Variant"}
                             </TableCell>
-                            <TableCell className="font-mono text-xs text-[#77736D]">
-                              {variant.sku || "—"}
+                            <TableCell className="text-[#77736D]">
+                              <CopyableSku sku={variant.sku} size="xs" />
                             </TableCell>
                             <TableCell className="text-right text-xs font-semibold text-[#171717] tabular-nums">
                               {formatINRValue(variant.price)}
@@ -901,9 +900,9 @@ export function ProductDetailView({
                               <p className="text-sm font-medium text-[#171717] truncate">
                                 {variant.name || "Default Variant"}
                               </p>
-                              <p className="text-xs font-mono text-[#77736D] mt-0.5">
-                                {variant.sku || "NO SKU"}
-                              </p>
+                              <div className="text-[#77736D] mt-0.5">
+                                <CopyableSku sku={variant.sku} size="xs" fallback="NO SKU" />
+                              </div>
                             </div>
                           </div>
                           <span className="text-sm font-semibold text-[#171717] tabular-nums shrink-0">

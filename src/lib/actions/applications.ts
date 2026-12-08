@@ -1,7 +1,8 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
-import { createClerkSupabaseClient, createAdminClient } from "@/lib/supabase/server"
+import { createServerSupabaseClient, createAdminClient } from "@/lib/supabase/server"
+import { requirePermission } from "@/lib/auth/rbac-server"
 import type {
   Application,
   ApplicationWithStats,
@@ -10,15 +11,13 @@ import type {
   ApplicationStats
 } from "@/lib/types/applications"
 
-// Helper to ensure supabase client is not null
-async function ensureSupabase() {
-  try {
-    const client = await createClerkSupabaseClient()
-    if (client) return client
-  } catch {
-    // fallback to admin client
+// Helper for public/read-only catalogue queries (never falls back to service-role client)
+function ensurePublicSupabase() {
+  const client = createServerSupabaseClient()
+  if (!client) {
+    throw new Error('Failed to initialize Supabase client')
   }
-  return createAdminClient()
+  return client
 }
 
 // =============================================
@@ -27,7 +26,7 @@ async function ensureSupabase() {
 
 export async function getApplications(filters?: ApplicationFilters) {
   try {
-    const supabase = await ensureSupabase()
+    const supabase = ensurePublicSupabase()
 
     // Calculate pagination
     const page = filters?.page || 1
@@ -156,7 +155,7 @@ export async function getApplications(filters?: ApplicationFilters) {
 
 export async function getApplicationById(id: string) {
   try {
-    const supabase = await ensureSupabase()
+    const supabase = ensurePublicSupabase()
 
     const { data, error } = await supabase
       .from('applications')
@@ -208,6 +207,11 @@ export async function getApplicationById(id: string) {
 
 export async function createApplication(formData: ApplicationFormData) {
   try {
+    const authCheck = await requirePermission('catalogue.applications')
+    if (!authCheck.authorized) {
+      return { application: null, error: authCheck.error, success: false }
+    }
+
     const supabase = createAdminClient()
 
     const { data, error } = await supabase
@@ -254,6 +258,11 @@ export async function createApplication(formData: ApplicationFormData) {
 
 export async function updateApplication(id: string, formData: Partial<ApplicationFormData>) {
   try {
+    const authCheck = await requirePermission('catalogue.applications')
+    if (!authCheck.authorized) {
+      return { application: null, error: authCheck.error, success: false }
+    }
+
     const supabase = createAdminClient()
 
     // Map Partial<ApplicationFormData> to DB columns
@@ -326,6 +335,11 @@ export async function updateApplication(id: string, formData: Partial<Applicatio
 
 export async function deleteApplication(id: string) {
   try {
+    const authCheck = await requirePermission('catalogue.applications')
+    if (!authCheck.authorized) {
+      return { success: false, error: authCheck.error }
+    }
+
     const supabase = createAdminClient()
 
     // Check if application has categories via junction table
@@ -364,7 +378,7 @@ export async function deleteApplication(id: string) {
 
 export async function getApplicationStats(): Promise<ApplicationStats> {
   try {
-    const supabase = await ensureSupabase()
+    const supabase = ensurePublicSupabase()
 
     // Total applications
     const { count: total } = await supabase
@@ -436,6 +450,11 @@ export async function getApplicationStats(): Promise<ApplicationStats> {
 
 export async function uploadApplicationImage(file: File) {
   try {
+    const authCheck = await requirePermission('catalogue.applications')
+    if (!authCheck.authorized) {
+      return { url: null, error: authCheck.error, success: false }
+    }
+
     const { uploadToCloudinary } = await import('@/lib/cloudinary/upload')
 
     const result = await uploadToCloudinary(file, 'cedar/applications')

@@ -4,6 +4,38 @@ import { getAdminInviteUrl } from '@/lib/config/urls'
 import { getAdminProfile, type AdminProfile, type AdminSettings, type AdminRole } from './admin-auth-client'
 import crypto from 'crypto'
 import { sendAdminInviteEmail } from './services/email'
+import { revokeAllEmailOtpSessionsForUser } from '@/lib/auth/admin-email-otp'
+
+/**
+ * Generate a clean, unique username derived from an admin email address.
+ */
+async function generateUniqueAdminUsername(
+    supabaseAdmin: ReturnType<typeof createClient>,
+    email: string
+): Promise<string> {
+    let base = (email.split('@')[0] || 'admin')
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]/g, '')
+    if (base.length < 3) base = `admin_${crypto.randomBytes(2).toString('hex')}`
+    if (!/^[a-z0-9]/.test(base)) base = `a${base}`
+    base = base.slice(0, 56)
+
+    let candidate = base
+    let suffix = 1
+    while (suffix <= 50) {
+        const { data, error } = await supabaseAdmin
+            .from('admin_profiles')
+            .select('id')
+            .ilike('username', candidate)
+            .maybeSingle()
+
+        // If username column isn't migrated yet or no collision found, return candidate
+        if (error || !data) return candidate
+        suffix += 1
+        candidate = `${base.slice(0, 56)}_${suffix}`
+    }
+    return `${base.slice(0, 50)}_${crypto.randomBytes(3).toString('hex')}`
+}
 
 /**
  * Check if admin setup is completed (server-only)
@@ -96,16 +128,34 @@ export async function createAdminUser(
             return { success: false, error: authError?.message || 'Failed to create user' }
         }
 
-        // Create admin profile
-        const { error: profileError } = await supabaseAdmin
+        // Create admin profile with auto-generated unique username
+        const generatedUsername = await generateUniqueAdminUsername(supabaseAdmin as any, email)
+        let profileError: any = null
+        const insertWithUsername = await supabaseAdmin
             .from('admin_profiles')
             .insert({
                 user_id: authData.user.id,
+                username: generatedUsername,
                 role,
                 is_active: role === 'super_admin' ? true : false, // Super admin is active immediately, others require approval
                 approved_by: role === 'super_admin' ? authData.user.id : createdBy,
                 approved_at: role === 'super_admin' ? new Date().toISOString() : null
             })
+
+        if (insertWithUsername.error && insertWithUsername.error.message?.includes('username')) {
+            const fallbackInsert = await supabaseAdmin
+                .from('admin_profiles')
+                .insert({
+                    user_id: authData.user.id,
+                    role,
+                    is_active: role === 'super_admin' ? true : false,
+                    approved_by: role === 'super_admin' ? authData.user.id : createdBy,
+                    approved_at: role === 'super_admin' ? new Date().toISOString() : null
+                })
+            profileError = fallbackInsert.error
+        } else {
+            profileError = insertWithUsername.error
+        }
 
         if (profileError) {
             console.error('Error creating admin profile:', profileError)
@@ -219,6 +269,9 @@ export async function revokeAdminAccess(userId: string): Promise<{ success: bool
             console.error('Error revoking admin access:', error)
             return { success: false, error: error.message }
         }
+
+        // Revoke all active Email OTP verification sessions for the deactivated admin
+        await revokeAllEmailOtpSessionsForUser(userId)
 
         // Best-effort session/refresh-token revocation
         try {
@@ -906,10 +959,15 @@ export async function acceptInvite(token: string, password: string, name: string
     }
 
     // 4. Create Admin Profile (activated only upon successful invitation acceptance)
-    const { data: createdProfile, error: profileError } = await supabaseAdmin
+    const generatedUsername = await generateUniqueAdminUsername(supabaseAdmin as any, cleanEmail)
+    let createdProfile: any = null
+    let profileError: any = null
+
+    const profileInsertWithUsername = await supabaseAdmin
         .from('admin_profiles')
         .insert({
             user_id: userId,
+            username: generatedUsername,
             role: claimedInvite.role,
             display_name: cleanName,
             is_active: true,
@@ -919,6 +977,27 @@ export async function acceptInvite(token: string, password: string, name: string
         })
         .select('id')
         .single()
+
+    if (profileInsertWithUsername.error && profileInsertWithUsername.error.message?.includes('username')) {
+        const fallbackProfileInsert = await supabaseAdmin
+            .from('admin_profiles')
+            .insert({
+                user_id: userId,
+                role: claimedInvite.role,
+                display_name: cleanName,
+                is_active: true,
+                approved_by: claimedInvite.invited_by || null,
+                approved_at: usedTimestamp,
+                created_at: usedTimestamp
+            })
+            .select('id')
+            .single()
+        createdProfile = fallbackProfileInsert.data
+        profileError = fallbackProfileInsert.error
+    } else {
+        createdProfile = profileInsertWithUsername.data
+        profileError = profileInsertWithUsername.error
+    }
 
     if (profileError) {
         console.error('Failed to create admin profile:', profileError)

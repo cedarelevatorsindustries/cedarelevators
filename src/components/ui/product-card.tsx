@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation"
 import { usePriceVisibility } from "@/lib/hooks/use-price-visibility"
 import { isStorefrontPriceVisible } from "@/lib/utils/price-visibility"
 import { getOptimizedImageUrl } from "@/lib/media/image-url"
+import { CopyableSku } from "@/components/common/copyable-sku"
 
 interface ProductCardProps {
   product: Product
@@ -228,6 +229,12 @@ export default function ProductCard({
               </p>
             )}
           </Link>
+
+          {(product as any).sku && (
+            <div>
+              <CopyableSku sku={(product as any).sku} size="xs" pill />
+            </div>
+          )}
 
           {/* Price Section - With MRP and Discount */}
           {showPrices && formattedPrice ? (
@@ -449,6 +456,12 @@ export default function ProductCard({
             </p>
           )}
         </Link>
+
+        {(product as any).sku && (
+          <div>
+            <CopyableSku sku={(product as any).sku} label="SKU:" size="xs" pill />
+          </div>
+        )}
 
         {/* Price Section */}
         {showPrices && formattedPrice ? (

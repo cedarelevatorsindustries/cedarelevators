@@ -4,8 +4,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@clerk/nextjs/server'
-import { createServerSupabase } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import {
   parseCSV,
   parseExcel,
@@ -17,14 +17,17 @@ import {
 } from '@/lib/admin/bulk-import'
 import { invalidateCache, INVALIDATION_PATTERNS } from '@/lib/middleware/cache'
 
+const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
+
 export async function POST(request: NextRequest) {
   try {
-    const { userId } = await auth()
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const authCheck = await requirePermission('products.create')
+    if (!authCheck.authorized) {
+      return NextResponse.json(
+        { error: authCheck.error },
+        { status: authCheck.status, headers: ADMIN_NO_STORE }
+      )
     }
-
-    // TODO: Check if user is admin
 
     const formData = await request.formData()
     const file = formData.get('file') as File
@@ -73,7 +76,7 @@ export async function POST(request: NextRequest) {
     })
 
     // Insert valid rows into database
-    const supabase = await createServerSupabase()
+    const supabase = createAdminClient()
     const insertErrors: ImportError[] = []
     let successCount = 0
 

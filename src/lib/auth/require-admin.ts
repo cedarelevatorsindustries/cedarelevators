@@ -1,4 +1,9 @@
 import { createServerSupabase, createAdminClient } from '@/lib/supabase/server'
+import {
+  extractSupabaseSessionId,
+  maskEmailAddress,
+  verifyActiveEmailOtpSession,
+} from '@/lib/auth/admin-email-otp'
 import type { AdminRole } from '@/types/b2b/quote'
 
 export type { AdminRole }
@@ -20,132 +25,245 @@ export function hasRolePermission(userRole: AdminRole, requiredRole: AdminRole):
   return (ROLE_HIERARCHY[userRole] ?? 0) >= (ROLE_HIERARCHY[requiredRole] ?? 0)
 }
 
+export type AdminAuthStage =
+  | 'authenticated'
+  | 'unauthenticated'
+  | 'unauthorized'
+  | 'inactive'
+  | 'email_otp'
+  | 'totp_verify'
+
 export interface AdminUserRecord {
-  id: string              // Profile UUID (admin_profiles.id)
-  user_id: string         // Supabase Auth UUID (auth.users.id)
-  email: string           // Verified email from auth.users
-  full_name: string | null// display_name
+  id: string                  // Profile UUID (admin_profiles.id)
+  user_id: string             // Supabase Auth UUID (auth.users.id)
+  username: string | null     // Unique admin username
+  email: string               // Verified email from auth.users
+  full_name: string | null    // display_name
   display_name: string | null
-  name?: string | null    // Compatibility alias for full_name / display_name
-  clerk_user_id?: string  // Legacy compatibility alias mapping to Supabase user_id
+  name?: string | null        // Compatibility alias for full_name / display_name
+  clerk_user_id?: string      // Legacy compatibility alias mapping to Supabase user_id
   role: AdminRole
   is_active: boolean
   avatar_url?: string | null
+  aal?: 'aal1' | 'aal2' | null
+  supabase_session_id?: string | null
 }
 
 export type RequireAdminResult =
-  | { authorized: true; adminUser: AdminUserRecord }
-  | { authorized: false; error: string; status: number }
+  | { authorized: true; adminUser: AdminUserRecord; authStage: 'authenticated' }
+  | {
+      authorized: false
+      error: string
+      status: number
+      authStage: Exclude<AdminAuthStage, 'authenticated'>
+      maskedEmail?: string
+    }
+
+export type AdminVerificationRequirement = 'password_only' | 'email_otp_verified' | 'full'
 
 /**
  * Validates that the current request is from an authenticated Supabase Auth administrator
- * who possesses an active record in public.admin_profiles matching their Supabase Auth UUID.
+ * who possesses an active record in public.admin_profiles and satisfies the required
+ * authentication flow:
  *
- * Enforces role hierarchy: staff (1) < manager (2) < admin (3) < super_admin (4).
- * 
- * Rejects unauthenticated requests with 401 Unauthorized.
- * Rejects non-admin or inactive users with 403 Forbidden.
- * Rejects users with insufficient role privileges with 403 Forbidden.
+ *   Layer 1: Valid Supabase Auth session + active admin_profiles record + RBAC role check
+ *   Layer 2: Server-side Resend Email OTP verified & bound to the current session
+ *   Layer 3: Supabase native TOTP MFA (AAL2) — enforced whenever the admin has TOTP enabled
+ *
+ * TOTP setup/enrollment is performed inside Admin Settings -> Security & Authentication.
  */
-export async function requireAdmin(minRole: AdminRole = 'staff'): Promise<RequireAdminResult> {
+export async function requireAdminStage(
+  requirement: AdminVerificationRequirement,
+  minRole: AdminRole = 'staff'
+): Promise<RequireAdminResult> {
   try {
-    // 1. Retrieve current Supabase Auth session server-side
+    // ------------------------------------------------------------------
+    // Layer 1: Valid Supabase Auth session + active admin_profiles + RBAC
+    // ------------------------------------------------------------------
     const supabase = await createServerSupabase()
-    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser()
 
     if (authError || !user) {
       return {
         authorized: false,
         error: 'Unauthorized: Authentication required',
-        status: 401
+        status: 401,
+        authStage: 'unauthenticated',
       }
     }
 
-    // 2. Query admin_profiles exclusively by the authenticated user's Supabase UUID
-    // Attempt with the authenticated SSR client first
-    let profile = null
+    // Fetch admin profile by cryptographically verified user.id
+    let profile: any = null
+    const adminClient = createAdminClient()
+
     const { data: userProfile, error: profileError } = await supabase
       .from('admin_profiles')
-      .select('id, user_id, role, is_active, display_name, avatar_url')
+      .select('id, user_id, username, role, is_active, display_name, avatar_url')
       .eq('user_id', user.id)
       .maybeSingle()
 
     if (profileError) {
-      // In case of RLS recursion or permission issue on admin_profiles table,
-      // fallback to reading profile via service-role for the already cryptographically verified user.id
-      console.warn('[requireAdmin] RLS error on admin_profiles, querying via admin client:', profileError.message)
-      const adminClient = createAdminClient()
+      // Fallback to service role for the verified user.id (also handles pre-migration missing column safely)
       const { data: serviceProfile, error: serviceError } = await adminClient
         .from('admin_profiles')
-        .select('id, user_id, role, is_active, display_name, avatar_url')
+        .select('id, user_id, username, role, is_active, display_name, avatar_url')
         .eq('user_id', user.id)
         .maybeSingle()
 
       if (serviceError) {
-        console.error('[requireAdmin] Database error querying admin profile:', serviceError)
-        return {
-          authorized: false,
-          error: 'Internal authorization error',
-          status: 500
+        // Fallback if username column not yet migrated
+        const { data: legacyProfile, error: legacyError } = await adminClient
+          .from('admin_profiles')
+          .select('id, user_id, role, is_active, display_name, avatar_url')
+          .eq('user_id', user.id)
+          .maybeSingle()
+
+        if (legacyError) {
+          console.error('[requireAdmin] Database error querying admin profile:', legacyError)
+          return {
+            authorized: false,
+            error: 'Internal authorization error',
+            status: 500,
+            authStage: 'unauthorized',
+          }
         }
+        profile = legacyProfile
+      } else {
+        profile = serviceProfile
       }
-      profile = serviceProfile
     } else {
       profile = userProfile
     }
 
-    // 3. User has no admin profile record
     if (!profile) {
       return {
         authorized: false,
         error: 'Forbidden: Admin privileges required',
-        status: 403
+        status: 403,
+        authStage: 'unauthorized',
       }
     }
 
-    // 4. Verify admin account is active
     if (!profile.is_active) {
       return {
         authorized: false,
         error: 'Forbidden: Administrator account is inactive',
-        status: 403
+        status: 403,
+        authStage: 'inactive',
       }
     }
 
-    // 5. Verify role hierarchy against the required minimum role
     const userRole = profile.role as AdminRole
     if (!hasRolePermission(userRole, minRole)) {
       return {
         authorized: false,
         error: 'Forbidden: Insufficient administrator privileges',
-        status: 403
+        status: 403,
+        authStage: 'unauthorized',
       }
     }
 
-    // 6. Return verified, strongly-typed admin record
+    // Extract session_id from active Supabase session JWT for Step 3 binding
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+    const supabaseSessionId = extractSupabaseSessionId(session?.access_token)
+
+    // Check AAL & MFA factors
+    const [aalRes, factorsRes] = await Promise.all([
+      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+      supabase.auth.mfa.listFactors(),
+    ])
+
+    const currentLevel = (aalRes.data?.currentLevel as 'aal1' | 'aal2' | null) ?? null
+    const verifiedTotpFactors = (factorsRes.data?.totp || []).filter(
+      (f) => f.status === 'verified'
+    )
+
+    const adminUser: AdminUserRecord = {
+      id: profile.id,
+      user_id: profile.user_id,
+      username: profile.username ?? null,
+      email: user.email || '',
+      full_name: profile.display_name || null,
+      display_name: profile.display_name || null,
+      name: profile.display_name || null,
+      clerk_user_id: profile.user_id,
+      role: userRole,
+      is_active: profile.is_active,
+      avatar_url: profile.avatar_url || null,
+      aal: currentLevel,
+      supabase_session_id: supabaseSessionId,
+    }
+
+    if (requirement === 'password_only') {
+      return {
+        authorized: true,
+        adminUser,
+        authStage: 'authenticated',
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Layer 2: Server-Side Resend Email OTP Session Verification
+    // ------------------------------------------------------------------
+    const emailOtpCheck = await verifyActiveEmailOtpSession(user.id, supabaseSessionId)
+    if (!emailOtpCheck.verified) {
+      return {
+        authorized: false,
+        error: 'Email verification required: Please enter the 6-digit code sent to your email.',
+        status: 403,
+        authStage: 'email_otp',
+        maskedEmail: maskEmailAddress(user.email || ''),
+      }
+    }
+
+    if (requirement === 'email_otp_verified') {
+      return {
+        authorized: true,
+        adminUser,
+        authStage: 'authenticated',
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // Layer 3: Supabase Native TOTP MFA Enforcement (ONLY when enabled)
+    // ------------------------------------------------------------------
+    if (verifiedTotpFactors.length > 0 && currentLevel !== 'aal2') {
+      return {
+        authorized: false,
+        error: '2-Step Verification required: Please enter the code from your authenticator app.',
+        status: 403,
+        authStage: 'totp_verify',
+        maskedEmail: maskEmailAddress(user.email || ''),
+      }
+    }
+
     return {
       authorized: true,
-      adminUser: {
-        id: profile.id,
-        user_id: profile.user_id,
-        email: user.email || '',
-        full_name: profile.display_name || null,
-        display_name: profile.display_name || null,
-        name: profile.display_name || null,
-        clerk_user_id: profile.user_id,
-        role: userRole,
-        is_active: profile.is_active,
-        avatar_url: profile.avatar_url || null
-      }
+      adminUser,
+      authStage: 'authenticated',
     }
   } catch (err: any) {
     console.error('[requireAdmin] Error verifying admin access:', err)
     return {
       authorized: false,
       error: 'Internal authorization error',
-      status: 500
+      status: 500,
+      authStage: 'unauthenticated',
     }
   }
+}
+
+/**
+ * Authoritative full three-layer admin guard for all protected admin pages,
+ * server actions, and API routes.
+ */
+export async function requireAdmin(minRole: AdminRole = 'staff'): Promise<RequireAdminResult> {
+  return requireAdminStage('full', minRole)
 }
 
 export { requirePermission, resolveAdminAccess } from './rbac-server'

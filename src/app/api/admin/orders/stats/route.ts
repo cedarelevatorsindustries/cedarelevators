@@ -1,18 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerSupabase, createAdminClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
+
+const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
 
 /**
  * GET /api/admin/orders/stats - Fetch order statistics
- * Admin API - Uses Supabase Auth
+ * Admin API - Uses Supabase Auth + RBAC
  */
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
     try {
-        // Use Supabase auth for admin
-        const authSupabase = await createServerSupabase()
-        const { data: { user } } = await authSupabase.auth.getUser()
-
-        if (!user) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+        const authCheck = await requirePermission('dashboard.analytics')
+        if (!authCheck.authorized) {
+            return NextResponse.json(
+                { error: authCheck.error },
+                { status: authCheck.status, headers: ADMIN_NO_STORE }
+            )
         }
 
         // Use admin client to fetch all orders (bypasses RLS)

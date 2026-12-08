@@ -2,16 +2,7 @@
 
 import { useState } from "react"
 import { performAdminLogout } from "@/lib/auth/admin-logout"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ActionBar } from "@/components/matos-ui/action-bar"
 
 interface LogoutConfirmDialogProps {
   open: boolean
@@ -41,28 +32,24 @@ export function LogoutConfirmDialog({
   }
 
   return (
-    <AlertDialog
+    <ActionBar
       open={open}
-      onOpenChange={(nextOpen) => !isLoggingOut && onOpenChange(nextOpen)}
-    >
-      <AlertDialogContent className="bg-white border-[#EAE8E2]">
-        <AlertDialogHeader>
-          <AlertDialogTitle>Sign out of Admin Portal?</AlertDialogTitle>
-          <AlertDialogDescription>
-            You will be signed out of your current Cedar Elevators administrator session and redirected to the login screen.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isLoggingOut}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            disabled={isLoggingOut}
-            onClick={handleConfirm}
-            className="bg-red-600 hover:bg-red-700 text-white"
-          >
-            {isLoggingOut ? "Signing out..." : "Sign Out"}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      tone="destructive"
+      placement="bottomCenter"
+      title="Sign out of Admin Portal?"
+      description="You will be signed out of your current administrator session."
+      confirmLabel="Sign Out"
+      confirmLabelLoading="Signing out..."
+      cancelLabel="Cancel"
+      actions={{
+        onConfirm: () => {
+          void handleConfirm()
+        },
+        onCancel: () => {
+          if (!isLoggingOut) onOpenChange(false)
+        },
+        isLoading: isLoggingOut,
+      }}
+    />
   )
 }

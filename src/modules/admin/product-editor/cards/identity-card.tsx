@@ -8,7 +8,7 @@ import { CollapsibleEditorCard } from "../collapsible-editor-card"
 import type { ProductEditorFormData, ProductEditorValidationErrors } from "../types"
 
 interface IdentityCardProps {
-  formData: Pick<ProductEditorFormData, "title" | "shortDescription">
+  formData: Pick<ProductEditorFormData, "title" | "sku" | "shortDescription">
   errors: ProductEditorValidationErrors
   existingSku?: string | null
   onChange: (updates: Partial<ProductEditorFormData>) => void
@@ -56,9 +56,38 @@ export function IdentityCard({
             <p className="text-xs text-red-600">{errors.title}</p>
           ) : (
             <p className="text-[11px] text-[#77736D]">
-              Minimum 3 characters. {existingSku ? `SKU: ${existingSku} (auto-assigned)` : "SKU is automatically generated on save."}
+              Minimum 3 characters.
             </p>
           )}
+        </div>
+
+        {/* Product Code / SKU (Auto-Generated + Optional Manual Override) */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="product-sku" className="text-xs font-medium text-[#171717]">
+              Product Code / SKU{" "}
+              <span className="font-normal text-[#77736D]">(Optional override)</span>
+            </Label>
+            <span className="text-[11px] text-[#77736D]">
+              Format: JC-001
+            </span>
+          </div>
+          <Input
+            id="product-sku"
+            value={formData.sku}
+            onChange={(e) => onChange({ sku: e.target.value.toUpperCase() })}
+            placeholder={
+              existingSku
+                ? existingSku
+                : "Auto-generated on save (e.g. JC-079)"
+            }
+            className="h-9.5 text-sm font-mono uppercase bg-white border-[#EAE8E2]"
+          />
+          <p className="text-[11px] text-[#77736D]">
+            {existingSku
+              ? "Auto-assigned code. Edit only if you need to match an existing Tally/warehouse code."
+              : "Leave blank to auto-assign the next sequential JC code, or enter a custom code."}
+          </p>
         </div>
 
         {/* Short Description */}

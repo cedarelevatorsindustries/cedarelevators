@@ -185,6 +185,7 @@ export function SearchBar({ className = "" }: SearchBarProps) {
           ref={inputRef}
           id="search-input"
           type="search"
+          role="combobox"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={handleFocus}
@@ -196,6 +197,7 @@ export function SearchBar({ className = "" }: SearchBarProps) {
           autoComplete="off"
           aria-expanded={showDropdown}
           aria-haspopup="listbox"
+          aria-controls="search-suggestions-listbox"
         />
         <Search
           className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none"
@@ -228,6 +230,7 @@ export function SearchBar({ className = "" }: SearchBarProps) {
       {/* Dropdown */}
       {showDropdown && (
         <div
+          id="search-suggestions-listbox"
           role="listbox"
           className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden max-h-[400px] overflow-y-auto"
         >

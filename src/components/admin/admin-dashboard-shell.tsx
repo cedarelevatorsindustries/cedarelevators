@@ -4,24 +4,23 @@ import { useState, useEffect, useCallback, useMemo } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { checkAdminSessionAction } from "@/lib/actions/admin-auth"
-import { AdminLoginView } from "@/components/admin/admin-login-view"
+import { AdminLoginView, type LoginFlowStep } from "@/components/admin/admin-login-view"
 import { AdminAccessDeniedView } from "@/components/admin/admin-access-denied-view"
 import { AdminTopNavbar } from "@/components/admin/admin-top-navbar"
 import { AdminMobileDock } from "@/components/admin/admin-mobile-dock"
+import { CatalogFloatingDock } from "@/components/admin/catalog/plp/catalog-floating-dock"
 import { QueryProvider } from "@/components/providers/query-provider"
 import type { AdminProfile } from "@/lib/admin-auth-client"
 import type { AdminNavCounts } from "@/lib/hooks/use-admin-nav-counts"
+import type { AdminAuthStage } from "@/lib/auth/require-admin"
 
-export type AdminAuthStatus =
-  | "authenticated"
-  | "unauthenticated"
-  | "unauthorized"
-  | "inactive"
+export type AdminAuthStatus = AdminAuthStage
 
 export interface AdminDashboardShellProps {
   children: React.ReactNode
   initialAuthStatus: AdminAuthStatus
   initialAuthError?: string
+  initialMaskedEmail?: string
   initialProfile?: AdminProfile | null
   initialUser?: { id: string; email?: string } | null
   initialNavCounts?: AdminNavCounts
@@ -43,10 +42,17 @@ function LoadingScreen() {
   )
 }
 
+function mapStatusToLoginStep(status: AdminAuthStatus): LoginFlowStep {
+  if (status === "email_otp") return "email_otp"
+  if (status === "totp_verify") return "totp_verify"
+  return "credentials"
+}
+
 export function AdminDashboardShell({
   children,
   initialAuthStatus,
   initialAuthError = "",
+  initialMaskedEmail = "",
   initialProfile = null,
   initialUser = null,
   initialNavCounts,
@@ -57,6 +63,7 @@ export function AdminDashboardShell({
 
   const [authStatus, setAuthStatus] = useState<AdminAuthStatus>(initialAuthStatus)
   const [authError, setAuthError] = useState<string>(initialAuthError)
+  const [maskedEmail, setMaskedEmail] = useState<string>(initialMaskedEmail)
 
   const authRoutes = [
     "/admin/setup",
@@ -81,20 +88,10 @@ export function AdminDashboardShell({
   const verifySession = useCallback(async () => {
     try {
       const res = await checkAdminSessionAction()
-      if (res.status === "authenticated") {
-        setAuthStatus("authenticated")
-        setAuthError("")
-      } else if (res.status === "inactive") {
-        setAuthStatus("inactive")
-        setAuthError(
-          res.error || "Your administrator account is awaiting approval or has been deactivated."
-        )
-      } else if (res.status === "unauthorized") {
-        setAuthStatus("unauthorized")
-        setAuthError(res.error || "Access denied: You do not have administrator permissions.")
-      } else {
-        setAuthStatus("unauthenticated")
-        setAuthError("")
+      setAuthStatus(res.status)
+      setAuthError(res.error || "")
+      if (res.maskedEmail) {
+        setMaskedEmail(res.maskedEmail)
       }
     } catch (error) {
       console.error("[AdminLayout] Auth verification error:", error)
@@ -108,7 +105,7 @@ export function AdminDashboardShell({
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "TOKEN_REFRESHED") {
+      if (event === "SIGNED_OUT" || event === "TOKEN_REFRESHED") {
         verifySession()
       }
     })
@@ -118,15 +115,20 @@ export function AdminDashboardShell({
     }
   }, [isAuthRoute, verifySession, supabase])
 
+  const requiresLoginFlow =
+    authStatus === "unauthenticated" ||
+    authStatus === "email_otp" ||
+    authStatus === "totp_verify"
+
   useEffect(() => {
     if (isPhase2Route) {
       router.replace("/admin")
       return
     }
-    if (authStatus === "unauthenticated" && !isRootAdmin && !isAuthRoute) {
-      router.push(pathname.startsWith("/admin") ? "/admin" : "/")
+    if (requiresLoginFlow && !isRootAdmin && !isAuthRoute) {
+      router.replace(pathname.startsWith("/admin") ? "/admin" : "/")
     }
-  }, [authStatus, isRootAdmin, isAuthRoute, isPhase2Route, pathname, router])
+  }, [requiresLoginFlow, isRootAdmin, isAuthRoute, isPhase2Route, pathname, router])
 
   if (isAuthRoute) {
     return <>{children}</>
@@ -136,12 +138,15 @@ export function AdminDashboardShell({
     return <LoadingScreen />
   }
 
-  if (authStatus === "unauthenticated") {
+  // Block ALL dashboard UI, navigation, and children until all 3 layers succeed
+  if (requiresLoginFlow) {
     return (
       <AdminLoginView
-        onLoginSuccess={() => {
-          verifySession()
-          router.push("/admin")
+        initialStep={mapStatusToLoginStep(authStatus)}
+        initialMaskedEmail={maskedEmail}
+        onLoginSuccess={async () => {
+          await verifySession()
+          router.refresh()
         }}
       />
     )
@@ -174,6 +179,7 @@ export function AdminDashboardShell({
           <div className="w-full min-w-0">{children}</div>
         </main>
 
+        <CatalogFloatingDock />
         <AdminMobileDock initialNavCounts={initialNavCounts} />
       </div>
     </QueryProvider>

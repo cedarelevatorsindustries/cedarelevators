@@ -21,16 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { ActionBar } from '@/components/matos-ui/action-bar'
 import { getOptimizedImageUrl, type MediaDeliveryPreset } from '@/lib/media/image-url'
 import { cn } from '@/lib/utils'
 
@@ -414,43 +405,22 @@ export function CatalogDeleteDialog({
   onConfirm: () => void
 }) {
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="border-[#EAE8E2] bg-white sm:max-w-[420px]">
-        <AlertDialogHeader>
-          <AlertDialogTitle className="text-[#1C1917]">
-            Delete {entityType}?
-          </AlertDialogTitle>
-          <AlertDialogDescription className="text-sm text-[#78716C]">
-            {entityName ? (
-              <>
-                Are you sure you want to delete{' '}
-                <span className="font-medium text-[#1C1917]">{entityName}</span>? This action
-                cannot be undone.
-              </>
-            ) : (
-              `Are you sure you want to delete this ${entityType.toLowerCase()}? This action cannot be undone.`
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel
-            disabled={isPending}
-            className="border-[#EAE8E2] text-[#1C1917] hover:bg-[#FAF9F6]"
-          >
-            Cancel
-          </AlertDialogCancel>
-          <AlertDialogAction
-            onClick={(e) => {
-              e.preventDefault()
-              onConfirm()
-            }}
-            disabled={isPending}
-            className="bg-red-600 text-white hover:bg-red-700"
-          >
-            {isPending ? 'Deleting...' : 'Delete'}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ActionBar
+      open={open}
+      tone="destructive"
+      placement="bottomCenter"
+      title={entityName ? `Delete ${entityType} "${entityName}"?` : `Delete ${entityType}?`}
+      description="This action cannot be undone."
+      confirmLabel="Delete"
+      confirmLabelLoading="Deleting..."
+      cancelLabel="Cancel"
+      actions={{
+        onConfirm,
+        onCancel: () => {
+          if (!isPending) onOpenChange(false)
+        },
+        isLoading: Boolean(isPending),
+      }}
+    />
   )
 }

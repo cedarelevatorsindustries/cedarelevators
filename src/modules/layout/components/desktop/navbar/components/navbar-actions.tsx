@@ -38,7 +38,7 @@ export function NavbarActions({}: NavbarActionsProps = {}) {
         <Bookmark size={16} />
         <span>Quote List</span>
         {count > 0 && (
-          <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[11px] font-medium rounded-full bg-orange-600 text-white">
+          <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[11px] font-medium rounded-full bg-orange-700 text-white">
             {count > 99 ? "99+" : count}
           </span>
         )}
@@ -47,7 +47,7 @@ export function NavbarActions({}: NavbarActionsProps = {}) {
       {/* Primary Action: Request a Quote (Phase 1 Conversion Engine) */}
       <Link
         href="/quotes/new"
-        className="type-button flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 active:bg-orange-800 text-white rounded-lg shadow-sm transition-all hover:shadow"
+        className="type-button flex items-center gap-2 px-4 py-2 bg-orange-700 hover:bg-orange-800 active:bg-orange-900 text-white rounded-lg shadow-sm transition-all hover:shadow"
       >
         <FileText size={16} />
         <span>Request a Quote</span>

@@ -15,16 +15,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { ActionBar } from '@/components/matos-ui/action-bar'
 import { useAdminRole } from '@/hooks/use-admin-role'
 import {
   getCatalogEditorBootstrap,
@@ -783,36 +774,27 @@ export function CatalogEditorWorkspace({
         </form>
       )}
 
-      {/* Unsaved Changes Protection Dialog */}
-      <AlertDialog
+      {/* Unsaved Changes Protection Action Bar */}
+      <ActionBar
         open={Boolean(pendingAction)}
-        onOpenChange={(open) => {
-          if (!open) setPendingAction(null)
+        tone="destructive"
+        placement="bottomCenter"
+        title="Discard unsaved changes?"
+        description={
+          pendingAction?.type === 'switch-tab'
+            ? `Switching to ${
+                CATALOG_EDITOR_TABS.find((t) => t.id === pendingAction.targetEntity)?.label ||
+                'another entity'
+              } will discard unsaved edits.`
+            : `Leaving this workspace will discard unsaved ${currentTabMeta.singular.toLowerCase()} details.`
+        }
+        cancelLabel="Keep editing"
+        confirmLabel="Discard changes"
+        actions={{
+          onConfirm: handleConfirmPendingAction,
+          onCancel: () => setPendingAction(null),
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingAction?.type === 'switch-tab'
-                ? `You have unsaved edits on this ${currentTabMeta.singular.toLowerCase()}. Switching to ${
-                    CATALOG_EDITOR_TABS.find((t) => t.id === pendingAction.targetEntity)?.label ||
-                    'another entity'
-                  } will discard unsaved edits.`
-                : `You have unsaved changes. Leaving this workspace will discard any unsaved ${currentTabMeta.singular.toLowerCase()} details.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep editing</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleConfirmPendingAction}
-              className="bg-red-600 text-white hover:bg-red-700"
-            >
-              Discard changes
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      />
     </div>
   )
 }

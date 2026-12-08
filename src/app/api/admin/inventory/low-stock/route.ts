@@ -1,15 +1,20 @@
 import { NextResponse } from 'next/server'
-import { auth } from '@clerk/nextjs/server'
 import { createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
+
+const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
 
 /**
  * GET /api/admin/inventory/low-stock - Get low stock alerts
  */
 export async function GET() {
     try {
-        const { userId } = await auth()
-        if (!userId) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+        const authCheck = await requirePermission('products.view')
+        if (!authCheck.authorized) {
+            return NextResponse.json(
+                { error: authCheck.error },
+                { status: authCheck.status, headers: ADMIN_NO_STORE }
+            )
         }
 
         const supabase = createAdminClient()

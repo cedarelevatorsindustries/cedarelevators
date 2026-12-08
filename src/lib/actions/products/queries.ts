@@ -3,6 +3,7 @@
 import { createAdminClient } from "@/lib/supabase/server"
 import { getCached } from "@/lib/cache/redis"
 import { CACHE_KEYS, DEFAULT_TTL } from "@/lib/utils/cache-keys"
+import { buildSkuSearchPatterns } from "@/lib/utils/sku"
 import type { Product, ProductFilters } from "@/lib/types/products"
 
 /**
@@ -100,19 +101,27 @@ async function getProductsUncached(filters: ProductFilters = {}, page = 1, limit
 
     if (filters.search) {
         const searchTerm = filters.search.trim()
+        const skuPatterns = buildSkuSearchPatterns(searchTerm)
+        const variantOrClause = skuPatterns.map((p) => `sku.ilike.%${p}%`).join(',')
 
         const { data: variantMatches } = await supabase
             .from('product_variants')
             .select('product_id')
-            .ilike('sku', `%${searchTerm}%`)
+            .or(variantOrClause)
 
-        const productIdsFromVariants = variantMatches?.map(v => v.product_id) || []
+        const productIdsFromVariants = Array.from(
+            new Set((variantMatches || []).map((v) => v.product_id).filter(Boolean))
+        )
 
+        const prodOrParts = [
+            `name.ilike.%${searchTerm}%`,
+            `slug.ilike.%${searchTerm}%`,
+            ...skuPatterns.map((p) => `sku.ilike.%${p}%`),
+        ]
         if (productIdsFromVariants.length > 0) {
-            query = query.or(`name.ilike.%${searchTerm}%,sku.ilike.%${searchTerm}%,slug.ilike.%${searchTerm}%,id.in.(${productIdsFromVariants.join(',')})`)
-        } else {
-            query = query.or(`name.ilike.%${searchTerm}%,sku.ilike.%${searchTerm}%,slug.ilike.%${searchTerm}%`)
+            prodOrParts.push(`id.in.(${productIdsFromVariants.join(',')})`)
         }
+        query = query.or(prodOrParts.join(','))
     }
 
     if (filters.status && filters.status !== 'all') {

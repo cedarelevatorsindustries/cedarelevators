@@ -550,6 +550,7 @@ export default function MobileProductDetailPage({
           <div className="bg-white -mx-4 px-4 py-4 space-y-4">
             <TitleBadgesSection
               title={product.title || ""}
+              sku={selectedVariant?.sku || (product as any).sku || null}
               badges={badges}
               description={product.description || ""}
               rating={reviews.length > 0 ? reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length : undefined}

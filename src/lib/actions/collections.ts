@@ -1,7 +1,8 @@
 "use server"
 
 import { revalidatePath, revalidateTag } from "next/cache"
-import { createClerkSupabaseClient, createAdminClient } from "@/lib/supabase/server"
+import { createServerSupabaseClient, createAdminClient } from "@/lib/supabase/server"
+import { requirePermission } from "@/lib/auth/rbac-server"
 import type {
     Collection,
     CollectionWithProducts,
@@ -16,14 +17,9 @@ import type {
 
 export async function getCollections(filters?: CollectionFilters) {
     try {
-        let supabase
-        try {
-            supabase = await createClerkSupabaseClient()
-        } catch {
-            supabase = createAdminClient()
-        }
+        const supabase = createServerSupabaseClient()
         if (!supabase) {
-            supabase = createAdminClient()
+            throw new Error('Failed to initialize Supabase client')
         }
 
         // Calculate pagination
@@ -135,7 +131,8 @@ export async function getCollections(filters?: CollectionFilters) {
 
 export async function getCollectionById(id: string) {
     try {
-        const supabase = await createClerkSupabaseClient()
+        const supabase = createServerSupabaseClient()
+        if (!supabase) throw new Error('Failed to initialize Supabase client')
 
         const { data, error } = await supabase
             .from('collections')
@@ -185,7 +182,8 @@ export async function getCollectionById(id: string) {
 
 export async function getCollectionBySlug(slug: string) {
     try {
-        const supabase = await createClerkSupabaseClient()
+        const supabase = createServerSupabaseClient()
+        if (!supabase) throw new Error('Failed to initialize Supabase client')
 
         const { data, error } = await supabase
             .from('collections')
@@ -235,7 +233,12 @@ export async function getCollectionBySlug(slug: string) {
 
 export async function createCollection(formData: CollectionFormData) {
     try {
-        const supabase = await createClerkSupabaseClient()
+        const authCheck = await requirePermission('catalogue.collections')
+        if (!authCheck.authorized) {
+            return { collection: null, error: authCheck.error, success: false }
+        }
+
+        const supabase = createAdminClient()
 
         const { data, error } = await supabase
             .from('collections')
@@ -287,7 +290,12 @@ export async function createCollection(formData: CollectionFormData) {
 
 export async function updateCollection(id: string, formData: Partial<CollectionFormData>) {
     try {
-        const supabase = await createClerkSupabaseClient()
+        const authCheck = await requirePermission('catalogue.collections')
+        if (!authCheck.authorized) {
+            return { collection: null, error: authCheck.error, success: false }
+        }
+
+        const supabase = createAdminClient()
 
         const updateData: any = {
             updated_at: new Date().toISOString()
@@ -347,7 +355,12 @@ export async function updateCollection(id: string, formData: Partial<CollectionF
 
 export async function deleteCollection(id: string) {
     try {
-        const supabase = await createClerkSupabaseClient()
+        const authCheck = await requirePermission('catalogue.collections')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error }
+        }
+
+        const supabase = createAdminClient()
 
         const { error } = await supabase
             .from('collections')
@@ -376,7 +389,12 @@ export async function deleteCollection(id: string) {
 
 export async function toggleCollectionStatus(id: string) {
     try {
-        const supabase = await createClerkSupabaseClient()
+        const authCheck = await requirePermission('catalogue.collections')
+        if (!authCheck.authorized) {
+            return { collection: null, error: authCheck.error, success: false }
+        }
+
+        const supabase = createAdminClient()
 
         // Get current status
         const { data: collection } = await supabase
@@ -425,7 +443,12 @@ export async function toggleCollectionStatus(id: string) {
 
 export async function addProductsToCollection(collectionId: string, productIds: string[]) {
     try {
-        const supabase = await createClerkSupabaseClient()
+        const authCheck = await requirePermission('catalogue.collections')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error }
+        }
+
+        const supabase = createAdminClient()
 
         // Get current max position
         const { data: existing } = await supabase
@@ -470,7 +493,12 @@ export async function addProductsToCollection(collectionId: string, productIds: 
 
 export async function removeProductFromCollection(collectionId: string, productId: string) {
     try {
-        const supabase = await createClerkSupabaseClient()
+        const authCheck = await requirePermission('catalogue.collections')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error }
+        }
+
+        const supabase = createAdminClient()
 
         const { error } = await supabase
             .from('product_collections')
@@ -500,7 +528,12 @@ export async function removeProductFromCollection(collectionId: string, productI
 
 export async function reorderCollectionProducts(collectionId: string, orderedProductIds: string[]) {
     try {
-        const supabase = await createClerkSupabaseClient()
+        const authCheck = await requirePermission('catalogue.collections')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error }
+        }
+
+        const supabase = createAdminClient()
 
         // Update positions
         const updates = orderedProductIds.map((productId, index) =>
@@ -533,6 +566,11 @@ export async function reorderCollectionProducts(collectionId: string, orderedPro
 
 export async function uploadCollectionImage(file: File) {
     try {
+        const authCheck = await requirePermission('catalogue.collections')
+        if (!authCheck.authorized) {
+            return { url: null, error: authCheck.error, success: false }
+        }
+
         const { uploadToCloudinary } = await import('@/lib/cloudinary/upload')
 
         const result = await uploadToCloudinary(file, 'cedar/collections')

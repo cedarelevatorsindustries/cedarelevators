@@ -1,15 +1,23 @@
 "use client"
 
-import { useEffect, useState, useRef, useMemo } from "react"
+import { useEffect, useState, useRef, useMemo, useCallback } from "react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { OtpInput } from "@/components/matos-ui/otp-input"
 import {
   getCurrentAdminAction,
   updateAdminProfileAction,
   uploadAdminAvatarAction,
 } from "@/lib/actions/admin-auth"
+import {
+  getSecuritySettingsDashboardAction,
+  startAdditionalTotpEnrollmentAction,
+  verifyAdditionalTotpEnrollmentAction,
+  removeTotpFactorAction,
+  type TotpFactorSummary,
+} from "@/lib/actions/admin-mfa"
 import type { AdminProfile } from "@/lib/admin-auth-client"
 import { createClient } from "@/lib/supabase/client"
 import { useSettings } from "@/modules/admin/settings/settings-context"
@@ -21,6 +29,13 @@ import {
   Camera,
   Save,
   Lock,
+  Smartphone,
+  CheckCircle2,
+  Plus,
+  Trash2,
+  KeyRound,
+  Copy,
+  Check,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -38,32 +53,57 @@ export default function AdminProfilePage() {
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
 
+  // Minimal 2-Step Verification (TOTP) state
+  const [totpFactors, setTotpFactors] = useState<TotpFactorSummary[]>([])
+  const [enrollingTotp, setEnrollingTotp] = useState(false)
+  const [totpEnrollData, setTotpEnrollData] = useState<{
+    factorId: string
+    qrCode: string
+    secret: string
+  } | null>(null)
+  const [totpCode, setTotpCode] = useState("")
+  const [totpBusy, setTotpBusy] = useState(false)
+  const [secretCopied, setSecretCopied] = useState(false)
+
+  // Remove/Disable factor state
+  const [removingFactorId, setRemovingFactorId] = useState<string | null>(null)
+  const [removeCode, setRemoveCode] = useState("")
+  const [removeBusy, setRemoveBusy] = useState(false)
+
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    loadProfile()
-    return () => {
-      setIsDirty(false)
-    }
-  }, [setIsDirty])
-
-  const loadProfile = async () => {
+  const loadAccountData = useCallback(async () => {
     try {
-      const result = await getCurrentAdminAction()
-      if (result?.profile && result?.user) {
-        setProfile(result.profile)
-        setUser(result.user)
-        const name = result.profile.display_name || ""
+      const [profileRes, secRes] = await Promise.all([
+        getCurrentAdminAction(),
+        getSecuritySettingsDashboardAction(),
+      ])
+
+      if (profileRes?.profile && profileRes?.user) {
+        setProfile(profileRes.profile)
+        setUser(profileRes.user)
+        const name = profileRes.profile.display_name || ""
         setDisplayName(name)
         setInitialDisplayName(name)
       }
+
+      if (secRes?.success && secRes.myTotp) {
+        setTotpFactors(secRes.myTotp.factors || [])
+      }
     } catch (error) {
-      console.error("Error loading profile:", error)
-      toast.error("Failed to load profile")
+      console.error("Error loading account:", error)
+      toast.error("Failed to load account settings")
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    loadAccountData()
+    return () => {
+      setIsDirty(false)
+    }
+  }, [loadAccountData, setIsDirty])
 
   const isProfileDirty = useMemo(() => {
     return displayName.trim() !== initialDisplayName.trim()
@@ -90,7 +130,7 @@ export default function AdminProfilePage() {
         setInitialDisplayName(displayName.trim())
         setIsDirty(false)
         toast.success("Profile name updated")
-        await loadProfile()
+        await loadAccountData()
       } else {
         toast.error(result.error || "Failed to update profile")
       }
@@ -123,7 +163,7 @@ export default function AdminProfilePage() {
       if (result.success && result.publicUrl) {
         await updateAdminProfileAction({ avatar_url: result.publicUrl })
         toast.success("Profile photo updated", { id: toastId })
-        await loadProfile()
+        await loadAccountData()
       } else {
         toast.error(result.error || "Upload failed", { id: toastId })
       }
@@ -165,6 +205,70 @@ export default function AdminProfilePage() {
     }
   }
 
+  const handleStartTotpSetup = async () => {
+    setTotpBusy(true)
+    try {
+      const label = totpFactors.length === 0 ? "Authenticator App" : "Backup Authenticator"
+      const res = await startAdditionalTotpEnrollmentAction(label)
+      if (!res.success || !res.factorId || !res.qrCode || !res.secret) {
+        toast.error(res.error || "Unable to start authenticator setup")
+        return
+      }
+      setTotpEnrollData({
+        factorId: res.factorId,
+        qrCode: res.qrCode,
+        secret: res.secret,
+      })
+      setTotpCode("")
+      setEnrollingTotp(true)
+    } finally {
+      setTotpBusy(false)
+    }
+  }
+
+  const handleVerifyTotpSetup = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!totpEnrollData) return
+    setTotpBusy(true)
+    try {
+      const res = await verifyAdditionalTotpEnrollmentAction(totpEnrollData.factorId, totpCode)
+      if (!res.success) {
+        toast.error(res.error || "Invalid 6-digit code")
+        return
+      }
+      toast.success("2-Step Verification enabled")
+      setEnrollingTotp(false)
+      setTotpEnrollData(null)
+      setTotpCode("")
+      await loadAccountData()
+    } finally {
+      setTotpBusy(false)
+    }
+  }
+
+  const handleRemoveFactor = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!removingFactorId) return
+    setRemoveBusy(true)
+    try {
+      const res = await removeTotpFactorAction(removingFactorId, removeCode)
+      if (!res.success) {
+        toast.error(res.error || "Verification failed")
+        return
+      }
+      toast.success(
+        totpFactors.length <= 1
+          ? "2-Step Verification disabled"
+          : "Authenticator removed"
+      )
+      setRemovingFactorId(null)
+      setRemoveCode("")
+      await loadAccountData()
+    } finally {
+      setRemoveBusy(false)
+    }
+  }
+
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
       case "super_admin":
@@ -193,10 +297,12 @@ export default function AdminProfilePage() {
   if (!profile || !user) {
     return (
       <div className="text-center py-12 text-xs text-[#77736D]">
-        Unable to load profile.
+        Unable to load account.
       </div>
     )
   }
+
+  const isTotpEnabled = totpFactors.length > 0
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -210,7 +316,6 @@ export default function AdminProfilePage() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-          {/* Avatar */}
           <div className="relative group shrink-0">
             <Avatar className="h-16 w-16 border-2 border-white shadow-sm">
               <AvatarImage src={profile.avatar_url || ""} />
@@ -235,7 +340,6 @@ export default function AdminProfilePage() {
             />
           </div>
 
-          {/* Read-only Role & Status Badges */}
           <div className="space-y-1.5 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" className={getRoleBadgeColor(profile.role)}>
@@ -259,7 +363,6 @@ export default function AdminProfilePage() {
           </div>
         </div>
 
-        {/* Full Name Form + Read-only Email & Member Since */}
         <form onSubmit={handleSaveName} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
@@ -347,9 +450,7 @@ export default function AdminProfilePage() {
           <div className="flex justify-end pt-3 border-t border-[#EAE8E2]">
             <button
               type="submit"
-              disabled={
-                !newPassword || !confirmPassword || isUpdatingPassword
-              }
+              disabled={!newPassword || !confirmPassword || isUpdatingPassword}
               className="cedar-admin-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer w-full sm:w-auto justify-center"
             >
               {isUpdatingPassword ? (
@@ -357,12 +458,211 @@ export default function AdminProfilePage() {
               ) : (
                 <Lock className="h-3.5 w-3.5" />
               )}
-              <span>
-                {isUpdatingPassword ? "Updating..." : "Change Password"}
-              </span>
+              <span>{isUpdatingPassword ? "Updating..." : "Change Password"}</span>
             </button>
           </div>
         </form>
+      </section>
+
+      {/* C. Minimal 2-Step Verification Card (Full Width 12 cols) */}
+      <section className="lg:col-span-12 cedar-settings-card space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EAE8E2] pb-3.5">
+          <div className="flex items-start gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#FFF4EE] text-[#E85A24] flex items-center justify-center shrink-0 mt-0.5">
+              <Smartphone className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-[15px] font-semibold text-[#171717]">
+                2-Step Verification
+              </h2>
+              <p className="text-xs text-[#77736D] mt-0.5">
+                Use an authenticator app (Google Authenticator, Microsoft Authenticator, or 1Password) after Email OTP on sign-in.
+              </p>
+            </div>
+          </div>
+
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border w-fit ${
+              isTotpEnabled
+                ? "bg-[#EAF6ED] text-[#27865A] border-[#CDEED5]"
+                : "bg-[#FAF9F6] text-[#77736D] border-[#EAE8E2]"
+            }`}
+          >
+            {isTotpEnabled ? (
+              <>
+                <CheckCircle2 className="h-3 w-3" /> Enabled
+              </>
+            ) : (
+              "Off"
+            )}
+          </span>
+        </div>
+
+        {/* Active authenticators list */}
+        {isTotpEnabled && (
+          <div className="space-y-2.5">
+            {totpFactors.map((factor) => (
+              <div
+                key={factor.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-[#EAE8E2] bg-[#FAF9F6]/60"
+              >
+                <div>
+                  <p className="text-xs font-semibold text-[#171717]">{factor.friendlyName}</p>
+                  <p className="text-[11px] text-[#77736D] mt-0.5">
+                    Added{" "}
+                    {new Date(factor.createdAt).toLocaleDateString("en-IN", {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </p>
+                </div>
+
+                {removingFactorId === factor.id ? (
+                  <form onSubmit={handleRemoveFactor} className="flex flex-wrap items-center gap-2.5">
+                    <OtpInput
+                      length={6}
+                      groupSize={3}
+                      size="sm"
+                      type="numeric"
+                      value={removeCode}
+                      onChange={setRemoveCode}
+                      disabled={removeBusy}
+                    />
+                    <button
+                      type="submit"
+                      disabled={removeBusy || removeCode.length !== 6}
+                      className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium disabled:opacity-50 cursor-pointer"
+                    >
+                      {removeBusy ? "Confirming..." : "Confirm"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRemovingFactorId(null)
+                        setRemoveCode("")
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#EAE8E2] bg-white text-xs text-[#77736D] hover:text-[#171717] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRemovingFactorId(factor.id)
+                      setRemoveCode("")
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#EAE8E2] bg-white text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer w-fit"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{totpFactors.length <= 1 ? "Disable" : "Remove"}</span>
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Enrollment flow or clean trigger button */}
+        {!enrollingTotp ? (
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <p className="text-xs text-[#77736D]">
+              {isTotpEnabled
+                ? "You can add a backup authenticator on a second device."
+                : "Set up an authenticator app to turn on 2-Step Verification."}
+            </p>
+            <button
+              type="button"
+              onClick={handleStartTotpSetup}
+              disabled={totpBusy}
+              className="cedar-admin-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-xl disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              {totpBusy ? (
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Plus className="h-3.5 w-3.5" />
+              )}
+              <span>{isTotpEnabled ? "Add Backup" : "Set up Authenticator"}</span>
+            </button>
+          </div>
+        ) : (
+          totpEnrollData && (
+            <div className="rounded-xl border border-[#EAE8E2] bg-[#FAF9F6] p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-[#171717]">
+                  Scan QR code with your authenticator app
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEnrollingTotp(false)
+                    setTotpEnrollData(null)
+                    setTotpCode("")
+                  }}
+                  className="text-xs text-[#77736D] hover:text-[#171717] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-5">
+                <div className="p-2.5 bg-white rounded-xl border border-[#EAE8E2] shrink-0">
+                  <img
+                    src={totpEnrollData.qrCode}
+                    alt="Authenticator QR code"
+                    className="w-36 h-36 object-contain"
+                  />
+                </div>
+
+                <div className="space-y-3 flex-1 w-full">
+                  <div className="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-[#EAE8E2]">
+                    <KeyRound className="h-3.5 w-3.5 text-[#E85A24] shrink-0" />
+                    <code className="text-xs font-mono text-[#171717] break-all flex-1">
+                      {totpEnrollData.secret}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(totpEnrollData.secret)
+                        setSecretCopied(true)
+                        setTimeout(() => setSecretCopied(false), 2000)
+                      }}
+                      className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-[#FAF9F6] border border-[#EAE8E2] text-[11px] cursor-pointer"
+                    >
+                      {secretCopied ? (
+                        <Check className="h-3 w-3 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                      <span>{secretCopied ? "Copied" : "Copy"}</span>
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleVerifyTotpSetup} className="flex flex-wrap items-center gap-3">
+                    <OtpInput
+                      length={6}
+                      groupSize={3}
+                      size="sm"
+                      type="numeric"
+                      value={totpCode}
+                      onChange={setTotpCode}
+                      disabled={totpBusy}
+                    />
+                    <button
+                      type="submit"
+                      disabled={totpBusy || totpCode.length !== 6}
+                      className="cedar-admin-btn-primary px-4 py-2 rounded-xl text-xs font-medium disabled:opacity-50 cursor-pointer"
+                    >
+                      {totpBusy ? "Verifying..." : "Verify & Enable"}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          )
+        )}
       </section>
     </div>
   )

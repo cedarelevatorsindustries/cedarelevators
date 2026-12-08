@@ -4,10 +4,21 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import { calculateProductMetrics } from '@/lib/analytics/calculations'
 
-export async function GET(request: NextRequest) {
+const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
+
+export async function GET(_request: NextRequest) {
   try {
+    const authCheck = await requirePermission('dashboard.analytics')
+    if (!authCheck.authorized) {
+      return NextResponse.json(
+        { error: authCheck.error },
+        { status: authCheck.status, headers: ADMIN_NO_STORE }
+      )
+    }
+
     const metrics = await calculateProductMetrics()
 
     return NextResponse.json({

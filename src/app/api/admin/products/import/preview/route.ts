@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import type { ProductGroup, ProductVariant, ValidationError, PreviewResult } from '@/types/csv-import.types'
 import { buildCatalogLookupMaps, normalizeName, parseCommaSeparated, parseAttributes, parseBoolean, resolveCatalogNames } from '@/lib/utils/csv-import-utils'
+
+const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
 
 // Extended CSVRow type for parsing
 interface CSVRow {
@@ -36,9 +39,13 @@ interface CSVRow {
  * Validates CSV (name-based) and returns preview of products to be imported
  */
 export async function POST(request: NextRequest) {
-  console.log('==========================================')
-  console.log('[CSV Preview API] POST request received')
-  console.log('==========================================')
+  const authCheck = await requirePermission('products.create')
+  if (!authCheck.authorized) {
+    return NextResponse.json(
+      { success: false, error: authCheck.error },
+      { status: authCheck.status, headers: ADMIN_NO_STORE }
+    )
+  }
 
   try {
     // Parse formData

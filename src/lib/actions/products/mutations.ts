@@ -10,7 +10,8 @@ import { createAdminNotification } from "@/lib/actions/admin-notifications"
 import { requireAdmin, requirePermission } from "@/lib/auth/require-admin"
 import { invalidateCache } from "@/lib/cache/redis"
 import { CACHE_KEYS } from "@/lib/utils/cache-keys"
-import { generateSKU } from "@/lib/actions/sku-generator"
+import { checkSKUExists, generateSKU, generateVariantSKU } from "@/lib/actions/sku-generator"
+import { normalizeManualSku } from "@/lib/utils/sku"
 
 /**
  * Create new product
@@ -30,7 +31,7 @@ export async function createProduct(productData: ProductFormData): Promise<Actio
             return { success: false, error: 'Product with this URL handle already exists' }
         }
 
-        // Separate junction table IDs, variants, and ignore any client-supplied SKU
+        // Separate junction table IDs, variants, and optional manual SKU override
         const {
             elevator_type_ids,
             collection_ids,
@@ -40,15 +41,24 @@ export async function createProduct(productData: ProductFormData): Promise<Actio
             variants,
             ...rawMainProductData
         } = productData
-        const { sku: _ignoredSku, ...mainProductData } = rawMainProductData as typeof rawMainProductData & {
+        const { sku: rawManualSku, ...mainProductData } = rawMainProductData as typeof rawMainProductData & {
             sku?: string
         }
 
-        const primaryCategoryId =
-            (Array.isArray(category_ids) && category_ids.length > 0 ? category_ids[0] : null) ||
-            mainProductData.category_id ||
-            null
-        const generatedProductSku = await generateSKU(primaryCategoryId)
+        const manualSku = normalizeManualSku(rawManualSku)
+        let generatedProductSku: string
+        if (manualSku) {
+            const exists = await checkSKUExists(manualSku)
+            if (exists) {
+                return {
+                    success: false,
+                    error: `SKU "${manualSku}" is already in use. Leave SKU blank to auto-generate or choose a different code.`,
+                }
+            }
+            generatedProductSku = manualSku
+        } else {
+            generatedProductSku = await generateSKU()
+        }
 
         // Set is_categorized based on whether product has proper classification
         const is_categorized = !!(
@@ -236,16 +246,32 @@ export async function createProduct(productData: ProductFormData): Promise<Actio
             }
         }
 
-        // Insert product variants
-        let variantsToInsert = [];
+        // Insert product variants with option-derived SKUs (e.g. JC-001-NC, JC-014-24V)
+        const variantsToInsert: any[] = [];
 
         if (productData.variants && Array.isArray(productData.variants) && productData.variants.length > 0) {
-            variantsToInsert = await Promise.all(
-                productData.variants.map(async (variant: any) => ({
+            for (let idx = 0; idx < productData.variants.length; idx++) {
+                const variant: any = productData.variants[idx]
+                const manualVarSku = normalizeManualSku(variant.sku)
+                let resolvedVarSku: string
+                if (manualVarSku && !(await checkSKUExists(manualVarSku))) {
+                    resolvedVarSku = manualVarSku
+                } else {
+                    const comboLabel =
+                        variant.combinations && typeof variant.combinations === 'object'
+                            ? Object.values(variant.combinations).filter(Boolean).join('-')
+                            : null
+                    resolvedVarSku = await generateVariantSKU(
+                        generatedProductSku,
+                        comboLabel || variant.name,
+                        idx + 1
+                    )
+                }
+                variantsToInsert.push({
                     product_id: product.id,
                     name: variant.name || 'Default',
                     variant_title: variant.name || null,
-                    sku: await generateSKU(primaryCategoryId),
+                    sku: resolvedVarSku,
                     price: parseFloat(variant.price) || product.price || 0,
                     compare_at_price: variant.compareAtPrice || variant.mrp ? parseFloat(variant.compareAtPrice || variant.mrp) : null,
                     cost_per_item: variant.cost ? parseFloat(variant.cost) : null,
@@ -253,13 +279,13 @@ export async function createProduct(productData: ProductFormData): Promise<Actio
                     status: variant.status || (variant.active ? 'active' : 'draft'),
                     image_url: variant.image || null,
                     options: variant.combinations ? variant.combinations : null,
-                }))
-            );
+                })
+            }
         } else {
             // Create a default variant for simple products so inventory is tracked
             logger.info('No variants provided, creating default variant for simple product');
-            const defaultVariantSku = await generateSKU(primaryCategoryId);
-            variantsToInsert = [{
+            const defaultVariantSku = await generateVariantSKU(generatedProductSku, 'Default', 1);
+            variantsToInsert.push({
                 product_id: product.id,
                 name: 'Default',
                 variant_title: 'Default',
@@ -270,7 +296,7 @@ export async function createProduct(productData: ProductFormData): Promise<Actio
                 inventory_quantity: product.stock_quantity || 0,
                 status: 'active',
                 image_url: product.thumbnail_url || null,
-            }];
+            });
         }
 
         if (variantsToInsert.length > 0) {
@@ -336,9 +362,22 @@ export async function updateProduct(productId: string, productData: any): Promis
             category_ids,
             subcategory_ids,
             images,
-            sku: _ignoredSku,
+            sku: rawManualUpdateSku,
             ...productToUpdate
         } = productData
+
+        // Validate optional manual SKU override on edit (preserve existing SKU if blank/omitted)
+        const manualUpdateSku = normalizeManualSku(rawManualUpdateSku)
+        if (manualUpdateSku) {
+            const exists = await checkSKUExists(manualUpdateSku, productId)
+            if (exists) {
+                return {
+                    success: false,
+                    error: `SKU "${manualUpdateSku}" is already assigned to another product or variant.`,
+                }
+            }
+            productToUpdate.sku = manualUpdateSku
+        }
 
         // Snapshot previous images/thumbnail so removed Cloudinary assets can be destroyed after save
         let previousMediaUrls: Array<{ url?: string | null; public_id?: string | null }> = []

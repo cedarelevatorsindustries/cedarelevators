@@ -1,11 +1,8 @@
 import crypto from 'node:crypto'
+import { getGuestQuoteSecret } from '@/lib/auth/guest-quote-secret'
 
 function getUploadSessionSecret(): string {
-  return (
-    process.env.GUEST_QUOTE_SECRET ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    'cedar-dev-quote-upload-secret'
-  )
+  return getGuestQuoteSecret()
 }
 
 export function signSessionId(sessionId: string): string {

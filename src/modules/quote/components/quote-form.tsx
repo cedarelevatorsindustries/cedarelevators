@@ -648,7 +648,7 @@ export function QuoteForm({
                 {isCompanyRequired ? (
                   <span className="text-red-500">*</span>
                 ) : (
-                  <span className="text-gray-400 text-xs">(Optional)</span>
+                  <span className="text-gray-600 text-xs">(Optional)</span>
                 )}
               </label>
               <input
@@ -837,7 +837,7 @@ export function QuoteForm({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
             <div>
               <label htmlFor="quote-project-name" className="block text-sm text-gray-800 mb-1.5">
-                Project Name <span className="text-gray-400 text-xs">(Optional)</span>
+                Project Name <span className="text-gray-600 text-xs">(Optional)</span>
               </label>
               <input
                 id="quote-project-name"
@@ -850,7 +850,7 @@ export function QuoteForm({
 
             <div>
               <label htmlFor="quote-project-location" className="block text-sm text-gray-800 mb-1.5">
-                Project Location <span className="text-gray-400 text-xs">(Optional)</span>
+                Project Location <span className="text-gray-600 text-xs">(Optional)</span>
               </label>
               <input
                 id="quote-project-location"
@@ -915,7 +915,7 @@ export function QuoteForm({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="px-7 py-3 bg-[#FF5A1F] hover:bg-[#e54e18] text-white rounded-lg text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 shrink-0"
+            className="px-7 py-3 bg-orange-700 hover:bg-orange-800 text-white rounded-lg text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2 shrink-0"
           >
             {isSubmitting ? (
               <>
@@ -936,7 +936,7 @@ export function QuoteForm({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-3 px-5 bg-[#FF5A1F] hover:bg-[#e54e18] text-white rounded-lg text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className="w-full py-3 px-5 bg-orange-700 hover:bg-orange-800 text-white rounded-lg text-sm transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             {isSubmitting ? (
               <>

@@ -37,7 +37,7 @@ export function CompactHero() {
             {/* Primary CTA - Orange */}
             <Link
               href="/products"
-              className="type-button flex-1 sm:flex-initial group inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white rounded-lg shadow-xs hover:shadow transition-all duration-150 min-h-[40px] whitespace-nowrap text-center"
+              className="type-button flex-1 sm:flex-initial group inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-orange-700 hover:bg-orange-800 active:bg-orange-900 text-white rounded-lg shadow-xs hover:shadow transition-all duration-150 min-h-[40px] whitespace-nowrap text-center"
               style={{ padding: "0.625rem 1.25rem" }}
             >
               <span>Browse Products</span>

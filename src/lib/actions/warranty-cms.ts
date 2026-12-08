@@ -1,6 +1,7 @@
 'use server'
 
 import { createServerSupabaseClient, createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import { revalidatePath } from 'next/cache'
 
 // ============================================================================
@@ -118,6 +119,9 @@ export async function getWarrantyDataAction(): Promise<{ data: WarrantyData | nu
 
 export async function updateWarrantyHeroAction(data: { title: string; description: string }): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         // Get the hero ID first
@@ -152,6 +156,9 @@ export async function updateWarrantyHeroAction(data: { title: string; descriptio
 
 export async function updateWarrantyPeriodAction(data: { months: number; warranty_type: string; applies_to: string }): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         // Get the period ID first
@@ -187,6 +194,9 @@ export async function updateWarrantyPeriodAction(data: { months: number; warrant
 
 export async function createWarrantyCoverageAction(data: Omit<WarrantyCoverage, 'id' | 'sort_order'>): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         // Get max sort order
@@ -220,6 +230,9 @@ export async function createWarrantyCoverageAction(data: Omit<WarrantyCoverage, 
 
 export async function updateWarrantyCoverageAction(id: string, data: { duration: string; coverage_text: string }): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         const { error } = await supabase
@@ -244,6 +257,9 @@ export async function updateWarrantyCoverageAction(id: string, data: { duration:
 
 export async function deleteWarrantyCoverageAction(id: string): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         const { error } = await supabase
@@ -265,6 +281,9 @@ export async function deleteWarrantyCoverageAction(id: string): Promise<{ error:
 
 export async function bulkSaveWarrantyCoverageAction(items: Array<{ id?: string; level_type: string; reference_id: string | null; reference_name: string; duration: string; coverage_text: string }>): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         // For each item, upsert (update if exists, insert if new)
@@ -315,6 +334,9 @@ export async function bulkSaveWarrantyCoverageAction(items: Array<{ id?: string;
 
 export async function updateWarrantyClaimStepAction(id: string, data: { title: string; description: string }): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         const { error } = await supabase
@@ -339,6 +361,9 @@ export async function updateWarrantyClaimStepAction(id: string, data: { title: s
 
 export async function bulkSaveWarrantyClaimStepsAction(steps: Array<{ id?: string; step_number: number; title: string; description: string }>): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         for (let i = 0; i < steps.length; i++) {

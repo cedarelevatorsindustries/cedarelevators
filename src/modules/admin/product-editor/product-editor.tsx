@@ -103,6 +103,7 @@ function buildInitialFormData(mode: ProductEditorMode, product?: any): ProductEd
     return {
       title: product.name || "",
       shortDescription: product.short_description || "",
+      sku: product.sku || "",
       status:
         product.status === "active" || product.status === "archived"
           ? product.status
@@ -157,6 +158,7 @@ function buildInitialFormData(mode: ProductEditorMode, product?: any): ProductEd
 
   return {
     title: "",
+    sku: "",
     shortDescription: "",
     status: "active",
     images: [],
@@ -326,6 +328,7 @@ export function ProductEditor({
 
       const commonPayload: Record<string, any> = {
         name: formData.title.trim(),
+        sku: formData.sku.trim() || undefined,
         slug,
         short_description: formData.shortDescription.trim(),
         description: formData.description.trim(),
@@ -509,6 +512,7 @@ export function ProductEditor({
           <IdentityCard
             formData={{
               title: formData.title,
+              sku: formData.sku,
               shortDescription: formData.shortDescription,
             }}
             errors={errors}

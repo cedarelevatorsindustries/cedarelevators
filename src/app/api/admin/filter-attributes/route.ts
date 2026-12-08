@@ -4,22 +4,24 @@
  */
 
 import { NextResponse } from 'next/server'
-import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 
 export const dynamic = 'force-dynamic'
 
+const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
+
 export async function GET() {
   try {
-    const supabase = createServerSupabaseClient()
-    if (!supabase) {
-      throw new Error('Failed to initialize Supabase client')
+    const authCheck = await requirePermission('products.view')
+    if (!authCheck.authorized) {
+      return NextResponse.json(
+        { success: false, error: authCheck.error },
+        { status: authCheck.status, headers: ADMIN_NO_STORE }
+      )
     }
 
-    // Check admin permission (implement your auth check here)
-    // const user = await supabase.auth.getUser()
-    // if (!user || !isAdmin(user)) {
-    //   return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 })
-    // }
+    const supabase = createAdminClient()
 
     const { data: attributes, error } = await supabase
       .from('product_attributes')
@@ -50,10 +52,15 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const supabase = createServerSupabaseClient()
-    if (!supabase) {
-      throw new Error('Failed to initialize Supabase client')
+    const authCheck = await requirePermission('products.edit')
+    if (!authCheck.authorized) {
+      return NextResponse.json(
+        { success: false, error: authCheck.error },
+        { status: authCheck.status, headers: ADMIN_NO_STORE }
+      )
     }
+
+    const supabase = createAdminClient()
     const body = await request.json()
 
     // Validate required fields

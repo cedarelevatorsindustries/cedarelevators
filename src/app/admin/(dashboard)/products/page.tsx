@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/select"
 import { UnifiedPagination } from "@/components/ui/pagination"
 import { DashboardMetricCard } from "@/components/admin/dashboard/dashboard-metric-card"
+import { CopyableSku } from "@/components/common/copyable-sku"
 import {
   useProducts,
   useProductStats,
@@ -655,8 +656,8 @@ export default function ProductsPage() {
                           </Link>
                         </td>
 
-                        <td className="px-4 py-2.5 whitespace-nowrap font-mono text-xs text-gray-600">
-                          {product.sku || "—"}
+                        <td className="px-4 py-2.5 whitespace-nowrap text-gray-600">
+                          <CopyableSku sku={product.sku} size="xs" />
                         </td>
 
                         <td className="px-4 py-2.5 whitespace-nowrap">
@@ -738,7 +739,7 @@ export default function ProductsPage() {
                           {product.name}
                         </p>
                         <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-500 flex-wrap">
-                          <span className="font-mono truncate">{product.sku || "NO SKU"}</span>
+                          <CopyableSku sku={product.sku} size="xs" fallback="NO SKU" />
                           <span>·</span>
                           <span className="tabular-nums">
                             {stockInfo.isTracked ? `${stockInfo.label} (${stockInfo.quantity})` : stockInfo.label}
@@ -816,9 +817,9 @@ export default function ProductsPage() {
                       >
                         {product.name}
                       </Link>
-                      <p className="text-[11px] font-mono text-[#77736D] truncate mt-0.5">
-                        {product.sku || "NO SKU"}
-                      </p>
+                      <div className="mt-0.5 text-[#77736D]">
+                        <CopyableSku sku={product.sku} size="xs" fallback="NO SKU" />
+                      </div>
                     </div>
 
                     <ProductActionMenu

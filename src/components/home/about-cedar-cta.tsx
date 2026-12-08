@@ -46,7 +46,7 @@ export function AboutCedarCta() {
               {/* Primary CTA - Orange */}
               <Link
                 href="/quotes/new"
-                className="type-button inline-flex items-center justify-center gap-2 bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-150 min-h-[42px] whitespace-nowrap text-center"
+                className="type-button inline-flex items-center justify-center gap-2 bg-orange-700 hover:bg-orange-800 active:bg-orange-900 text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-150 min-h-[42px] whitespace-nowrap text-center"
                 style={{ padding: "0.625rem 1.375rem" }}
               >
                 <span>Request a Quote</span>

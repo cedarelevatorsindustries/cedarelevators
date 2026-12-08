@@ -1,19 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerSupabase } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import { fetchOrders } from '@/lib/actions/orders'
+
+const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
 
 /**
  * GET /api/admin/orders - Fetch orders with filters
- * Admin API - Uses Supabase Auth
+ * Admin API - Uses Supabase Auth + RBAC
  */
 export async function GET(request: NextRequest) {
     try {
-        // Use Supabase auth for admin
-        const supabase = await createServerSupabase()
-        const { data: { user } } = await supabase.auth.getUser()
-
-        if (!user) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+        const authCheck = await requirePermission('dashboard.analytics')
+        if (!authCheck.authorized) {
+            return NextResponse.json(
+                { error: authCheck.error },
+                { status: authCheck.status, headers: ADMIN_NO_STORE }
+            )
         }
 
         const { searchParams } = new URL(request.url)

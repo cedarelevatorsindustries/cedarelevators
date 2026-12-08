@@ -1,6 +1,7 @@
 'use server'
 
 import { createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import { revalidatePath } from 'next/cache'
 import type { BannerSlide } from '@/lib/types/banners'
 
@@ -50,6 +51,11 @@ export async function createBannerSlide(
     error?: string
 }> {
     try {
+        const authCheck = await requirePermission('cms.homepage')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error }
+        }
+
         const supabase = createAdminClient()
 
         const { data, error } = await supabase
@@ -85,6 +91,11 @@ export async function updateBannerSlide(
     error?: string
 }> {
     try {
+        const authCheck = await requirePermission('cms.homepage')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error }
+        }
+
         const supabase = createAdminClient()
 
         const { error } = await supabase
@@ -113,6 +124,11 @@ export async function deleteBannerSlide(slideId: string): Promise<{
     error?: string
 }> {
     try {
+        const authCheck = await requirePermission('cms.homepage')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error }
+        }
+
         const supabase = createAdminClient()
 
         const { error } = await supabase
@@ -144,6 +160,11 @@ export async function reorderBannerSlides(
     error?: string
 }> {
     try {
+        const authCheck = await requirePermission('cms.homepage')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error }
+        }
+
         const supabase = createAdminClient()
 
         // Update each slide's sort_order
@@ -179,6 +200,11 @@ export async function uploadSlideImage(file: File): Promise<{
     error?: string
 }> {
     try {
+        const authCheck = await requirePermission('cms.homepage')
+        if (!authCheck.authorized) {
+            return { success: false, error: authCheck.error }
+        }
+
         const { uploadToCloudinary } = await import('@/lib/cloudinary/upload')
 
         const result = await uploadToCloudinary(file, 'cedar/banner-slides')

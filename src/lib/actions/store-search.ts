@@ -1,6 +1,7 @@
 'use server'
 
 import { createServerSupabaseClient } from '@/lib/supabase/server'
+import { buildSkuSearchPatterns } from '@/lib/utils/sku'
 
 const PUBLIC_PRODUCT_SEARCH_COLUMNS =
     'id, name, slug, sku, category, price, compare_at_price, thumbnail_url, short_description, description, status, images, tags, stock_quantity, created_at, updated_at'
@@ -51,14 +52,19 @@ export async function storeSearch(filters: StoreSearchFilters): Promise<StoreSea
         }
 
         // =====================================================
-        // STEP 1: Exact SKU Match Boost (Highest Priority)
+        // STEP 1: Smart Normalized SKU Match Boost (Highest Priority)
+        // Matches JC 001, jc-001, jc001, 001, JC-001-NC, etc.
         // =====================================================
+        const skuPatterns = buildSkuSearchPatterns(searchQuery)
+        const exactSkuOr = skuPatterns.map((p) => `sku.ilike.${p}`).join(',')
+
         const { data: exactSkuMatch } = await supabase
             .from('products')
             .select(PUBLIC_PRODUCT_SEARCH_COLUMNS)
             .eq('status', 'active')
             .eq('is_categorized', true)
-            .ilike('sku', searchQuery)
+            .or(exactSkuOr)
+            .limit(1)
             .maybeSingle()
 
         if (exactSkuMatch) {
@@ -69,6 +75,35 @@ export async function storeSearch(filters: StoreSearchFilters): Promise<StoreSea
                 page: 1,
                 limit: 1,
                 totalPages: 1
+            }
+        }
+
+        // Also check variant SKU matches (e.g. JC-001-NC)
+        const { data: variantSkuMatch } = await supabase
+            .from('product_variants')
+            .select('product_id')
+            .or(exactSkuOr)
+            .limit(1)
+            .maybeSingle()
+
+        if (variantSkuMatch?.product_id) {
+            const { data: parentProduct } = await supabase
+                .from('products')
+                .select(PUBLIC_PRODUCT_SEARCH_COLUMNS)
+                .eq('id', variantSkuMatch.product_id)
+                .eq('status', 'active')
+                .eq('is_categorized', true)
+                .maybeSingle()
+
+            if (parentProduct) {
+                return {
+                    success: true,
+                    products: [parentProduct],
+                    total: 1,
+                    page: 1,
+                    limit: 1,
+                    totalPages: 1
+                }
             }
         }
 

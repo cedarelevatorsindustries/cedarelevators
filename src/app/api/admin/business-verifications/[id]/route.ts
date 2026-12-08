@@ -1,7 +1,10 @@
-import { auth, clerkClient } from '@clerk/nextjs/server'
+import { clerkClient } from '@clerk/nextjs/server'
 import { NextRequest, NextResponse } from 'next/server'
-import { createClerkSupabaseClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import { sendVerificationStatus } from '@/lib/services/email'
+
+const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
 
 // GET - Get verification details (admin only)
 export async function GET(
@@ -9,31 +12,16 @@ export async function GET(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { userId } = await auth()
-
-        if (!userId) {
+        const authCheck = await requirePermission('customers.view')
+        if (!authCheck.authorized) {
             return NextResponse.json(
-                { success: false, error: 'Unauthorized' },
-                { status: 401 }
+                { success: false, error: authCheck.error },
+                { status: authCheck.status, headers: ADMIN_NO_STORE }
             )
         }
 
         const { id } = await params
-        const supabase = await createClerkSupabaseClient()
-
-        // Verify admin access
-        const { data: adminProfile } = await supabase
-            .from('admin_profiles')
-            .select('is_active')
-            .eq('user_id', userId)
-            .single()
-
-        if (!adminProfile?.is_active) {
-            return NextResponse.json(
-                { success: false, error: 'Admin access required' },
-                { status: 403 }
-            )
-        }
+        const supabase = createAdminClient()
 
         // Get verification with documents
         const { data: verification, error } = await supabase
@@ -66,12 +54,11 @@ export async function PATCH(
     { params }: { params: Promise<{ id: string }> }
 ) {
     try {
-        const { userId } = await auth()
-
-        if (!userId) {
+        const authCheck = await requirePermission('quotes.review')
+        if (!authCheck.authorized) {
             return NextResponse.json(
-                { success: false, error: 'Unauthorized' },
-                { status: 401 }
+                { success: false, error: authCheck.error },
+                { status: authCheck.status, headers: ADMIN_NO_STORE }
             )
         }
 
@@ -93,21 +80,8 @@ export async function PATCH(
             )
         }
 
-        const supabase = await createClerkSupabaseClient()
-
-        // Verify admin access and get admin profile ID
-        const { data: adminProfile } = await supabase
-            .from('admin_profiles')
-            .select('id, is_active')
-            .eq('user_id', userId)
-            .single()
-
-        if (!adminProfile?.is_active) {
-            return NextResponse.json(
-                { success: false, error: 'Admin access required' },
-                { status: 403 }
-            )
-        }
+        const supabase = createAdminClient()
+        const adminProfile = authCheck.adminUser
 
         // Get verification details before updating
         const { data: verification, error: fetchError } = await supabase

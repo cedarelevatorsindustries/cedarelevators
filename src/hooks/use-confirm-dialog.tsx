@@ -1,22 +1,14 @@
 "use client"
 
 import { useState, useCallback } from 'react'
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { ActionBar } from '@/components/matos-ui/action-bar'
 
 interface ConfirmOptions {
     title?: string
     description: string
     confirmText?: string
     cancelText?: string
+    tone?: 'default' | 'destructive' | 'success' | 'warning' | 'info'
 }
 
 export function useConfirmDialog() {
@@ -52,27 +44,20 @@ export function useConfirmDialog() {
     }, [resolvePromise])
 
     const ConfirmDialog = useCallback(() => (
-        <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>{options.title || 'Confirm Action'}</AlertDialogTitle>
-                    <AlertDialogDescription>{options.description}</AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel onClick={handleCancel}>
-                        {options.cancelText || 'Cancel'}
-                    </AlertDialogCancel>
-                    <AlertDialogAction
-                        onClick={handleConfirm}
-                        className="bg-orange-600 hover:bg-orange-700 text-white"
-                    >
-                        {options.confirmText || 'OK'}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+        <ActionBar
+            open={isOpen}
+            tone={options.tone ?? 'destructive'}
+            placement="bottomCenter"
+            title={options.title || 'Confirm Action'}
+            description={options.description}
+            confirmLabel={options.confirmText || 'Confirm'}
+            cancelLabel={options.cancelText || 'Cancel'}
+            actions={{
+                onConfirm: handleConfirm,
+                onCancel: handleCancel,
+            }}
+        />
     ), [isOpen, options, handleConfirm, handleCancel])
 
     return { confirm, ConfirmDialog }
 }
-

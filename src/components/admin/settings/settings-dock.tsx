@@ -21,12 +21,12 @@ export function SettingsDock() {
   const { requestNavigation } = useSettings()
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false)
 
-  const navigateTo = (href: string) => {
-    if (pathname === href) return
-    requestNavigation(href, () => router.push(href))
-  }
-
   const dockItems: DockItemData[] = useMemo(() => {
+    const navigateTo = (href: string) => {
+      if (pathname === href) return
+      requestNavigation(href, () => router.push(href))
+    }
+
     const isGeneral =
       pathname === "/admin/settings/general" ||
       pathname === "/admin/settings/store" ||
@@ -37,7 +37,9 @@ export function SettingsDock() {
       pathname.startsWith("/admin/settings/cms") ||
       pathname === "/admin/settings/promotion"
     const isEmail = pathname === "/admin/settings/email"
-    const isAccount = pathname === "/admin/settings/profile"
+    const isAccount =
+      pathname === "/admin/settings/profile" ||
+      pathname === "/admin/settings/security"
 
     return [
       {
@@ -107,7 +109,7 @@ export function SettingsDock() {
             strokeWidth={1.85}
           />
         ),
-        label: "Account",
+        label: "Accounts",
         active: isAccount,
         onClick: () => navigateTo("/admin/settings/profile"),
       },

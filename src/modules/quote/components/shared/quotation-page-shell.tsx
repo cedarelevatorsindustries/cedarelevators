@@ -64,7 +64,7 @@ export function QuotationPageHeader({
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div className="space-y-1.5 max-w-2xl">
           {eyebrow && (
-            <p className="type-eyebrow text-orange-600">{eyebrow}</p>
+            <p className="type-eyebrow text-orange-700">{eyebrow}</p>
           )}
           <h1 className="type-section text-gray-900">{title}</h1>
           {description && (

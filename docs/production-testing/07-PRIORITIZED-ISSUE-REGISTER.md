@@ -1,0 +1,55 @@
+# 07 — Prioritized Production Issue Register
+
+**Severity Definitions:**
+- **P0 (Blocker):** Security breach, data corruption, or core business flow failure. Blocks production release.
+- **P1 (High):** Serious security weakness, RLS/storage misconfiguration, or broken quality gate. Fix before public launch.
+- **P2 (Medium):** Functional/SEO/maintainability defect or drift with low immediate blast radius. Fix before Stage 4 sign-off.
+- **P3 (Low):** Minor warning, unused feature gap, or cosmetic/hygiene cleanup.
+
+---
+
+## P0 — Critical Production Blockers
+
+| ID | Title | Evidence & Location | Impact | Classification | Recommended Fix (Stage 2) |
+|---|---|---|---|---|---|
+| **ISS-001** | **Unauthenticated Admin API Routes with Service-Role DB Write Access** | `src/app/api/admin/products/import/execute/route.ts` (`createAdminClient()`, no auth), `filter-attributes/[id]/route.ts`, `reports/generate/route.ts`, `analytics/{sales,products,customers}/route.ts`, `products/import/{preview,template}/route.ts`, `update-collections-location/route.ts` (mutates DB on `GET`). `src/proxy.ts` passes `/api/*` directly through. | Any unauthenticated external caller can bulk-create/overwrite products & variants, mutate collections/attributes, or exfiltrate sales/customer analytics. | **Confirmed Root Cause** | Add `requireAdmin()` + granular `requirePermission()` to all active `/api/admin/**` routes; delete or disable `update-collections-location` and dormant legacy endpoints. |
+| **ISS-002** | **Unauthenticated Service-Role Server Actions** | `src/lib/actions/banner-slides.ts` (`createBannerSlide`, `updateBannerSlide`, `deleteBannerSlide`), `applications.ts` (`ensureSupabase()` falls back to `createAdminClient()`), `collections.ts`, `elevator-types.ts`, `subcategories.ts`, `policies-cms.ts`, `warranty-cms.ts`, `why-choose-cms.ts`, `admin-cms.ts`. | Next.js Server Actions are publicly callable HTTP POST endpoints; unauthenticated callers can invoke mutations that execute with Supabase service-role privileges, bypassing RLS. | **Confirmed Root Cause** | Enforce `requireAdmin()` / `requirePermission()` at the top of every admin mutation Server Action; remove silent `createAdminClient()` fallback in `ensureSupabase()`. |
+| **ISS-003** | **`quote-documents` Storage Bucket Rejects Visiting-Card Image Uploads** | Live Supabase `storage.buckets` (`hbkdbrxzqaraarivudej`): `quote-documents` has `allowed_mime_types: ["application/pdf"]` only. `src/lib/media/media-config.ts` and `/quotes/new` (`quote-form.tsx`) accept and prompt for `JPG, PNG, WebP` visiting cards. | Every B2B guest who chooses "Upload Visiting Card / Document" and uploads a JPG/PNG/WebP photo fails at Supabase Storage with a MIME rejection error. | **Confirmed Root Cause** | Update `quote-documents` bucket `allowed_mime_types` via migration to `["application/pdf","image/jpeg","image/jpg","image/png","image/webp"]`. |
+
+---
+
+## P1 — High-Priority Security, Data & Quality Gate Issues
+
+| ID | Title | Evidence & Location | Impact | Classification | Recommended Fix (Stage 2) |
+|---|---|---|---|---|---|
+| **ISS-004** | **`business-documents` Storage Bucket Is Public (`public: true`)** | Live `storage.buckets`: `business-documents` has `public: true` (`allowed_mime_types: pdf, jpg, png`). | Any business verification document uploaded to `business-documents` is publicly downloadable without authentication. | **Confirmed Root Cause** | Set `public: false` on `business-documents` (or migrate any remaining usages to private `business-verification-documents` / `quote-documents`). |
+| **ISS-005** | **4 Live Tables Have RLS Disabled (`rls_enabled: false`)** | Live DB: `categories`, `product_applications`, `reference_configs`, `subcategories` have `rls_enabled: false, policy_count: 0`. | Direct PostgREST requests with the public `anon` key can read/write/corrupt `reference_configs` (SKU/QT/CUS counters!) and catalog tables. | **Confirmed Root Cause** | Enable RLS on all 4 tables; allow public `SELECT` only on catalog tables (`categories`, `subcategories`, `product_applications`) and restrict writes & all `reference_configs` access to service-role / admin only. |
+| **ISS-006** | **5 Live Tables Have RLS Enabled with Zero Policies** | Live DB: `quote_invoices`, `quote_invoice_items`, `quote_invoice_payments`, `invoice_counters`, `admin_users` (`rls_enabled: true, policy_count: 0`). | Any non-service-role query silently returns 0 rows / fails; undocumented implicit reliance on service-role bypass. | **Confirmed Root Cause** | Add explicit admin-only / service-role RLS policies via migration and document access contract. |
+| **ISS-007** | **Legacy `@clerk/nextjs` Auth Still Active on 7 Admin API Routes** | `/api/admin/business-verifications/[id]`, `/api/admin/elevator-types/[id]*`, `/api/admin/export/products`, `/api/admin/import/products`, `/api/admin/inventory/{low-stock,stats}` (and 55 total files importing `@clerk`). | Admin portal uses Supabase Auth, so Clerk-guarded admin routes either fail for real admins or expose inconsistent auth behavior. | **Confirmed Root Cause** | Migrate needed routes (`inventory/*`, `export/products`, `elevator-types/*`) to Supabase `requireAdmin()` + RBAC; decommission dormant Clerk routes. |
+| **ISS-008** | **`GUEST_QUOTE_SECRET` Missing in Production & Local Env** | Verified via `vercel env ls production` & `.env`: `GUEST_QUOTE_SECRET` unset; `guest-quote-auth.ts` & `upload-session.ts` fall back to `SUPABASE_SERVICE_ROLE_KEY`. | Cryptographic key reuse between Supabase superuser DB key and HMAC OTP/cookie signing; rotates/leaks blast radius together. | **Confirmed Root Cause** | Generate dedicated 256-bit `GUEST_QUOTE_SECRET`, set in Vercel Production & Staging, and fail-closed in production when missing. |
+| **ISS-009** | **Test Runner Packages Missing & TypeScript Check Fails** | `package.json` scripts call `jest` and `playwright test` (neither installed); `pnpm exec tsc --noEmit` exits `1` with 40+ errors in `src/lib/auth/__tests__/admin-three-layer-auth.test.ts`. | Zero automated unit or E2E tests can run in CI; `tsc` gate is broken. | **Confirmed Root Cause** | Install Vitest + Playwright (Stage 2), migrate `.test.ts` files to Vitest imports, and restore green `tsc --noEmit`. |
+| **ISS-010** | **ESLint Fails (3 Errors + 2,375 Warnings)** | `pnpm run lint` exits `1`: 3 `react-hooks/refs` errors in `src/components/admin/settings/dock.tsx` (lines 215, 593, 594). | Blocks CI lint gate; React 19 ref-during-render bug can cause subtle UI glitches in Settings dock. | **Confirmed Root Cause** | Fix ref access during render in `dock.tsx` (move to `useEffect`/state) and establish zero-error ESLint CI gate. |
+| **ISS-011** | **Existing Contract Test Failing (`settings-redesign.test.mjs`)** | `node --test tests/*.test.mjs`: 42/43 pass, 1 fail at `tests/settings-redesign.test.mjs:61` (`assert.ok(content.includes('/api/upload'))`). | Stale contract assertion after media upload refactor to `/api/media/upload`. | **Confirmed Root Cause** | Update test assertion to match canonical `/api/media/upload` endpoint after verifying Website Settings upload works. |
+| **ISS-012** | **No Staging / Preview Environment Configured on Vercel** | `vercel env ls` shows env vars configured for `Production` only. | Prevents safe automated E2E/integration testing of quotes, invoices, payments, and stock deduction without polluting Production. | **Confirmed Root Cause** | Provision Staging Supabase project + Vercel Preview env vars before Stage 2 integration tests. |
+
+---
+
+## P2 — Medium-Priority Operational, SEO & Architecture Issues
+
+| ID | Title | Evidence & Location | Impact | Classification | Recommended Fix |
+|---|---|---|---|---|---|
+| **ISS-013** | **Migration Tracking Drift (9 Untracked Local SQL Files)** | `supabase_migrations.schema_migrations` stops at `20261130181131`; local `supabase/migrations/` has 9 newer files (`20261205_*`–`20261208_*`), some applied manually. | Rebuilding Staging from `supabase db push` may diverge from live Production schema. | **Confirmed Root Cause** | Reconcile `schema_migrations` history and verify idempotent clean replay onto Staging DB. |
+| **ISS-014** | **2-Hop Permanent Redirect on `/categories/:handle`** | `next.config.ts` redirects `/categories/:handle` -> `/catalog/categories/:handle`, then `src/proxy.ts` redirects -> `/products?category=:handle`. | Unnecessary redirect latency & SEO crawl budget waste. | **Confirmed Root Cause** | Point `next.config.ts` directly to `/products?category=:handle` (or handle solely in `src/proxy.ts`). |
+| **ISS-015** | **Missing Optional Production Env Vars (`ADMIN_NOTIFICATION_EMAIL`, `NEXT_PUBLIC_WHATSAPP_NUMBER`)** | Verified via `vercel env ls production`: both unset. | Relies on fallback values; WhatsApp floating button or admin alert routing may use hardcoded/empty defaults. | **Confirmed Root Cause** | Explicitly configure both in Vercel Production & verify `store_settings.email` is populated. |
+| **ISS-016** | **Admin Activity Log Backing Table Unverified** | `/admin/activity-log/page.tsx` fetches `/api/admin/activity-log`, while live DB has `quote_audit_log`, `order_audit_log`, `verification_audit_log` (no `admin_activity_logs` table). | Activity Log page may return empty or 500 error in production. | **Suspected / Needs Verification** | Inspect `/api/admin/activity-log/route.ts` and add integration test in Stage 2. |
+| **ISS-017** | **Unused & Deprecated Packages in `package.json`** | `pusher`, `pusher-js`, `react-beautiful-dnd` (React 19 incompatible), `@react-pdf/renderer` (0 usages), `lucid` (typo), plus dormant `razorpay` & `@clerk/nextjs`. | Larger install footprint, supply-chain surface, and peer-dependency risk. | **Confirmed Root Cause** | Prune 0-usage packages first; plan clean removal of Clerk/Razorpay if Phase 1 commerce stays dormant. |
+
+---
+
+## P3 — Low-Priority & Hygiene Items
+
+| ID | Title | Evidence & Location | Impact | Classification | Recommended Fix |
+|---|---|---|---|---|---|
+| **ISS-018** | **Testimonials Admin CMS Not Implemented** | Static `TestimonialsSection` component exists; no `testimonials` DB table or `/admin/testimonials` route. | Testimonials cannot be edited by admins without code deploy. | **Confirmed (`NOT IMPLEMENTED`)** | Clarify with product owner whether static testimonials are intentional for Phase 1 or require a CMS module later. |
+| **ISS-019** | **PostgreSQL Collation Version Mismatch Warning** | `supabase_logs.json` logs `database "postgres" has a collation version mismatch`. | Benign until index rebuild, but worth refreshing on Supabase maintenance window. | **Confirmed Root Cause** | Schedule `ALTER DATABASE postgres REFRESH COLLATION VERSION` during a low-traffic window or verify via Supabase support. |
+| **ISS-020** | **2,375 ESLint Warnings & Downgraded Hook Rules** | `eslint.config.mjs` sets `no-explicit-any`, `set-state-in-effect`, `immutability` to `warn`. | Technical debt obscures real React 19 bugs. | **Confirmed Root Cause** | Ratchet rules back to `error` module-by-module as Stage 2–3 hardening progresses. |

@@ -4,18 +4,21 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { auth } from '@clerk/nextjs/server'
-import { createServerSupabase } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import { exportToCSV, exportToExcel } from '@/lib/admin/bulk-export'
+
+const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
 
 export async function GET(request: NextRequest) {
   try {
-    const { userId } = await auth()
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const authCheck = await requirePermission('products.view')
+    if (!authCheck.authorized) {
+      return NextResponse.json(
+        { error: authCheck.error },
+        { status: authCheck.status, headers: ADMIN_NO_STORE }
+      )
     }
-
-    // TODO: Check if user is admin
 
     const searchParams = request.nextUrl.searchParams
     const format = searchParams.get('format') || 'csv'
@@ -23,7 +26,7 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status')
 
     // Fetch products from database
-    const supabase = await createServerSupabase()
+    const supabase = createAdminClient()
     let query = supabase
       .from('products')
       .select('*')

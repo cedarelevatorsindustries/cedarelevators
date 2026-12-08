@@ -1,6 +1,7 @@
 'use server'
 
 import { createAdminClient } from '@/lib/supabase/server'
+import { buildSkuSearchPatterns } from '@/lib/utils/sku'
 
 export interface ProductOption {
   value: string
@@ -32,7 +33,12 @@ export async function getProductsForQuote(searchQuery?: string): Promise<{
     if (searchQuery && searchQuery.trim()) {
       const safe = searchQuery.trim().replace(/[,%()]/g, '')
       if (safe) {
-        query = query.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%`)
+        const skuPatterns = buildSkuSearchPatterns(safe)
+        const orParts = [
+          `name.ilike.%${safe}%`,
+          ...skuPatterns.map((p) => `sku.ilike.%${p}%`),
+        ]
+        query = query.or(orParts.join(','))
       }
     }
 

@@ -12,7 +12,7 @@ test('1. Settings bottom dock has 5 navigation items and Logout at extreme right
   const teamIdx = content.indexOf('label: "Team"')
   const websiteIdx = content.indexOf('label: "Website"')
   const emailIdx = content.indexOf('label: "Email"')
-  const accountIdx = content.indexOf('label: "Account"')
+  const accountIdx = content.indexOf('label: "Accounts"')
   const sepIdx = content.lastIndexOf('separator: true')
   const logoutIdx = content.indexOf('label: "Logout"')
 
@@ -58,7 +58,7 @@ test('4. Website settings centralizes social media links and content editor', ()
   assert.ok(content.includes('socialFacebook'))
   assert.ok(content.includes('socialLinkedin'))
   assert.ok(content.includes('socialYoutube'))
-  assert.ok(content.includes('/api/upload'))
+  assert.ok(content.includes('/api/media/upload'))
 })
 
 test('5. Email settings never exposes Resend API key and includes all required toggles', () => {

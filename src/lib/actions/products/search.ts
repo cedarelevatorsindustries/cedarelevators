@@ -1,6 +1,7 @@
 "use server"
 
 import { createServerSupabaseClient } from "@/lib/supabase/server"
+import { buildSkuSearchPatterns } from "@/lib/utils/sku"
 
 export interface SearchResult {
     id: string
@@ -131,6 +132,9 @@ async function fallbackSearch(
         }
 
         const searchPattern = `%${query}%`
+        const skuOr = buildSkuSearchPatterns(query)
+            .map((p) => `sku.ilike.%${p}%`)
+            .join(',')
 
         const { data: products, error } = await supabase
             .from('products')
@@ -144,7 +148,7 @@ async function fallbackSearch(
                 short_description,
                 status
             `)
-            .or(`name.ilike.${searchPattern},description.ilike.${searchPattern},sku.ilike.${searchPattern}`)
+            .or(`name.ilike.${searchPattern},description.ilike.${searchPattern},${skuOr}`)
             .eq('status', 'active')
             .limit(limit)
             .range(offset, offset + limit - 1)

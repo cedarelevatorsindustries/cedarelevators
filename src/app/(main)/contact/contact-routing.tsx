@@ -45,7 +45,7 @@ export function ContactRouting() {
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Connect with the right team</h3>
             <div className="space-y-4">
                 <Select onValueChange={(val) => setDept(val as Department)}>
-                    <SelectTrigger className="w-full bg-white h-12">
+                    <SelectTrigger aria-label="Select support department" className="w-full bg-white h-12">
                         <SelectValue placeholder="What do you need help with?" />
                     </SelectTrigger>
                     <SelectContent>

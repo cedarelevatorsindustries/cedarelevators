@@ -1,6 +1,7 @@
 'use server'
 
 import { createServerSupabaseClient, createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import { revalidatePath } from 'next/cache'
 
 // ============================================================================
@@ -193,7 +194,9 @@ export async function getWhyChoosePublicDataAction(): Promise<{ data: WhyChooseD
 
 export async function updateHeroAction(data: { title: string; description: string }): Promise<{ error: string | null }> {
     try {
-        console.log('🔵 updateHeroAction called with:', data)
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         if (!supabase) {
@@ -242,6 +245,9 @@ export async function updateHeroAction(data: { title: string; description: strin
 
 export async function createItemAction(data: Omit<WhyChooseItem, 'id' | 'created_at' | 'updated_at'>): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         if (!supabase) {
@@ -273,6 +279,9 @@ export async function createItemAction(data: Omit<WhyChooseItem, 'id' | 'created
 
 export async function updateItemAction(id: string, data: Partial<Omit<WhyChooseItem, 'id' | 'created_at' | 'updated_at'>>): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         if (!supabase) {
@@ -298,6 +307,9 @@ export async function updateItemAction(id: string, data: Partial<Omit<WhyChooseI
 
 export async function deleteItemAction(id: string): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         if (!supabase) {
@@ -323,6 +335,9 @@ export async function deleteItemAction(id: string): Promise<{ error: string | nu
 
 export async function reorderItemsAction(items: { id: string; sort_order: number }[]): Promise<{ error: string | null }> {
     try {
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         if (!supabase) {
@@ -355,8 +370,8 @@ export async function reorderItemsAction(items: { id: string; sort_order: number
 
 export async function updateStatAction(id: string, data: any): Promise<{ error: string | null }> {
     try {
-        console.log('🔵 updateStatAction called with ID:', id)
-        console.log('🔵 updateStatAction data received:', data)
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
 
         const supabase = createAdminClient()
 
@@ -402,7 +417,9 @@ export async function updateStatAction(id: string, data: any): Promise<{ error: 
 
 export async function updateCTAAction(data: { title: string; description: string }): Promise<{ error: string | null }> {
     try {
-        console.log('🔵 updateCTAAction called with:', data)
+        const authCheck = await requirePermission('cms.about_why_choose')
+        if (!authCheck.authorized) return { error: authCheck.error }
+
         const supabase = createAdminClient()
 
         if (!supabase) {

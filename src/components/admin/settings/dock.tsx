@@ -212,7 +212,9 @@ function DockMenu({
   const [chosen, setChosen] = useState(false);
   const checks = rows.some(row => row && !row.separator && row.checked !== undefined);
 
-  callbacks.current = { onSelect, onDismiss, onBack, onExited };
+  useIsomorphicLayoutEffect(() => {
+    callbacks.current = { onSelect, onDismiss, onBack, onExited };
+  });
 
   useIsomorphicLayoutEffect(() => {
     const outer = outerRef.current;
@@ -590,8 +592,10 @@ export default function Dock({
     autoHide
   };
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
-  menuRef.current = menu;
+  useIsomorphicLayoutEffect(() => {
+    settingsRef.current = settings;
+    menuRef.current = menu;
+  });
 
   useEffect(() => {
     wakeRef.current?.();
@@ -889,22 +893,27 @@ export default function Dock({
     };
   }, []);
 
-  const closeMenu = useCallback((restore: boolean) => {
+  const closeMenu = (restore: boolean) => {
     const current = menuRef.current;
     if (!current || current.closing) return;
     const rows = settingsRef.current.items[current.index]?.menu ?? [];
     const next = { ...current, closing: true, restore, rows };
     menuRef.current = next;
     setMenu(next);
-  }, []);
+  };
 
-  const finishMenu = useCallback(() => {
+  const finishMenu = () => {
     const current = menuRef.current;
     menuRef.current = null;
     setMenu(null);
     actionsRef.current?.hold(null);
     if (current?.restore) itemRefs.current[current.index]?.focus({ preventScroll: true });
-  }, []);
+  };
+
+  const closeMenuRef = useRef(closeMenu);
+  useIsomorphicLayoutEffect(() => {
+    closeMenuRef.current = closeMenu;
+  });
 
   useEffect(() => {
     if (!menu || menu.closing) return undefined;
@@ -912,13 +921,13 @@ export default function Dock({
     const onDown = (event: PointerEvent) => {
       const target = event.target;
       if (target instanceof Element && (target.closest('[data-dock-menu]') || owner?.contains(target))) return;
-      closeMenu(false);
+      closeMenuRef.current(false);
     };
     const onScroll = (event: Event) => {
       if (event.target instanceof Element && event.target.closest('[data-dock-menu]')) return;
-      closeMenu(false);
+      closeMenuRef.current(false);
     };
-    const onAway = () => closeMenu(false);
+    const onAway = () => closeMenuRef.current(false);
     document.addEventListener('pointerdown', onDown, true);
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onAway);
@@ -929,7 +938,7 @@ export default function Dock({
       window.removeEventListener('resize', onAway);
       window.removeEventListener('blur', onAway);
     };
-  }, [menu, closeMenu]);
+  }, [menu]);
 
   const openMenu = (index: number, mode: 'keyboard' | 'pointer' | 'press') => {
     const node = itemRefs.current[index];

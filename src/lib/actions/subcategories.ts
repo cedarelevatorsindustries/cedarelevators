@@ -2,6 +2,7 @@
 
 import { revalidatePath, revalidateTag } from 'next/cache'
 import { createServerSupabaseClient, createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import type { CategoryFormData } from '@/lib/types/categories'
 
 // =============================================
@@ -28,7 +29,7 @@ const SUBCATEGORY_COLUMNS =
 
 export async function getAllSubcategories() {
     try {
-        const supabase = createAdminClient()
+        const supabase = ensureSupabase(createServerSupabaseClient())
 
         const { data, error } = await supabase
             .from('subcategories')
@@ -150,6 +151,16 @@ export async function getSubcategoryById(id: string) {
 
 export async function createSubcategory(formData: CategoryFormData) {
     try {
+        const authCheck = await requirePermission('catalogue.categories')
+        if (!authCheck.authorized) {
+            return {
+                category: null,
+                error: authCheck.error,
+                success: false,
+                isSubcategory: true
+            }
+        }
+
         const supabase = createAdminClient()
 
         if (!formData.parent_id) {
@@ -223,7 +234,16 @@ export async function createSubcategory(formData: CategoryFormData) {
 
 export async function updateSubcategory(id: string, formData: Partial<CategoryFormData>) {
     try {
-        const supabase = ensureSupabase(createServerSupabaseClient())
+        const authCheck = await requirePermission('catalogue.categories')
+        if (!authCheck.authorized) {
+            return {
+                category: null,
+                error: authCheck.error,
+                success: false
+            }
+        }
+
+        const supabase = createAdminClient()
 
         const updateData: any = {
             updated_at: new Date().toISOString()
@@ -294,7 +314,15 @@ export async function updateSubcategory(id: string, formData: Partial<CategoryFo
 
 export async function deleteSubcategory(id: string) {
     try {
-        const supabase = ensureSupabase(createServerSupabaseClient())
+        const authCheck = await requirePermission('catalogue.categories')
+        if (!authCheck.authorized) {
+            return {
+                error: authCheck.error,
+                success: false
+            }
+        }
+
+        const supabase = createAdminClient()
 
         // First, delete the junction table relationship
         await supabase

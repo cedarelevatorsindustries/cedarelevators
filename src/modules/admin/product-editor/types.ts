@@ -42,6 +42,7 @@ export interface DraftProductVariant {
 export interface ProductEditorFormData {
   // Card 01: Identity
   title: string
+  sku: string
   shortDescription: string
   status: ProductStatusValue
 

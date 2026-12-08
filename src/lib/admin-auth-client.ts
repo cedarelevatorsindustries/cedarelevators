@@ -7,6 +7,7 @@ export type AdminRole = 'super_admin' | 'admin' | 'manager' | 'staff'
 export interface AdminProfile {
     id: string
     user_id: string
+    username?: string | null
     role: AdminRole
     is_active: boolean
     approved_by: string | null
@@ -15,6 +16,8 @@ export interface AdminProfile {
     updated_at: string
     display_name?: string | null
     avatar_url?: string | null
+    last_mfa_verified_at?: string | null
+    last_email_otp_verified_at?: string | null
 }
 
 export interface AdminSettings {

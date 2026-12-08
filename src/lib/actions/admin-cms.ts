@@ -1,6 +1,7 @@
 "use server"
 
 import { createAdminClient } from "@/lib/supabase/server"
+import { requirePermission } from "@/lib/auth/rbac-server"
 import { revalidatePath } from "next/cache"
 
 export interface CMSPageInput {
@@ -39,6 +40,11 @@ export interface CMSPageFull {
  * Get all CMS pages (admin only)
  */
 export async function getAllCMSPages(): Promise<CMSPageFull[]> {
+    const authCheck = await requirePermission("cms.website")
+    if (!authCheck.authorized) {
+        return []
+    }
+
     const supabase = createAdminClient()
 
     const { data, error } = await supabase
@@ -58,6 +64,11 @@ export async function getAllCMSPages(): Promise<CMSPageFull[]> {
  * Get a single CMS page by ID (admin only)
  */
 export async function getCMSPageById(id: string): Promise<CMSPageFull | null> {
+    const authCheck = await requirePermission("cms.website")
+    if (!authCheck.authorized) {
+        return null
+    }
+
     const supabase = createAdminClient()
 
     const { data, error } = await supabase
@@ -78,6 +89,11 @@ export async function getCMSPageById(id: string): Promise<CMSPageFull | null> {
  * Create a new CMS page
  */
 export async function createCMSPage(input: CMSPageInput): Promise<{ success: boolean; id?: string; error?: string }> {
+    const authCheck = await requirePermission("cms.website")
+    if (!authCheck.authorized) {
+        return { success: false, error: authCheck.error }
+    }
+
     const supabase = createAdminClient()
 
     const { data, error } = await supabase
@@ -104,6 +120,11 @@ export async function updateCMSPage(
     id: string,
     input: Partial<CMSPageInput>
 ): Promise<{ success: boolean; error?: string }> {
+    const authCheck = await requirePermission("cms.website")
+    if (!authCheck.authorized) {
+        return { success: false, error: authCheck.error }
+    }
+
     const supabase = createAdminClient()
 
     const { error } = await supabase
@@ -137,6 +158,11 @@ export async function updateCMSPage(
  * Delete a CMS page
  */
 export async function deleteCMSPage(id: string): Promise<{ success: boolean; error?: string }> {
+    const authCheck = await requirePermission("cms.website")
+    if (!authCheck.authorized) {
+        return { success: false, error: authCheck.error }
+    }
+
     const supabase = createAdminClient()
 
     // Get slug before deleting for revalidation
@@ -183,6 +209,11 @@ export async function unpublishCMSPage(id: string): Promise<{ success: boolean; 
  * Duplicate a CMS page
  */
 export async function duplicateCMSPage(id: string): Promise<{ success: boolean; id?: string; error?: string }> {
+    const authCheck = await requirePermission("cms.website")
+    if (!authCheck.authorized) {
+        return { success: false, error: authCheck.error }
+    }
+
     const supabase = createAdminClient()
 
     // Get the original page

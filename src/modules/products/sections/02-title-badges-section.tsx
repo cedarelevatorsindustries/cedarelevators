@@ -1,9 +1,11 @@
 "use client"
 
 import { Star, Award, TrendingUp, Zap } from "lucide-react"
+import { CopyableSku } from "@/components/common/copyable-sku"
 
 interface TitleBadgesSectionProps {
   title: string
+  sku?: string | null
   rating?: number
   reviewCount?: number
   badges?: Array<"bestseller" | "new" | "featured" | "verified">
@@ -13,6 +15,7 @@ interface TitleBadgesSectionProps {
 
 export default function TitleBadgesSection({
   title,
+  sku,
   rating = 0,
   reviewCount = 0,
   badges = [],
@@ -58,6 +61,13 @@ export default function TitleBadgesSection({
       <h1 className="text-3xl lg:text-4xl font-bold text-gray-900 leading-tight">
         {title}
       </h1>
+
+      {/* Product SKU with Copy */}
+      {sku && (
+        <div>
+          <CopyableSku sku={sku} label="SKU:" size="sm" pill />
+        </div>
+      )}
 
       {/* Short Description (2-3 lines max) */}
       {truncatedDescription && (

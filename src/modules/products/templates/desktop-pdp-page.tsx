@@ -103,7 +103,7 @@ export default function ProductDetailPage({
   // Extract metadata
   const badges = product.metadata?.badges as any[] || []
   const specifications = product.specifications?.map(s => ({ label: s.key, value: s.value })) || [
-    { label: "SKU", value: product.id },
+    { label: "SKU", value: (product as any).sku || product.id },
     { label: "Category", value: product.category_id || "N/A" }
   ]
   // const reviews = product.metadata?.reviews as any[] || []
@@ -305,9 +305,10 @@ export default function ProductDetailPage({
             <div className="space-y-6">
               {/* Product Info Section */}
               <div className="bg-white rounded-lg p-6 space-y-6">
-                {/* Badges → Title → Description → SKU → Stars */}
+                {/* Badges → Title → SKU → Description → Stars */}
                 <TitleBadgesSection
                   title={product.title || ""}
+                  sku={selectedVariant?.sku || (product as any).sku || null}
                   badges={badges}
                   description={product.description || ""}
                   rating={reviews.length > 0 ? averageRating : undefined}

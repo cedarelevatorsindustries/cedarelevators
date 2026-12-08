@@ -1,14 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server'
 // CSV Import Execute - Handles product and variant creation/updates
 import { createAdminClient } from '@/lib/supabase/server'
+import { requirePermission } from '@/lib/auth/rbac-server'
 import type { ProductGroup, ImportResult, ImportError } from '@/lib/types/csv-import'
 import { generateSKU } from '@/lib/actions/sku-generator'
+
+const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
 
 /**
  * POST /api/admin/products/import/execute
  * Executes bulk import of products and variants using junction table architecture
  */
 export async function POST(request: NextRequest) {
+  const authCheck = await requirePermission('products.create')
+  if (!authCheck.authorized) {
+    return NextResponse.json(
+      { success: false, error: authCheck.error },
+      { status: authCheck.status, headers: ADMIN_NO_STORE }
+    )
+  }
+
   const startTime = Date.now()
   const supabase = createAdminClient() // Use admin client for service-role access
 

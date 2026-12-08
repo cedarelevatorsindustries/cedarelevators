@@ -1,9 +1,16 @@
 'use server'
 
-import { createServerSupabase } from '@/lib/supabase/server'
-import { requireAdmin, requirePermission, type AdminUserRecord } from '@/lib/auth/require-admin'
+import { createServerSupabase, createAdminClient } from '@/lib/supabase/server'
+import { requireAdmin, requireAdminStage, requirePermission, type AdminAuthStage, type AdminUserRecord } from '@/lib/auth/require-admin'
 import { createClient } from '@supabase/supabase-js'
 import { getAdminAuthOrigin } from '@/lib/config/urls'
+import {
+    getRequestClientMeta,
+    maskEmailAddress,
+    revokeAllEmailOtpSessionsForUser,
+    revokeCurrentEmailOtpSession,
+} from '@/lib/auth/admin-email-otp'
+import { checkRateLimit } from '@/lib/services/rate-limit'
 import {
     getAdminProfile,
     verifySetupKey,
@@ -32,30 +39,71 @@ import {
     deleteAdminUser,
     updateAdminRole
 } from '@/lib/admin-auth-server'
-import { logActivity } from '@/lib/admin/activity-log'
+import { logActivity, logSecurityEvent } from '@/lib/admin/activity-log'
 import { revalidatePath } from 'next/cache'
 
 /**
- * Admin Login Action
- * Validates credentials via Supabase Auth and authoritatively verifies
- * administrator status using requireAdmin('staff').
+ * Resolve a username (or email) to a Supabase Auth email purely server-side.
+ * NEVER exposed as a public endpoint and never reveals whether an account exists.
  */
-export async function adminLoginAction(email: string, password: string) {
+async function resolveAdminLoginEmail(identifier: string): Promise<string | null> {
+    const clean = identifier.trim().toLowerCase()
+    if (!clean) return null
+
+    // If the admin typed an email address directly, use it
+    if (clean.includes('@')) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+        return emailRegex.test(clean) ? clean : null
+    }
+
+    // Otherwise resolve username via public.admin_profiles -> auth.users
     try {
-        // 1. Input Validation
-        if (!email || typeof email !== 'string' || !email.trim()) {
-            return {
-                success: false,
-                error: 'Email address is required.'
-            }
+        const supabaseAdmin = createAdminClient()
+        const { data: profile, error } = await supabaseAdmin
+            .from('admin_profiles')
+            .select('user_id')
+            .ilike('username', clean)
+            .maybeSingle()
+
+        if (error || !profile?.user_id) {
+            return null
         }
 
-        const cleanEmail = email.trim().toLowerCase()
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-        if (!emailRegex.test(cleanEmail)) {
+        const { data: userRes, error: userErr } = await supabaseAdmin.auth.admin.getUserById(
+            profile.user_id
+        )
+        if (userErr || !userRes?.user?.email) {
+            return null
+        }
+
+        return userRes.user.email.trim().toLowerCase()
+    } catch {
+        return null
+    }
+}
+
+/**
+ * Step 1: Admin Username + Password Login Action
+ * Validates credentials via Supabase Auth (resolving username server-side),
+ * verifies active admin_profiles record, and transitions to Step 2 (TOTP MFA).
+ * NEVER grants Admin Dashboard access directly.
+ */
+export async function adminLoginAction(identifier: string, password: string): Promise<{
+    success: boolean
+    nextStep?: 'email_otp'
+    maskedEmail?: string
+    role?: AdminRole
+    userId?: string
+    displayName?: string | null
+    pending?: boolean
+    error?: string
+}> {
+    try {
+        // 1. Input Validation
+        if (!identifier || typeof identifier !== 'string' || !identifier.trim()) {
             return {
                 success: false,
-                error: 'Please enter a valid email address.'
+                error: 'Username is required.'
             }
         }
 
@@ -66,51 +114,117 @@ export async function adminLoginAction(email: string, password: string) {
             }
         }
 
+        const cleanIdentifier = identifier.trim().toLowerCase()
+        const { ipAddress, userAgent } = await getRequestClientMeta()
+
+        // Rate limiting per IP and per normalized identifier
+        const [ipRate, idRate] = await Promise.all([
+            checkRateLimit(`admin-login:ip:${ipAddress}`, 20, 600),
+            checkRateLimit(`admin-login:id:${cleanIdentifier}`, 10, 600),
+        ])
+
+        if (!ipRate.allowed || !idRate.allowed) {
+            const wait = Math.max(ipRate.retryAfterSeconds, idRate.retryAfterSeconds)
+            return {
+                success: false,
+                error: `Too many sign-in attempts. Please wait ${wait} seconds and try again.`
+            }
+        }
+
+        // 2. Server-side username -> email resolution (no enumeration)
+        const resolvedEmail = await resolveAdminLoginEmail(cleanIdentifier)
+        if (!resolvedEmail) {
+            await logSecurityEvent({
+                admin_id: 'unknown',
+                admin_email: cleanIdentifier,
+                action: 'login_failed',
+                details: { reason: 'invalid_credentials' },
+                ip_address: ipAddress,
+                user_agent: userAgent,
+            })
+            return {
+                success: false,
+                error: 'Invalid username or password.'
+            }
+        }
+
         const supabase = await createServerSupabase()
 
-        // 2. Sign in with Supabase Auth
+        // Clear any stale Step 3 Email OTP cookie before starting a fresh sign-in
+        await revokeCurrentEmailOtpSession()
+
+        // 3. Authenticate with Supabase Auth
         const { data, error: signInError } = await supabase.auth.signInWithPassword({
-            email: cleanEmail,
+            email: resolvedEmail,
             password
         })
 
         if (signInError || !data.user) {
+            await logSecurityEvent({
+                admin_id: 'unknown',
+                admin_email: resolvedEmail,
+                action: 'login_failed',
+                details: { reason: 'invalid_credentials' },
+                ip_address: ipAddress,
+                user_agent: userAgent,
+            })
             return {
                 success: false,
-                error: 'Invalid email or password.'
+                error: 'Invalid username or password.'
             }
         }
 
-        // 3. Authoritative Server-Side Authorization Check via requireAdmin()
-        // Validates UUID against public.admin_profiles, role hierarchy, and active status
-        const authResult = await requireAdmin('staff')
+        // 4. Verify Layer 1 (active admin profile + RBAC existence)
+        const stage1Check = await requireAdminStage('password_only', 'staff')
 
-        if (!authResult.authorized) {
-            // Immediately purge session to prevent lingering cookies for non-admins
+        if (!stage1Check.authorized) {
+            // Immediately purge session to prevent lingering cookies for non-admins / suspended accounts
             await supabase.auth.signOut()
+            await revokeCurrentEmailOtpSession(data.user.id)
 
-            if (authResult.error?.toLowerCase().includes('inactive')) {
+            await logSecurityEvent({
+                admin_id: data.user.id,
+                admin_email: resolvedEmail,
+                action: stage1Check.authStage === 'inactive' ? 'login_blocked_inactive' : 'login_blocked_unauthorized',
+                details: { auth_stage: stage1Check.authStage },
+                ip_address: ipAddress,
+                user_agent: userAgent,
+            })
+
+            if (stage1Check.authStage === 'inactive') {
                 return {
                     success: false,
-                    error: 'Your administrator account is inactive or pending approval.',
+                    error: 'Your administrator account is suspended or awaiting approval.',
                     pending: true
                 }
             }
 
             return {
                 success: false,
-                error: 'Access denied: Administrator privileges required.'
+                error: 'Invalid username or password.'
             }
         }
 
+        // 5. Proceed to Step 2: Email OTP verification
+        await logSecurityEvent({
+            admin_id: stage1Check.adminUser.user_id,
+            admin_email: stage1Check.adminUser.email,
+            action: 'login_password_verified',
+            details: { next_step: 'email_otp' },
+            ip_address: ipAddress,
+            user_agent: userAgent,
+        })
+
         return {
             success: true,
-            role: authResult.adminUser.role,
-            userId: authResult.adminUser.user_id,
-            displayName: authResult.adminUser.display_name
+            nextStep: 'email_otp',
+            maskedEmail: maskEmailAddress(stage1Check.adminUser.email),
+            role: stage1Check.adminUser.role,
+            userId: stage1Check.adminUser.user_id,
+            displayName: stage1Check.adminUser.display_name
         }
     } catch (error: any) {
-        console.error('[Admin Login] Login exception:', error.message)
+        console.error('[Admin Login] Login exception:', error?.message)
         return {
             success: false,
             error: 'An unexpected error occurred during login. Please try again.'
@@ -487,10 +601,18 @@ export async function updateAdminRoleAction(userId: string, newRole: AdminRole) 
 
 /**
  * Get Current Admin Action
- * Returns the current admin user and profile
+ * Enforces full 3-layer authentication before returning admin profile details.
  */
 export async function getCurrentAdminAction() {
     try {
+        const authCheck = await requireAdmin('staff')
+        if (!authCheck.authorized) {
+            return {
+                success: false,
+                error: authCheck.error || 'Not authenticated'
+            }
+        }
+
         const admin = await getCurrentAdmin()
 
         if (!admin) {
@@ -516,10 +638,14 @@ export async function getCurrentAdminAction() {
 
 /**
  * Authoritative Server Session Verification for Admin Portal
- * Uses requireAdmin('staff') to cryptographically verify user and check admin_profiles
+ * Enforces ALL THREE authentication layers via requireAdmin('staff'):
+ *   1. Supabase Auth session + active admin_profiles + RBAC
+ *   2. Supabase native TOTP MFA (AAL2)
+ *   3. Server-side Resend Email OTP transaction bound to current session
  */
 export async function checkAdminSessionAction(): Promise<{
-    status: 'authenticated' | 'unauthenticated' | 'unauthorized' | 'inactive'
+    status: AdminAuthStage
+    maskedEmail?: string
     user?: {
         id: string
         email: string
@@ -550,22 +676,9 @@ export async function checkAdminSessionAction(): Promise<{
             }
         }
 
-        if (res.status === 401) {
-            return {
-                status: 'unauthenticated',
-                error: res.error
-            }
-        }
-
-        if (res.error?.toLowerCase().includes('inactive')) {
-            return {
-                status: 'inactive',
-                error: res.error
-            }
-        }
-
         return {
-            status: 'unauthorized',
+            status: res.authStage,
+            maskedEmail: res.maskedEmail,
             error: res.error
         }
     } catch (err: any) {
@@ -579,11 +692,27 @@ export async function checkAdminSessionAction(): Promise<{
 
 /**
  * Admin Logout Action
- * Signs out of Supabase Auth server session
+ * Revokes the server-side Email OTP transaction, clears HttpOnly MFA cookie,
+ * logs the logout security event, and signs out of Supabase Auth.
  */
 export async function adminLogoutAction() {
     try {
         const supabase = await createServerSupabase()
+        const { data: { user } } = await supabase.auth.getUser()
+
+        await revokeCurrentEmailOtpSession(user?.id)
+
+        if (user) {
+            const { ipAddress, userAgent } = await getRequestClientMeta()
+            await logSecurityEvent({
+                admin_id: user.id,
+                admin_email: user.email || 'unknown',
+                action: 'logout',
+                ip_address: ipAddress,
+                user_agent: userAgent,
+            })
+        }
+
         await supabase.auth.signOut()
         return { success: true }
     } catch (err: any) {
@@ -678,7 +807,9 @@ export async function adminResetPasswordAction(password: string) {
             }
         }
 
-        // Sign out of recovery session so admin logs in cleanly with new credentials
+        // Revoke all Email OTP sessions and sign out of recovery session so admin logs in cleanly with new credentials
+        await revokeAllEmailOtpSessionsForUser(user.id)
+        await revokeCurrentEmailOtpSession(user.id)
         await supabase.auth.signOut()
 
         return {
