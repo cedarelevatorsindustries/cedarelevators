@@ -5,15 +5,11 @@ import {
   getAppBaseUrl,
   normalizeEmail,
 } from '@/lib/auth/guest-quote-auth'
-import { getAdminBaseUrl } from '@/lib/config/urls'
 import {
   dispatchQuoteNotification,
   getVerifiedCompanyConfig,
 } from '@/lib/services/quote-notifications'
-import {
-  sendAdminNewQuoteAlertEmail,
-  sendQuoteSubmissionConfirmationEmail,
-} from '@/lib/services/email'
+import { sendQuoteSubmissionConfirmationEmail } from '@/lib/services/email'
 
 export type SubmitQuoteResult =
   | {
@@ -355,16 +351,15 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
   let emailStatus: 'sent' | 'failed' = 'sent'
 
   if (!isDuplicate) {
-    const { storeSettings, adminRecipient } = await getVerifiedCompanyConfig()
+    const { storeSettings } = await getVerifiedCompanyConfig()
     const baseUrl = getAppBaseUrl()
-    const adminBaseUrl = getAdminBaseUrl()
     const submittedDate = new Date().toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
     })
 
-    // Fire both outbox notifications cleanly without letting email failure fail quote creation
+    // Send customer confirmation only (admin alerts are handled in-app via navbar Bell/Quotes badge to conserve daily email quota)
     const [customerNotifResult] = await Promise.allSettled([
       dispatchQuoteNotification({
         quoteId,
@@ -412,42 +407,6 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
             supportPhone: storeSettings?.support_phone,
           }),
       }),
-      adminRecipient
-        ? dispatchQuoteNotification({
-          quoteId,
-          eventType: 'admin_new_quote_alert',
-          recipientEmail: adminRecipient,
-          subject: isServiceEnquiry
-            ? `New Service Enquiry (${resolvedService?.name || 'Service'}) - ${referenceNumber}`
-            : requestType === 'general'
-              ? `New General Enquiry - ${referenceNumber}`
-              : `New Quotation Request - ${referenceNumber}`,
-          dedupeKey: `admin_new_quote_alert:${quoteId}`,
-          payload: {
-            quoteNumber,
-            enquiryReference,
-            customerReference,
-            referenceNumber,
-            requestType,
-            enquiryType: isServiceEnquiry ? 'service' : 'product',
-            serviceName: resolvedService?.name || null,
-            itemsCount,
-          },
-          sendFn: () =>
-            sendAdminNewQuoteAlertEmail(adminRecipient, {
-              quoteId,
-              quoteNumber: referenceNumber,
-              customerName: valid.name.trim(),
-              companyName: valid.company_name?.trim() || null,
-              email: emailNorm,
-              phone: valid.phone.trim(),
-              requestType,
-              itemsCount,
-              submittedDate,
-              adminQuoteUrl: `${adminBaseUrl}/quotes/${quoteId}`,
-            }),
-        })
-        : Promise.resolve(),
     ])
 
     if (

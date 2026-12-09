@@ -111,6 +111,7 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
   const [showIssueModal, setShowIssueModal] = useState(false)
   const [showRejectModal, setShowRejectModal] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
+  const [notifyCustomerOnReject, setNotifyCustomerOnReject] = useState(false)
   const [serviceNoteInput, setServiceNoteInput] = useState('')
   const [isUpdatingServiceStatus, setIsUpdatingServiceStatus] = useState(false)
   const [isSavingServiceNote, setIsSavingServiceNote] = useState(false)
@@ -547,11 +548,16 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
     }
     setIsSaving(true)
     try {
-      const result = await rejectQuote(quote.id, rejectReason.trim(), true)
+      const result = await rejectQuote(quote.id, rejectReason.trim(), notifyCustomerOnReject)
       if (result.success) {
-        toast.success('Quotation rejected and customer notified.')
+        toast.success(
+          notifyCustomerOnReject
+            ? 'Quotation rejected and customer notified.'
+            : 'Quotation rejected.'
+        )
         setShowRejectModal(false)
         setRejectReason('')
+        setNotifyCustomerOnReject(false)
         await loadQuote()
       } else {
         toast.error(result.error || 'Failed to reject quotation')
@@ -1221,6 +1227,15 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
                 rows={4}
                 className="w-full px-3 py-2 border border-[#EAE8E2] rounded-lg focus:ring-2 focus:ring-red-500/20 focus:border-red-500 resize-none text-sm outline-none"
               />
+              <label className="flex items-center gap-2 text-xs text-[#3D3A34] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={notifyCustomerOnReject}
+                  onChange={(e) => setNotifyCustomerOnReject(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-[#D6D3CD] text-[#E85A24] focus:ring-[#E85A24]"
+                />
+                <span>Notify customer via email</span>
+              </label>
               <div className="flex gap-3">
                 <Button
                   variant="outline"

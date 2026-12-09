@@ -19,6 +19,7 @@ import {
 } from "lucide-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { GlobalSearch } from "@/components/common/global-search"
 import { useAdminNavCounts, type AdminNavCounts } from "@/lib/hooks/use-admin-nav-counts"
 import { AdminNotificationDrawer } from "./admin-notification-drawer"
@@ -223,47 +224,108 @@ export function AdminTopNavbar({
             {/* Brevo Mail Service Daily Credit Ring (Hero only) */}
             {mailCredits?.configured &&
               typeof mailCredits.percentRemaining === "number" &&
-              typeof mailCredits.creditsRemaining === "number" && (
-                <div
-                  title={`Mail Service (${mailCredits.provider.toUpperCase()}): ${mailCredits.creditsRemaining}/${mailCredits.dailyLimit ?? 300} left (${mailCredits.percentRemaining}%)`}
-                  aria-label={`Mail credits: ${mailCredits.creditsRemaining} of ${mailCredits.dailyLimit ?? 300} left`}
-                  className="cedar-admin-glass-btn relative cursor-default"
-                >
-                  <svg
-                    viewBox="0 0 20 20"
-                    className="h-4 w-4 -rotate-90"
-                    aria-hidden="true"
-                  >
-                    <circle
-                      cx="10"
-                      cy="10"
-                      r="7"
-                      fill="none"
-                      stroke="rgba(255,255,255,0.22)"
-                      strokeWidth="2.4"
-                    />
-                    <circle
-                      cx="10"
-                      cy="10"
-                      r="7"
-                      fill="none"
-                      stroke={
-                        mailCredits.percentRemaining > 50
-                          ? "#4ADE80"
-                          : mailCredits.percentRemaining >= 20
-                            ? "#FACC15"
-                            : "#F87171"
-                      }
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                      strokeDasharray={2 * Math.PI * 7}
-                      strokeDashoffset={
-                        2 * Math.PI * 7 * (1 - mailCredits.percentRemaining / 100)
-                      }
-                    />
-                  </svg>
-                </div>
-              )}
+              typeof mailCredits.creditsRemaining === "number" && (() => {
+                const dailyLimit = mailCredits.dailyLimit ?? 300
+                const usedCount = Math.max(0, dailyLimit - mailCredits.creditsRemaining)
+                const ringColor =
+                  mailCredits.percentRemaining > 50
+                    ? "#4ADE80"
+                    : mailCredits.percentRemaining >= 20
+                      ? "#FACC15"
+                      : "#F87171"
+
+                return (
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        title={`Mail Service (${mailCredits.provider.toUpperCase()}): ${mailCredits.creditsRemaining}/${dailyLimit} left (${mailCredits.percentRemaining}%)`}
+                        aria-label={`Mail credits: ${mailCredits.creditsRemaining} of ${dailyLimit} left`}
+                        className="cedar-admin-glass-btn relative cursor-pointer transition-colors hover:bg-white/25"
+                      >
+                        <svg
+                          viewBox="0 0 20 20"
+                          className="h-4 w-4 -rotate-90"
+                          aria-hidden="true"
+                        >
+                          <circle
+                            cx="10"
+                            cy="10"
+                            r="7"
+                            fill="none"
+                            stroke="rgba(255,255,255,0.22)"
+                            strokeWidth="2.4"
+                          />
+                          <circle
+                            cx="10"
+                            cy="10"
+                            r="7"
+                            fill="none"
+                            stroke={ringColor}
+                            strokeWidth="2.4"
+                            strokeLinecap="round"
+                            strokeDasharray={2 * Math.PI * 7}
+                            strokeDashoffset={
+                              2 * Math.PI * 7 * (1 - mailCredits.percentRemaining / 100)
+                            }
+                          />
+                        </svg>
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      align="end"
+                      sideOffset={8}
+                      className="w-56 rounded-xl border border-neutral-200 bg-white p-3 text-neutral-900 shadow-lg"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-xs font-semibold text-neutral-900">
+                          Mail Credits
+                        </span>
+                        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-neutral-600">
+                          {mailCredits.provider}
+                        </span>
+                      </div>
+
+                      <div className="flex items-baseline justify-between mb-1.5">
+                        <span className="text-base font-bold tabular-nums text-neutral-900">
+                          {mailCredits.creditsRemaining}
+                          <span className="text-xs font-normal text-neutral-500">
+                            {" "}
+                            / {dailyLimit}
+                          </span>
+                        </span>
+                        <span className="text-xs font-medium tabular-nums text-neutral-600">
+                          {mailCredits.percentRemaining}% left
+                        </span>
+                      </div>
+
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-100 mb-2">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${mailCredits.percentRemaining}%`,
+                            backgroundColor: ringColor,
+                          }}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] text-neutral-500">
+                        <span>{usedCount} sent today</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            queryClient.invalidateQueries({ queryKey: ["admin", "email-credits"] })
+                          }
+                          className="inline-flex items-center gap-1 font-medium text-neutral-700 hover:text-neutral-950 cursor-pointer"
+                        >
+                          <RefreshCw className="h-3 w-3" />
+                          Refresh
+                        </button>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                )
+              })()}
 
             {/* Notifications / Bell Trigger */}
             <button
