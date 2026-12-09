@@ -1,5 +1,16 @@
 import { Resend } from 'resend'
 import { getAbsoluteUrl } from '@/lib/config/urls'
+import {
+  buildAdminInviteEmail,
+  buildAdminLoginOtpEmail,
+  buildBusinessVerificationEmail,
+  buildGuestOtpEmail,
+  buildInvoiceEmail,
+  buildOrderConfirmationEmail,
+  buildQuoteIssuedEmail,
+  buildQuoteRejectedEmail,
+  buildQuoteSubmissionConfirmationEmail,
+} from '@/lib/email/templates'
 
 if (!process.env.BREVO_API_KEY && !process.env.RESEND_API_KEY) {
   console.warn('Email API key missing from environment variables (BREVO_API_KEY / RESEND_API_KEY)')
@@ -15,6 +26,7 @@ interface EmailSendPayload {
   to: string | string[]
   subject: string
   html: string
+  text?: string
   replyTo?: string
   attachments?: Array<{ filename: string; content: Buffer | string }>
 }
@@ -61,6 +73,10 @@ async function deliverEmail(
         to: recipients,
         subject: payload.subject,
         htmlContent: payload.html,
+      }
+
+      if (payload.text?.trim()) {
+        brevoBody.textContent = payload.text
       }
 
       if (payload.replyTo?.trim()) {
@@ -126,6 +142,7 @@ async function deliverEmail(
     ...(payload.replyTo ? { replyTo: payload.replyTo } : {}),
     subject: payload.subject,
     html: payload.html,
+    ...(payload.text ? { text: payload.text } : {}),
     ...(payload.attachments ? { attachments: payload.attachments } : {}),
   })
   if (error) {
@@ -161,78 +178,19 @@ export async function sendOrderConfirmation(
       return { success: false, error: 'Email service not configured' }
     }
 
-    const itemsList = orderData.items
-      .map(item => `
-        <tr>
-          <td style="padding: 10px; border-bottom: 1px solid #eee;">${item.product_name}</td>
-          <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: center;">${item.quantity}</td>
-          <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: right;">₹${item.unit_price.toFixed(2)}</td>
-          <td style="padding: 10px; border-bottom: 1px solid #eee; text-align: right;">₹${item.total_price.toFixed(2)}</td>
-        </tr>
-      `)
-      .join('')
+    const rendered = buildOrderConfirmationEmail({
+      orderNumber: orderData.orderNumber,
+      items: orderData.items,
+      total: orderData.total,
+      shippingAddress: orderData.shippingAddress,
+    })
 
     const { data, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to,
-      subject: `Order Confirmation - ${orderData.orderNumber}`,
-      html: `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          </head>
-          <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-            <div style="background-color: #f97316; padding: 20px; text-align: center;">
-              <h1 style="color: white; margin: 0;">Cedar Elevators</h1>
-            </div>
-            
-            <div style="padding: 20px; background-color: #f9f9f9;">
-              <h2>Thank You for Your Order!</h2>
-              <p>Your order has been confirmed and will be processed shortly.</p>
-              
-              <div style="background-color: white; padding: 15px; margin: 20px 0; border-radius: 5px;">
-                <p style="margin: 0;"><strong>Order Number:</strong> ${orderData.orderNumber}</p>
-                <p style="margin: 10px 0 0 0;"><strong>Order Total:</strong> ₹${orderData.total.toFixed(2)}</p>
-              </div>
-              
-              <h3>Order Items</h3>
-              <table style="width: 100%; border-collapse: collapse; background-color: white;">
-                <thead>
-                  <tr style="background-color: #f97316; color: white;">
-                    <th style="padding: 10px; text-align: left;">Product</th>
-                    <th style="padding: 10px; text-align: center;">Quantity</th>
-                    <th style="padding: 10px; text-align: right;">Price</th>
-                    <th style="padding: 10px; text-align: right;">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${itemsList}
-                </tbody>
-              </table>
-              
-              <h3 style="margin-top: 30px;">Shipping Address</h3>
-              <div style="background-color: white; padding: 15px; border-radius: 5px;">
-                <p style="margin: 0;">${orderData.shippingAddress.name}</p>
-                <p style="margin: 5px 0;">${orderData.shippingAddress.address_line1}</p>
-                ${orderData.shippingAddress.address_line2 ? `<p style="margin: 5px 0;">${orderData.shippingAddress.address_line2}</p>` : ''}
-                <p style="margin: 5px 0;">${orderData.shippingAddress.city}, ${orderData.shippingAddress.state} ${orderData.shippingAddress.postal_code}</p>
-                <p style="margin: 5px 0;">${orderData.shippingAddress.country}</p>
-                <p style="margin: 5px 0;">Phone: ${orderData.shippingAddress.phone}</p>
-              </div>
-              
-              <p style="margin-top: 30px; text-align: center; color: #666;">
-                If you have any questions, please contact our customer support.
-              </p>
-            </div>
-            
-            <div style="background-color: #333; color: white; padding: 20px; text-align: center; margin-top: 20px;">
-              <p style="margin: 0;">© ${new Date().getFullYear()} Cedar Elevators. All rights reserved.</p>
-            </div>
-          </body>
-        </html>
-      `,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
     })
 
     if (error) {
@@ -354,57 +312,18 @@ export async function sendVerificationStatus(
       return { success: false, error: 'Email service not configured' }
     }
 
-    const subject =
-      status === 'approved'
-        ? 'Business Account Verified - Cedar Elevators'
-        : 'Business Account Verification Update - Cedar Elevators'
-
-    const message =
-      status === 'approved'
-        ? `Congratulations! Your business account for ${companyName} has been verified. You now have access to all business features including bulk pricing, invoices, and priority support.`
-        : `We're unable to verify your business account at this time. ${notes || 'Please contact support for more information.'}`
+    const rendered = buildBusinessVerificationEmail({
+      status,
+      companyName,
+      notes,
+    })
 
     const { data, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to,
-      subject,
-      html: `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          </head>
-          <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-            <div style="background-color: #f97316; padding: 20px; text-align: center;">
-              <h1 style="color: white; margin: 0;">Cedar Elevators</h1>
-            </div>
-            
-            <div style="padding: 20px; background-color: #f9f9f9;">
-              <h2>Business Verification ${status === 'approved' ? 'Complete' : 'Update'}</h2>
-              <p>${message}</p>
-              
-              ${status === 'approved'
-          ? `<div style="text-align: center; margin: 30px 0;">
-                      <a href="${getAbsoluteUrl('/dashboard')}" 
-                         style="display: inline-block; background-color: #f97316; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px;">
-                        Go to Dashboard
-                      </a>
-                    </div>`
-          : ''
-        }
-              
-              <p style="margin-top: 30px; text-align: center; color: #666;">
-                If you have any questions, please contact our support team.
-              </p>
-            </div>
-            
-            <div style="background-color: #333; color: white; padding: 20px; text-align: center; margin-top: 20px;">
-              <p style="margin: 0;">© ${new Date().getFullYear()} Cedar Elevators. All rights reserved.</p>
-            </div>
-          </body>
-        </html>
-      `,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
     })
 
     if (error) {
@@ -501,50 +420,19 @@ export async function sendAdminInviteEmail(to: string, role: string, inviteLink:
       return { success: false, error: 'Email service not configured' }
     }
 
+    const rendered = buildAdminInviteEmail({
+      to,
+      role,
+      inviteLink,
+      invitedByEmail,
+    })
+
     const { data, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to,
-      subject: 'You have been invited to join Cedar Elevators Admin',
-      html: `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          </head>
-          <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-            <div style="background-color: #f97316; padding: 20px; text-align: center;">
-              <h1 style="color: white; margin: 0;">Cedar Elevators</h1>
-            </div>
-            
-            <div style="padding: 20px; background-color: #f9f9f9;">
-              <h2>Admin Invitation</h2>
-              <p>You have been invited to join the Cedar Elevators admin team as a <strong>${role.replace('_', ' ').toUpperCase()}</strong>.</p>
-              ${invitedByEmail ? `<p>Invited by: ${invitedByEmail}</p>` : ''}
-              
-              <div style="text-align: center; margin: 30px 0;">
-                <a href="${inviteLink}" 
-                   style="display: inline-block; background-color: #f97316; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px;">
-                  Accept Invitation
-                </a>
-              </div>
-              
-              <p style="text-align: center; font-size: 14px; color: #666;">
-                Or copy and paste this link into your browser:<br>
-                <a href="${inviteLink}" style="color: #f97316;">${inviteLink}</a>
-              </p>
-
-              <p style="margin-top: 20px; text-align: center; color: #666; font-size: 12px;">
-                This link will expire in 72 hours. If you did not expect this invitation, please ignore this email.
-              </p>
-            </div>
-            
-            <div style="background-color: #333; color: white; padding: 20px; text-align: center; margin-top: 20px;">
-              <p style="margin: 0;">© ${new Date().getFullYear()} Cedar Elevators. All rights reserved.</p>
-            </div>
-          </body>
-        </html>
-      `,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
     })
 
     if (error) {
@@ -662,52 +550,18 @@ export async function sendQuoteRejectedEmail(
       return { success: false, error: 'Email service not configured' }
     }
 
+    const rendered = buildQuoteRejectedEmail({
+      quoteNumber: quoteData.quoteNumber,
+      customerName: quoteData.customerName,
+      reason: quoteData.reason,
+    })
+
     const { data, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to,
-      subject: `Quote ${quoteData.quoteNumber} Update - Cedar Elevators`,
-      html: `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          </head>
-          <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-            <div style="background-color: #f97316; padding: 20px; text-align: center;">
-              <h1 style="color: white; margin: 0;">Cedar Elevators</h1>
-            </div>
-            
-            <div style="padding: 20px; background-color: #f9f9f9;">
-              <h2>Quote Update</h2>
-              <p>Dear ${quoteData.customerName},</p>
-              <p>We've reviewed your quote request and unfortunately we're unable to proceed at this time.</p>
-              
-              <div style="background-color: white; padding: 15px; margin: 20px 0; border-radius: 5px;">
-                <p style="margin: 0;"><strong>Quote Number:</strong> ${quoteData.quoteNumber}</p>
-              </div>
-              
-              <div style="background-color: #fef2f2; padding: 15px; margin: 20px 0; border-radius: 5px; border-left: 4px solid #dc2626;">
-                <p style="margin: 0; color: #991b1b;"><strong>Reason:</strong></p>
-                <p style="margin: 10px 0 0 0;">${quoteData.reason}</p>
-              </div>
-              
-              <p>If you have any questions or would like to submit a new quote request, please don't hesitate to contact us.</p>
-              
-              <div style="text-align: center; margin: 30px 0;">
-                <a href="${getAbsoluteUrl('/contact')}" 
-                   style="display: inline-block; background-color: #f97316; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px;">
-                  Contact Support
-                </a>
-              </div>
-            </div>
-            
-            <div style="background-color: #333; color: white; padding: 20px; text-align: center; margin-top: 20px;">
-              <p style="margin: 0;">© ${new Date().getFullYear()} Cedar Elevators. All rights reserved.</p>
-            </div>
-          </body>
-        </html>
-      `,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
     })
 
     if (error) {
@@ -826,80 +680,14 @@ export async function sendQuoteSubmissionConfirmationEmail(
       return { success: false, error: 'Resend email service not configured' }
     }
 
-    const itemsRows =
-      data.items.length > 0
-        ? data.items
-          .map(
-            (item) => `
-              <tr>
-                <td style="padding: 10px 12px; border-bottom: 1px solid #e5e7eb; font-size: 14px; color: #111827;">
-                  ${escapeHtml(item.product_name)}${item.variant_title ? `<br><span style="font-size: 12px; color: #6b7280;">Variant: ${escapeHtml(item.variant_title)}</span>` : ''}
-                </td>
-                <td style="padding: 10px 12px; border-bottom: 1px solid #e5e7eb; text-align: center; font-size: 14px; font-weight: 600; color: #111827;">
-                  ${item.quantity}
-                </td>
-              </tr>`
-          )
-          .join('')
-        : `<tr><td colspan="2" style="padding: 12px; font-size: 14px; color: #4b5563;">General elevator component / project enquiry</td></tr>`
-
-    const subject = `We received your quotation request - ${data.quoteNumber}`
+    const rendered = buildQuoteSubmissionConfirmationEmail(data)
 
     const { data: result, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to,
-      subject,
-      html: `
-        <!DOCTYPE html>
-        <html>
-          <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-          <body style="font-family: Arial, Helvetica, sans-serif; line-height: 1.6; color: #1f2937; max-width: 620px; margin: 0 auto; padding: 20px; background-color: #f3f4f6;">
-            <div style="background-color: #111827; padding: 24px; border-radius: 8px 8px 0 0; border-bottom: 4px solid #ea580c;">
-              <h1 style="color: #ffffff; margin: 0; font-size: 20px; letter-spacing: 0.5px;">CEDAR ELEVATORS INDUSTRIES</h1>
-              <p style="color: #d1d5db; margin: 4px 0 0 0; font-size: 13px;">Precision Elevator Components &amp; Engineering Supply</p>
-            </div>
-
-            <div style="background-color: #ffffff; padding: 28px; border-radius: 0 0 8px 8px; border: 1px solid #e5e7eb; border-top: none;">
-              <h2 style="margin-top: 0; font-size: 18px; color: #111827;">Quotation Request Received</h2>
-              <p>Dear ${escapeHtml(data.customerName)},</p>
-              <p>Thank you for contacting Cedar Elevators. Our technical sales and engineering team has received your quotation request and will review specifications and pricing shortly.</p>
-
-              <div style="background-color: #fff7ed; border: 1px solid #fed7aa; border-radius: 6px; padding: 16px; margin: 20px 0;">
-                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Quotation Reference:</strong> <span style="font-family: monospace; font-weight: 700; color: #c2410c;">${escapeHtml(data.quoteNumber)}</span></p>
-                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Submitted Date:</strong> ${escapeHtml(data.submittedDate)}</p>
-                ${data.companyName ? `<p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Company:</strong> ${escapeHtml(data.companyName)}</p>` : ''}
-                <p style="margin: 0; font-size: 14px;"><strong>Status:</strong> Received (Pending Engineering Review)</p>
-              </div>
-
-              <h3 style="font-size: 15px; color: #111827; margin-bottom: 10px;">Submitted Summary</h3>
-              <table style="width: 100%; border-collapse: collapse; border: 1px solid #e5e7eb;">
-                <thead>
-                  <tr style="background-color: #f9fafb;">
-                    <th style="padding: 10px 12px; text-align: left; font-size: 12px; text-transform: uppercase; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Item</th>
-                    <th style="padding: 10px 12px; text-align: center; font-size: 12px; text-transform: uppercase; color: #6b7280; border-bottom: 1px solid #e5e7eb;">Qty</th>
-                  </tr>
-                </thead>
-                <tbody>${itemsRows}</tbody>
-              </table>
-
-              <div style="text-align: center; margin: 28px 0 20px 0;">
-                <a href="${escapeHtml(data.viewUrl)}" style="display: inline-block; background-color: #ea580c; color: #ffffff; padding: 12px 26px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px;">
-                  View Request Status
-                </a>
-              </div>
-
-              <p style="font-size: 13px; color: #6b7280; text-align: center; margin-bottom: 24px;">
-                Want to view all your quotation requests? <a href="${escapeHtml(data.trackUrl)}" style="color: #ea580c; text-decoration: underline;">Track your quotations</a>
-              </p>
-
-              <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
-              <p style="font-size: 12px; color: #6b7280; margin: 0;">
-                Need assistance? ${data.supportEmail ? `Email <a href="mailto:${escapeHtml(data.supportEmail)}" style="color: #374151;">${escapeHtml(data.supportEmail)}</a>` : ''}${data.supportEmail && data.supportPhone ? ' • ' : ''}${data.supportPhone ? `Call ${escapeHtml(data.supportPhone)}` : ''}
-              </p>
-            </div>
-          </body>
-        </html>
-      `,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
     })
 
     if (error) {
@@ -1010,60 +798,14 @@ export async function sendQuoteIssuedEmail(
       return { success: false, error: 'Resend email service not configured' }
     }
 
-    const revLabel = data.revisionNumber > 1 ? ` (Revision ${data.revisionNumber})` : ''
-    const subject = `Your Cedar Elevators quotation is ready - ${data.quoteNumber}`
+    const rendered = buildQuoteIssuedEmail(data)
 
     const { data: result, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to,
-      subject,
-      html: `
-        <!DOCTYPE html>
-        <html>
-          <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-          <body style="font-family: Arial, Helvetica, sans-serif; line-height: 1.6; color: #1f2937; max-width: 620px; margin: 0 auto; padding: 20px; background-color: #f3f4f6;">
-            <div style="background-color: #111827; padding: 24px; border-radius: 8px 8px 0 0; border-bottom: 4px solid #ea580c;">
-              <h1 style="color: #ffffff; margin: 0; font-size: 20px;">CEDAR ELEVATORS INDUSTRIES</h1>
-              <p style="color: #d1d5db; margin: 4px 0 0 0; font-size: 13px;">Official Commercial Quotation</p>
-            </div>
-
-            <div style="background-color: #ffffff; padding: 28px; border-radius: 0 0 8px 8px; border: 1px solid #e5e7eb; border-top: none;">
-              <h2 style="margin-top: 0; font-size: 18px; color: #111827;">Your Quotation Is Ready</h2>
-              <p>Dear ${escapeHtml(data.customerName)},</p>
-              <p>We have prepared your official commercial quotation${escapeHtml(revLabel)}. You can review the itemized pricing online or download the quotation PDF directly below.</p>
-
-              <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-left: 4px solid #ea580c; border-radius: 6px; padding: 16px; margin: 20px 0;">
-                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Quotation Number:</strong> <span style="font-family: monospace; font-weight: 700;">${escapeHtml(data.quoteNumber)}</span>${escapeHtml(revLabel)}</p>
-                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Issued Date:</strong> ${escapeHtml(data.issuedDate)}</p>
-                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Valid Until:</strong> ${escapeHtml(data.validUntil)}</p>
-                <p style="margin: 0; font-size: 16px; color: #111827;"><strong>Quoted Amount:</strong> <span style="color: #ea580c; font-weight: 700;">${escapeHtml(data.grandTotalFormatted)}</span></p>
-              </div>
-
-              ${data.adminMessage
-          ? `<div style="background-color: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 14px; margin: 18px 0;">
-                      <p style="margin: 0 0 4px 0; font-size: 13px; font-weight: 700; color: #1e40af;">Message from Cedar Elevators:</p>
-                      <p style="margin: 0; font-size: 14px; color: #1e3a8a;">${escapeHtml(data.adminMessage)}</p>
-                    </div>`
-          : ''
-        }
-
-              <div style="text-align: center; margin: 28px 0;">
-                <a href="${escapeHtml(data.viewUrl)}" style="display: inline-block; background-color: #ea580c; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; margin: 4px;">
-                  View Quotation Online
-                </a>
-                <a href="${escapeHtml(data.pdfUrl)}" style="display: inline-block; background-color: #111827; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; margin: 4px;">
-                  Download PDF Quotation
-                </a>
-              </div>
-
-              <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
-              <p style="font-size: 12px; color: #6b7280; margin: 0;">
-                For commercial clarifications or order confirmation, reply to ${escapeHtml(data.supportEmail || 'our sales team')}${data.supportPhone ? ` or call ${escapeHtml(data.supportPhone)}` : ''}.
-              </p>
-            </div>
-          </body>
-        </html>
-      `,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
     })
 
     if (error) {
@@ -1090,29 +832,14 @@ export async function sendGuestOtpEmail(
       return { success: false, error: 'Resend email service not configured' }
     }
 
+    const rendered = buildGuestOtpEmail(data)
+
     const { data: result, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to,
-      subject: `Your Cedar Elevators verification code: ${data.code}`,
-      html: `
-        <!DOCTYPE html>
-        <html>
-          <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-          <body style="font-family: Arial, Helvetica, sans-serif; line-height: 1.6; color: #1f2937; max-width: 520px; margin: 0 auto; padding: 20px; background-color: #f3f4f6;">
-            <div style="background-color: #111827; padding: 20px; border-radius: 8px 8px 0 0; border-bottom: 4px solid #ea580c;">
-              <h1 style="color: #ffffff; margin: 0; font-size: 18px;">CEDAR ELEVATORS</h1>
-            </div>
-            <div style="background-color: #ffffff; padding: 26px; border-radius: 0 0 8px 8px; border: 1px solid #e5e7eb; border-top: none;">
-              <h2 style="margin-top: 0; font-size: 18px;">Quotation History Verification Code</h2>
-              <p>Enter the following one-time verification code to access your Cedar Elevators quotation history:</p>
-              <div style="text-align: center; margin: 24px 0; padding: 18px; background-color: #f9fafb; border: 1px dashed #d1d5db; border-radius: 8px;">
-                <span style="font-family: monospace; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #ea580c;">${escapeHtml(data.code)}</span>
-              </div>
-              <p style="font-size: 13px; color: #4b5563;">This code expires in ${data.expiresInMinutes} minutes. If you did not request this code, you can safely ignore this email.</p>
-            </div>
-          </body>
-        </html>
-      `,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
     })
 
     if (error) {
@@ -1145,43 +872,20 @@ export async function sendInvoiceEmail(
       return { success: false, error: 'Resend email service not configured' }
     }
 
+    const rendered = buildInvoiceEmail(data)
+
     const { data: result, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to,
-      subject: `Cedar Elevators Invoice ${data.invoiceNumber} (${data.quoteNumber})`,
+      subject: rendered.subject,
       attachments: [
         {
           filename: `${data.invoiceNumber}.pdf`,
           content: data.pdfBuffer,
         },
       ],
-      html: `
-        <!DOCTYPE html>
-        <html>
-          <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-          <body style="font-family: Arial, Helvetica, sans-serif; line-height: 1.6; color: #1f2937; max-width: 620px; margin: 0 auto; padding: 20px; background-color: #f3f4f6;">
-            <div style="background-color: #111827; padding: 24px; border-radius: 8px 8px 0 0; border-bottom: 4px solid #ea580c;">
-              <h1 style="color: #ffffff; margin: 0; font-size: 20px;">CEDAR ELEVATORS INDUSTRIES</h1>
-              <p style="color: #d1d5db; margin: 4px 0 0 0; font-size: 13px;">Official Tax Invoice</p>
-            </div>
-            <div style="background-color: #ffffff; padding: 28px; border-radius: 0 0 8px 8px; border: 1px solid #e5e7eb; border-top: none;">
-              <h2 style="margin-top: 0; font-size: 18px; color: #111827;">Invoice ${escapeHtml(data.invoiceNumber)}</h2>
-              <p>Dear ${escapeHtml(data.customerName)},</p>
-              <p>Please find attached your official invoice for quotation <strong>${escapeHtml(data.quoteNumber)}</strong>.</p>
-              <div style="background-color: #f9fafb; border: 1px solid #e5e7eb; border-left: 4px solid #ea580c; border-radius: 6px; padding: 16px; margin: 20px 0;">
-                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Invoice Number:</strong> <span style="font-family: monospace; font-weight: 700;">${escapeHtml(data.invoiceNumber)}</span></p>
-                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Invoice Date:</strong> ${escapeHtml(data.invoiceDate)}</p>
-                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Payment Status:</strong> ${escapeHtml(data.paymentStatusLabel)}</p>
-                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Amount Paid:</strong> ${escapeHtml(data.amountPaidFormatted)}</p>
-                <p style="margin: 0 0 6px 0; font-size: 14px;"><strong>Outstanding Balance:</strong> ${escapeHtml(data.outstandingFormatted)}</p>
-                <p style="margin: 0; font-size: 16px; color: #111827;"><strong>Invoice Total:</strong> <span style="color: #ea580c; font-weight: 700;">${escapeHtml(data.grandTotalFormatted)}</span></p>
-              </div>
-              <p style="font-size: 13px; color: #4b5563;">The PDF invoice is attached to this email for your records.</p>
-              ${(data.supportEmail || data.supportPhone) ? `<p style="font-size: 12px; color: #6b7280; margin-top: 20px;">Questions? Contact us at ${escapeHtml(data.supportEmail || '')} ${escapeHtml(data.supportPhone || '')}</p>` : ''}
-            </div>
-          </body>
-        </html>
-      `,
+      html: rendered.html,
+      text: rendered.text,
     })
 
     if (error) {
@@ -1215,97 +919,11 @@ export function renderAdminLoginOtpEmailHtml(options: {
   supportContact?: string
   isTestPreview?: boolean
 }): string {
-  const safeOtp = escapeHtml(options.otp)
-  const greetingName = options.adminName ? escapeHtml(options.adminName) : 'Administrator'
-  const minutes = Math.max(1, Math.round(options.expiresInMinutes))
-  const support = options.supportContact ? escapeHtml(options.supportContact) : ''
-  const testBanner = options.isTestPreview
-    ? `<div style="background-color:#fff7ed;border:1px solid #fdba74;border-radius:6px;padding:10px 14px;margin-bottom:20px;font-size:12px;color:#9a3412;">
-        <strong>Test Delivery:</strong> This is a test preview sent from Cedar Elevators Admin Security Settings.
-       </div>`
-    : ''
-
-  return `<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Cedar Elevators Admin Verification Code</title>
-  </head>
-  <body style="margin:0;padding:0;background-color:#f4f3ef;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#171717;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f3ef;padding:32px 16px;">
-      <tr>
-        <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e6e3dc;box-shadow:0 4px 16px rgba(0,0,0,0.04);">
-            <!-- Header -->
-            <tr>
-              <td style="background-color:#141715;padding:24px 28px;border-bottom:3px solid #e85a24;">
-                <p style="margin:0;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#e85a24;">
-                  CEDAR ELEVATORS INDUSTRIES
-                </p>
-                <h1 style="margin:6px 0 0 0;font-size:19px;font-weight:600;color:#ffffff;letter-spacing:-0.2px;">
-                  Admin Verification Code
-                </h1>
-              </td>
-            </tr>
-
-            <!-- Body -->
-            <tr>
-              <td style="padding:28px;">
-                ${testBanner}
-                <p style="margin:0 0 12px 0;font-size:14px;line-height:1.6;color:#27272a;">
-                  Hello ${greetingName},
-                </p>
-                <p style="margin:0 0 22px 0;font-size:14px;line-height:1.6;color:#52525b;">
-                  A verification code was requested to complete your sign-in to the Cedar Elevators Admin Panel. Enter the 6-digit code below to continue:
-                </p>
-
-                <!-- OTP Box -->
-                <div style="background-color:#faf9f6;border:1px solid #e6e3dc;border-radius:10px;padding:20px 16px;text-align:center;margin:0 0 22px 0;">
-                  <div style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#141715;padding-left:8px;">
-                    ${safeOtp}
-                  </div>
-                  <p style="margin:10px 0 0 0;font-size:12px;color:#71717a;">
-                    Expires in <strong>${minutes} minute${minutes === 1 ? '' : 's'}</strong> &bull; Single-use only
-                  </p>
-                </div>
-
-                <!-- Security Notice -->
-                <div style="background-color:#fef2f2;border-left:3px solid #dc2626;border-radius:6px;padding:12px 14px;margin:0 0 20px 0;">
-                  <p style="margin:0;font-size:12.5px;line-height:1.55;color:#7f1d1d;">
-                    <strong>Security notice:</strong> Never share this code with anyone. Cedar Elevators staff will never ask you for your password, authenticator code, or email verification code.
-                  </p>
-                </div>
-
-                <p style="margin:0;font-size:12.5px;line-height:1.6;color:#71717a;">
-                  If you did not initiate this admin login, immediately change your password and notify a Super Administrator.
-                </p>
-                ${
-                  support
-                    ? `<p style="margin:14px 0 0 0;font-size:12px;color:#71717a;">Need help? Contact <strong>${support}</strong></p>`
-                    : ''
-                }
-              </td>
-            </tr>
-
-            <!-- Footer -->
-            <tr>
-              <td style="background-color:#faf9f6;padding:16px 28px;border-top:1px solid #eae8e2;text-align:center;">
-                <p style="margin:0;font-size:11px;color:#8e8b85;">
-                  &copy; ${new Date().getFullYear()} Cedar Elevators Industries &bull; Automated Security Notification
-                </p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`
+  return buildAdminLoginOtpEmail(options).html
 }
 
 /**
- * Send Step 3 Admin Login Email OTP using Resend.
+ * Send Step 3 Admin Login Email OTP using Brevo/Resend.
  * Never logs the OTP value.
  */
 export async function sendAdminLoginOtpEmail(
@@ -1325,13 +943,12 @@ export async function sendAdminLoginOtpEmail(
       options.replyTo?.trim() ||
       process.env.ADMIN_OTP_REPLY_TO?.trim() ||
       undefined
-    const subject =
-      options.subject?.trim() || 'Your Cedar Elevators Admin Verification Code'
 
-    const html = renderAdminLoginOtpEmailHtml({
+    const rendered = buildAdminLoginOtpEmail({
       otp: options.otp,
       adminName: options.adminName,
       expiresInMinutes: options.expiresInMinutes,
+      subject: options.subject,
       supportContact: options.supportContact,
       isTestPreview: options.isTestPreview,
     })
@@ -1340,8 +957,9 @@ export async function sendAdminLoginOtpEmail(
       from,
       to,
       ...(replyTo ? { replyTo } : {}),
-      subject: options.isTestPreview ? `[Test] ${subject}` : subject,
-      html,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
     })
 
     if (error) {

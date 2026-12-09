@@ -13,6 +13,7 @@ import {
 import { getCurrentAdminAction } from "@/lib/actions/admin-auth"
 import type { AdminProfile } from "@/lib/admin-auth-client"
 import { Tier2Guard } from "@/components/admin/settings-guards"
+import { EmailTemplatePreviewPanel } from "@/components/admin/email-template-preview-panel"
 import { useSettings } from "@/modules/admin/settings/settings-context"
 import { LoaderCircle, Save, CheckCircle2, AlertCircle } from "lucide-react"
 
@@ -418,6 +419,7 @@ export default function EmailSettingsPage() {
           </button>
         </div>
       </form>
+      {profile?.role === "super_admin" && <EmailTemplatePreviewPanel />}
     </Tier2Guard>
   )
 }
