@@ -3,7 +3,7 @@
 import { useEffect } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Building2, FolderTree, Layers, PanelsTopLeft } from "lucide-react"
+import { Building2, FolderTree, Layers, PackagePlus, PanelsTopLeft } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export const CATALOGUE_NAV_ITEMS = [
@@ -11,6 +11,7 @@ export const CATALOGUE_NAV_ITEMS = [
   { title: "Applications", href: "/admin/applications", icon: PanelsTopLeft },
   { title: "Elevator Types", href: "/admin/elevator-types", icon: Building2 },
   { title: "Collections", href: "/admin/collections", icon: Layers },
+  { title: "Product Sets", href: "/admin/product-sets", icon: PackagePlus },
 ] as const
 
 export const LAST_CATALOGUE_ROUTE_KEY = "cedar_last_catalogue_route"

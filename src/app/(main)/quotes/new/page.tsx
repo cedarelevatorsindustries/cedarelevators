@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { Metadata } from 'next'
 import { createAdminClient } from '@/lib/supabase/server'
+import { getServiceBySlug, type CedarService } from '@/lib/data/services'
 import { QuoteForm, type PrefilledQuoteItem } from '@/modules/quote/components/quote-form'
 
 export const metadata: Metadata = {
@@ -19,6 +20,14 @@ export default async function NewQuotePage(props: PageProps) {
   const supabase = createAdminClient()
 
   const fromSource = typeof searchParams.from === 'string' ? searchParams.from : undefined
+  const enquiryTypeParam = typeof searchParams.type === 'string' ? searchParams.type : undefined
+  const serviceParam = typeof searchParams.service === 'string' ? searchParams.service : undefined
+
+  let initialService: CedarService | null = null
+  if (enquiryTypeParam === 'service' && serviceParam) {
+    initialService = await getServiceBySlug(serviceParam)
+  }
+
   const singleProductParam =
     (typeof searchParams.productId === 'string' ? searchParams.productId.trim() : '') ||
     (typeof searchParams.product === 'string' ? searchParams.product.trim() : '') ||
@@ -214,8 +223,9 @@ export default async function NewQuotePage(props: PageProps) {
       })
   }
 
-  const sourceKey =
-    fromSource === 'quote-list'
+  const sourceKey = initialService
+    ? `service:${initialService.slug}`
+    : fromSource === 'quote-list'
       ? `from=quote-list:${initialItems.map((i) => `${i.product_id}:${i.variant_id || ''}:${i.quantity}`).join(',')}`
       : initialItems.length > 0
         ? initialItems.map((i) => `${i.product_id}:${i.variant_id || ''}:${i.quantity}`).join(',')
@@ -226,6 +236,7 @@ export default async function NewQuotePage(props: PageProps) {
       initialItems={initialItems}
       fromQuoteList={fromSource === 'quote-list'}
       sourceKey={sourceKey}
+      initialService={initialService}
     />
   )
 }

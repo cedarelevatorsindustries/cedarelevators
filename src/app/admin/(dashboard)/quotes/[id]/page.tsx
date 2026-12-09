@@ -2,7 +2,7 @@
 
 import { useState, useEffect, use, useMemo, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { Quote, QuoteItem, QuoteAuditLog, QuoteInvoice } from '@/types/b2b/quote'
+import { Quote, QuoteItem, QuoteAuditLog, QuoteInvoice, type QuoteStatus } from '@/types/b2b/quote'
 import {
   getAdminQuoteById,
   getQuoteAuditLog,
@@ -14,15 +14,36 @@ import {
   addAdminNote,
   type CatalogueProductSearchResult,
 } from '@/lib/actions/admin-quotes'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { X, Loader2, FileText } from 'lucide-react'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  X,
+  Loader2,
+  FileText,
+  ArrowLeft,
+  Wrench,
+  MapPin,
+  Mail,
+  Phone,
+  Building2,
+  Calendar,
+  ExternalLink,
+  MessageSquare,
+} from 'lucide-react'
 import { format, addDays } from 'date-fns'
 import { calculateQuoteTotals, formatINR } from '@/lib/utils/quote-pricing'
-import { canIssueQuoteStatus } from '@/lib/quote-state-machine'
+import { canIssueQuoteStatus, getAllowedNextStates, getStatusLabel } from '@/lib/quote-state-machine'
 
 import {
   QuoteHeader,
@@ -90,6 +111,9 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
   const [showIssueModal, setShowIssueModal] = useState(false)
   const [showRejectModal, setShowRejectModal] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
+  const [serviceNoteInput, setServiceNoteInput] = useState('')
+  const [isUpdatingServiceStatus, setIsUpdatingServiceStatus] = useState(false)
+  const [isSavingServiceNote, setIsSavingServiceNote] = useState(false)
 
   const saveInFlightRef = useRef(false)
 
@@ -650,7 +674,334 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
     quote.requester_name || quote.guest_name || quote.company_details?.contact_name || 'Customer'
   const companyName = quote.company_name || quote.company_details?.company_name || null
   const customerEmail = quote.requester_email || quote.guest_email || ''
+  const customerPhone =
+    quote.requester_phone || quote.guest_phone || quote.company_details?.contact_phone || null
   const projectedValidUntil = addDays(new Date(), validUntilDays)
+
+  if (quote.enquiry_type === 'service') {
+    const allowedNextStates = getAllowedNextStates(quote.status)
+    const displayRef = quote.enquiry_reference || quote.quote_number || quote.id
+    const submittedDate = new Date(quote.created_at)
+
+    const handleServiceStatusChange = async (nextStatus: QuoteStatus) => {
+      if (nextStatus === quote.status) return
+      setIsUpdatingServiceStatus(true)
+      try {
+        const result = await updateQuoteStatus(quote.id, nextStatus)
+        if (result.success) {
+          toast.success(`Status updated to ${getStatusLabel(nextStatus)}`)
+          await loadQuote()
+        } else {
+          toast.error(result.error || 'Failed to update status')
+        }
+      } finally {
+        setIsUpdatingServiceStatus(false)
+      }
+    }
+
+    const handleAddServiceNote = async (e: React.FormEvent) => {
+      e.preventDefault()
+      const trimmed = serviceNoteInput.trim()
+      if (!trimmed) {
+        toast.error('Please enter an internal note.')
+        return
+      }
+      setIsSavingServiceNote(true)
+      try {
+        const result = await addAdminNote(quote.id, trimmed, true)
+        if (result.success) {
+          toast.success('Internal note added')
+          setServiceNoteInput('')
+          await loadQuote()
+        } else {
+          toast.error(result.error || 'Failed to add internal note')
+        }
+      } finally {
+        setIsSavingServiceNote(false)
+      }
+    }
+
+    return (
+      <div className="space-y-5 pb-12" data-testid="admin-service-enquiry-detail">
+        {/* Header */}
+        <Card className="border-[#EAE8E2] shadow-none">
+          <CardContent className="p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Link
+                href="/admin/quotes"
+                className="inline-flex items-center gap-1.5 text-sm text-[#57534E] hover:text-[#171717] transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Quotes</span>
+              </Link>
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#77736D]">
+                <Calendar className="w-3.5 h-3.5" />
+                <span>Submitted {format(submittedDate, 'dd MMM yyyy, hh:mm a')}</span>
+              </span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl font-semibold font-mono text-[#171717]">{displayRef}</h1>
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs border ${statusConfig.color}`}
+                  >
+                    {statusConfig.label}
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs bg-orange-50 text-orange-700 border border-orange-200">
+                    <Wrench className="w-3 h-3" />
+                    <span>Service Enquiry</span>
+                  </span>
+                </div>
+                <p className="text-sm text-[#57534E]">
+                  {quote.service_name || 'Infrastructure Service'}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          {/* Main Left Column */}
+          <div className="xl:col-span-8 space-y-5">
+            {/* Service & Requirements */}
+            <Card className="border-[#EAE8E2] shadow-none">
+              <CardContent className="p-5 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0EDE6] pb-3">
+                  <h2 className="text-base font-semibold text-[#171717]">
+                    Service & Project Requirements
+                  </h2>
+                  {quote.service_slug && (
+                    <Link
+                      href={`/services/${quote.service_slug}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#E85A24] hover:underline"
+                    >
+                      <span>View Public Service Page</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </Link>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p className="text-xs uppercase tracking-wider text-[#77736D] mb-1">
+                      Service Name
+                    </p>
+                    <p className="font-medium text-[#171717]">
+                      {quote.service_name || 'Infrastructure Service'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs uppercase tracking-wider text-[#77736D] mb-1">
+                      Project Location
+                    </p>
+                    <p className="font-medium text-[#171717] inline-flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-[#E85A24] shrink-0" />
+                      <span>{quote.project_location || '—'}</span>
+                    </p>
+                  </div>
+                  {quote.project_name && (
+                    <div className="sm:col-span-2">
+                      <p className="text-xs uppercase tracking-wider text-[#77736D] mb-1">
+                        Project Name
+                      </p>
+                      <p className="font-medium text-[#171717]">{quote.project_name}</p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-2 border-t border-[#F0EDE6]">
+                  <p className="text-xs uppercase tracking-wider text-[#77736D] mb-1.5">
+                    Project Requirements
+                  </p>
+                  <div className="rounded-lg bg-[#FAF9F6] border border-[#EAE8E2] p-3.5 text-sm text-[#171717] whitespace-pre-wrap leading-relaxed">
+                    {quote.project_requirements || 'No specific requirements provided.'}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-[#F0EDE6]">
+                  <p className="text-xs uppercase tracking-wider text-[#77736D] mb-1.5">
+                    Additional Message
+                  </p>
+                  <div className="rounded-lg bg-[#FAF9F6] border border-[#EAE8E2] p-3.5 text-sm text-[#57534E] whitespace-pre-wrap leading-relaxed">
+                    {quote.notes || 'No additional message provided.'}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Customer Contact Information */}
+            <Card className="border-[#EAE8E2] shadow-none">
+              <CardContent className="p-5 space-y-4">
+                <h2 className="text-base font-semibold text-[#171717] border-b border-[#F0EDE6] pb-3">
+                  Customer Contact Information
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p className="text-xs uppercase tracking-wider text-[#77736D] mb-1">
+                      Contact Name
+                    </p>
+                    <p className="font-medium text-[#171717]">{customerName}</p>
+                    {quote.customer_reference && (
+                      <p className="text-xs font-mono text-[#77736D] mt-0.5">
+                        {quote.customer_reference}
+                      </p>
+                    )}
+                  </div>
+                  {companyName && (
+                    <div>
+                      <p className="text-xs uppercase tracking-wider text-[#77736D] mb-1">
+                        Company / Organization
+                      </p>
+                      <p className="font-medium text-[#171717] inline-flex items-center gap-1.5">
+                        <Building2 className="w-3.5 h-3.5 text-[#77736D] shrink-0" />
+                        <span>{companyName}</span>
+                      </p>
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-xs uppercase tracking-wider text-[#77736D] mb-1">Email</p>
+                    {customerEmail ? (
+                      <a
+                        href={`mailto:${customerEmail}`}
+                        className="inline-flex items-center gap-1.5 text-[#171717] hover:text-[#E85A24] transition-colors break-all"
+                      >
+                        <Mail className="w-3.5 h-3.5 text-[#77736D] shrink-0" />
+                        <span>{customerEmail}</span>
+                      </a>
+                    ) : (
+                      <p className="text-[#77736D]">—</p>
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-xs uppercase tracking-wider text-[#77736D] mb-1">Phone</p>
+                    {customerPhone ? (
+                      <a
+                        href={`tel:${customerPhone}`}
+                        className="inline-flex items-center gap-1.5 text-[#171717] hover:text-[#E85A24] transition-colors tabular-nums"
+                      >
+                        <Phone className="w-3.5 h-3.5 text-[#77736D] shrink-0" />
+                        <span>{customerPhone}</span>
+                      </a>
+                    ) : (
+                      <p className="text-[#77736D]">—</p>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right Sidebar: Status + Internal Notes */}
+          <div className="xl:col-span-4 space-y-5">
+            {/* Status Card */}
+            <Card className="border-[#EAE8E2] shadow-none">
+              <CardContent className="p-5 space-y-4">
+                <h2 className="text-base font-semibold text-[#171717]">Enquiry Status</h2>
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="text-[#57534E]">Current Status</span>
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs border ${statusConfig.color}`}
+                  >
+                    {statusConfig.label}
+                  </span>
+                </div>
+
+                {allowedNextStates.length > 0 ? (
+                  <div className="space-y-2 pt-2 border-t border-[#F0EDE6]">
+                    <label className="block text-xs font-medium text-[#57534E]">
+                      Update Status
+                    </label>
+                    <Select
+                      value={quote.status}
+                      disabled={isUpdatingServiceStatus}
+                      onValueChange={(val) => void handleServiceStatusChange(val as QuoteStatus)}
+                    >
+                      <SelectTrigger aria-label="Update service enquiry status">
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={quote.status} disabled>
+                          {statusConfig.label} (Current)
+                        </SelectItem>
+                        {allowedNextStates.map((nextState) => (
+                          <SelectItem key={nextState} value={nextState}>
+                            {getStatusLabel(nextState)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#77736D] pt-2 border-t border-[#F0EDE6]">
+                    This enquiry is in a terminal state ({statusConfig.label}).
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Internal Notes Card */}
+            <Card className="border-[#EAE8E2] shadow-none">
+              <CardContent className="p-5 space-y-4">
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4 text-[#E85A24]" />
+                  <h2 className="text-base font-semibold text-[#171717]">Internal Notes</h2>
+                </div>
+
+                <form onSubmit={handleAddServiceNote} className="space-y-2.5">
+                  <textarea
+                    value={serviceNoteInput}
+                    onChange={(e) => setServiceNoteInput(e.target.value)}
+                    rows={3}
+                    placeholder="Add internal engineering or follow-up note..."
+                    className="w-full px-3 py-2 bg-white border border-[#D6D3CD] rounded-lg text-sm text-[#171717] placeholder:text-[#A8A29E] focus:ring-2 focus:ring-[#E85A24]/20 focus:border-[#E85A24] outline-none resize-y"
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={isSavingServiceNote}
+                    className="w-full bg-[#E85A24] hover:bg-[#D14D1B] text-white"
+                  >
+                    {isSavingServiceNote ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                        Saving Note...
+                      </>
+                    ) : (
+                      'Save Internal Note'
+                    )}
+                  </Button>
+                </form>
+
+                {quote.admin_responses && quote.admin_responses.length > 0 ? (
+                  <div className="space-y-2.5 pt-3 border-t border-[#F0EDE6]">
+                    {quote.admin_responses.map((resp) => (
+                      <div
+                        key={resp.id}
+                        className="rounded-lg bg-[#FAF9F6] border border-[#EAE8E2] p-3 text-xs space-y-1"
+                      >
+                        <p className="text-[#171717] whitespace-pre-wrap">{resp.response_note}</p>
+                        <p className="text-[#77736D]">
+                          {resp.responded_by || 'Admin'} ·{' '}
+                          {format(new Date(resp.responded_at), 'dd MMM yyyy, hh:mm a')}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#77736D] pt-2 border-t border-[#F0EDE6]">
+                    No internal notes recorded yet.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-5 pb-12" data-testid="admin-quote-detail">

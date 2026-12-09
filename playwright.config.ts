@@ -32,6 +32,9 @@ if (/cedarelevators\.in/i.test(baseURL) && !/staging\.cedarelevators\.in/i.test(
   throw new Error(`SAFETY BLOCK: PLAYWRIGHT_BASE_URL cannot target Production (${baseURL}).`)
 }
 
+const bypassSecret =
+  process.env.VERCEL_AUTOMATION_BYPASS_SECRET || stagingEnv.VERCEL_AUTOMATION_BYPASS_SECRET || ''
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
@@ -49,6 +52,14 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'off',
+    ...(process.env.PLAYWRIGHT_BASE_URL && bypassSecret
+      ? {
+          extraHTTPHeaders: {
+            'x-vercel-protection-bypass': bypassSecret,
+            'x-vercel-set-bypass-cookie': 'true',
+          },
+        }
+      : {}),
   },
   projects: [
     {

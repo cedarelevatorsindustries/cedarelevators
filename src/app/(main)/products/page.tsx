@@ -11,6 +11,9 @@ import {
 import CatalogTemplate from "@/modules/catalog/templates/catalog-template"
 import { MobileCatalogTemplate } from "@/modules/catalog/templates/mobile"
 import { getBannersByPlacement, getBannersByCollection } from "@/lib/actions/banners"
+import { getActiveProductSets } from "@/lib/actions/product-sets"
+import { ElevatorTypeConfigurationView } from "@/modules/catalog/components/elevator-type-configuration-view"
+import { ProductSetsShowcase } from "@/modules/catalog/components/product-sets-showcase"
 import { BannerWithSlides } from "@/lib/types/banners"
 
 interface ProductsPageProps {
@@ -109,7 +112,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     Object.keys(params).some((k) => k.startsWith('option_'))
   )
   const itemsPerPage = applicationSlug ? 10 : 24
-  const queryParams: any = hasClientSideFacetParams
+  const queryParams: any = hasClientSideFacetParams || params.type
     ? { limit: 100 }
     : { limit: itemsPerPage, offset: (page - 1) * itemsPerPage }
 
@@ -199,9 +202,29 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     }
   }
 
-  const { response } = await listProducts({ queryParams })
+  const showSetsShowcase =
+    !activeType &&
+    !activeCategory &&
+    !activeApplication &&
+    !activeCollection &&
+    !searchQuery &&
+    page === 1
+
+  const [{ response }, activeProductSets] = await Promise.all([
+    listProducts({ queryParams }),
+    showSetsShowcase ? getActiveProductSets() : Promise.resolve([]),
+  ])
   const products = response?.products || []
   const totalCount = response?.count ?? products.length
+
+  if (activeType) {
+    return (
+      <ElevatorTypeConfigurationView
+        activeType={activeType}
+        products={products}
+      />
+    )
+  }
 
   const banners: any[] =
     collectionBannersResult?.banners && collectionBannersResult.banners.length > 0
@@ -251,6 +274,10 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           isAuthenticated={isAuthenticated}
         />
       </div>
+      {/* Product Bundles & Component Sets Showcase */}
+      {showSetsShowcase && activeProductSets.length > 0 && (
+        <ProductSetsShowcase sets={activeProductSets} />
+      )}
     </>
   )
 }

@@ -1,4 +1,6 @@
 
+import type { MatchedVariantSummary } from '@/lib/utils/variant-search'
+
 export interface ProductImage {
     id: string
     url: string
@@ -27,6 +29,7 @@ export interface Product {
     thumbnail: string
     images?: ProductImage[]
     variants?: ProductVariant[]
+    matchedVariants?: MatchedVariantSummary[]
     collection_id?: string
     category_id?: string
     application_id?: string

@@ -1,14 +1,147 @@
 import { Resend } from 'resend'
 import { getAbsoluteUrl } from '@/lib/config/urls'
 
-if (!process.env.RESEND_API_KEY) {
-  console.warn('Resend API key missing from environment variables')
+if (!process.env.BREVO_API_KEY && !process.env.RESEND_API_KEY) {
+  console.warn('Email API key missing from environment variables (BREVO_API_KEY / RESEND_API_KEY)')
 }
 
-const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
-
 const FROM_EMAIL =
-  process.env.RESEND_FROM_EMAIL || 'Cedar Elevators <noreply@updates.cedarelevators.in>'
+  process.env.BREVO_FROM_EMAIL ||
+  process.env.RESEND_FROM_EMAIL ||
+  'Cedar Elevators <noreply@updates.cedarelevators.in>'
+
+interface EmailSendPayload {
+  from?: string
+  to: string | string[]
+  subject: string
+  html: string
+  replyTo?: string
+  attachments?: Array<{ filename: string; content: Buffer | string }>
+}
+
+function parseSender(rawFrom: string): { name?: string; email: string } {
+  const match = rawFrom.match(/^(.*?)\s*<([^>]+)>$/)
+  if (match) {
+    return {
+      name: match[1].trim().replace(/^["']|["']$/g, '') || undefined,
+      email: match[2].trim(),
+    }
+  }
+  return { email: rawFrom.trim() }
+}
+
+async function deliverEmail(
+  payload: EmailSendPayload
+): Promise<{ data: { id: string } | null; error: { message: string } | null }> {
+  const brevoApiKey = process.env.BREVO_API_KEY?.trim()
+  const from = payload.from?.trim() || FROM_EMAIL
+
+  if (brevoApiKey) {
+    try {
+      const sender = parseSender(from)
+      const brevoDefaultFrom = process.env.BREVO_FROM_EMAIL?.trim()
+      if (
+        brevoDefaultFrom &&
+        (sender.email.endsWith('@updates.cedarelevators.in') ||
+          sender.email === 'onboarding@resend.dev')
+      ) {
+        const brevoSender = parseSender(brevoDefaultFrom)
+        sender.email = brevoSender.email
+        if (!sender.name && brevoSender.name) {
+          sender.name = brevoSender.name
+        }
+      }
+      const recipients = (Array.isArray(payload.to) ? payload.to : [payload.to])
+        .map((e) => e.trim())
+        .filter(Boolean)
+        .map((email) => ({ email }))
+
+      const brevoBody: Record<string, unknown> = {
+        sender,
+        to: recipients,
+        subject: payload.subject,
+        htmlContent: payload.html,
+      }
+
+      if (payload.replyTo?.trim()) {
+        brevoBody.replyTo = parseSender(payload.replyTo.trim())
+      }
+
+      if (Array.isArray(payload.attachments) && payload.attachments.length > 0) {
+        brevoBody.attachment = payload.attachments.map((att) => ({
+          name: att.filename,
+          content: Buffer.isBuffer(att.content)
+            ? att.content.toString('base64')
+            : Buffer.from(String(att.content)).toString('base64'),
+        }))
+      }
+
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': brevoApiKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(brevoBody),
+        signal: AbortSignal.timeout(8000),
+      })
+
+      const json = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        return {
+          data: null,
+          error: {
+            message:
+              (json as { message?: string })?.message ||
+              `Brevo API error (${response.status})`,
+          },
+        }
+      }
+
+      return {
+        data: { id: (json as { messageId?: string })?.messageId || 'brevo-sent' },
+        error: null,
+      }
+    } catch (err: any) {
+      return {
+        data: null,
+        error: { message: err?.message || 'Failed to send email via Brevo' },
+      }
+    }
+  }
+
+  const resendApiKey = process.env.RESEND_API_KEY?.trim()
+  if (!resendApiKey) {
+    return {
+      data: null,
+      error: { message: 'Email service not configured (BREVO_API_KEY / RESEND_API_KEY missing)' },
+    }
+  }
+
+  const client = new Resend(resendApiKey)
+  const { data, error } = await client.emails.send({
+    from,
+    to: payload.to,
+    ...(payload.replyTo ? { replyTo: payload.replyTo } : {}),
+    subject: payload.subject,
+    html: payload.html,
+    ...(payload.attachments ? { attachments: payload.attachments } : {}),
+  })
+  if (error) {
+    return { data: null, error: { message: error.message } }
+  }
+  return { data: data ? { id: data.id } : null, error: null }
+}
+
+const isEmailConfigured = () =>
+  Boolean(process.env.BREVO_API_KEY?.trim() || process.env.RESEND_API_KEY?.trim())
+
+const resend = {
+  emails: {
+    send: deliverEmail,
+  },
+}
 
 /**
  * Send order confirmation email
@@ -23,8 +156,8 @@ export async function sendOrderConfirmation(
   }
 ) {
   try {
-    if (!resend) {
-      console.warn('Resend not configured, skipping email')
+    if (!isEmailConfigured()) {
+      console.warn('Email service not configured, skipping email')
       return { success: false, error: 'Email service not configured' }
     }
 
@@ -128,8 +261,8 @@ export async function sendOrderStatusUpdate(
   }
 ) {
   try {
-    if (!resend) {
-      console.warn('Resend not configured, skipping email')
+    if (!isEmailConfigured()) {
+      console.warn('Email service not configured, skipping email')
       return { success: false, error: 'Email service not configured' }
     }
 
@@ -216,8 +349,8 @@ export async function sendVerificationStatus(
   notes?: string
 ) {
   try {
-    if (!resend) {
-      console.warn('Resend not configured, skipping email')
+    if (!isEmailConfigured()) {
+      console.warn('Email service not configured, skipping email')
       return { success: false, error: 'Email service not configured' }
     }
 
@@ -291,8 +424,8 @@ export async function sendVerificationStatus(
  */
 export async function sendWelcomeEmail(to: string, name: string) {
   try {
-    if (!resend) {
-      console.warn('Resend not configured, skipping email')
+    if (!isEmailConfigured()) {
+      console.warn('Email service not configured, skipping email')
       return { success: false, error: 'Email service not configured' }
     }
 
@@ -363,8 +496,8 @@ export async function sendWelcomeEmail(to: string, name: string) {
  */
 export async function sendAdminInviteEmail(to: string, role: string, inviteLink: string, invitedByEmail?: string) {
   try {
-    if (!resend) {
-      console.warn('Resend not configured, skipping email')
+    if (!isEmailConfigured()) {
+      console.warn('Email service not configured, skipping email')
       return { success: false, error: 'Email service not configured' }
     }
 
@@ -441,8 +574,8 @@ export async function sendQuoteApprovedEmail(
   }
 ) {
   try {
-    if (!resend) {
-      console.warn('Resend not configured, skipping email')
+    if (!isEmailConfigured()) {
+      console.warn('Email service not configured, skipping email')
       return { success: false, error: 'Email service not configured' }
     }
 
@@ -524,8 +657,8 @@ export async function sendQuoteRejectedEmail(
   }
 ) {
   try {
-    if (!resend) {
-      console.warn('Resend not configured, skipping email')
+    if (!isEmailConfigured()) {
+      console.warn('Email service not configured, skipping email')
       return { success: false, error: 'Email service not configured' }
     }
 
@@ -600,8 +733,8 @@ export async function sendQuoteExpiredEmail(
   }
 ) {
   try {
-    if (!resend) {
-      console.warn('Resend not configured, skipping email')
+    if (!isEmailConfigured()) {
+      console.warn('Email service not configured, skipping email')
       return { success: false, error: 'Email service not configured' }
     }
 
@@ -1180,12 +1313,10 @@ export async function sendAdminLoginOtpEmail(
   options: AdminLoginOtpEmailOptions
 ): Promise<{ success: boolean; messageId?: string; error?: string }> {
   try {
-    const apiKey = process.env.RESEND_API_KEY?.trim()
-    if (!apiKey) {
-      return { success: false, error: 'Resend API key is not configured on the server.' }
+    if (!isEmailConfigured()) {
+      return { success: false, error: 'Email API key (BREVO_API_KEY / RESEND_API_KEY) is not configured on the server.' }
     }
 
-    const client = new Resend(apiKey)
     const from =
       options.from?.trim() ||
       process.env.ADMIN_OTP_FROM?.trim() ||
@@ -1205,7 +1336,7 @@ export async function sendAdminLoginOtpEmail(
       isTestPreview: options.isTestPreview,
     })
 
-    const { data, error } = await client.emails.send({
+    const { data, error } = await deliverEmail({
       from,
       to,
       ...(replyTo ? { replyTo } : {}),

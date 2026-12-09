@@ -33,6 +33,16 @@ export const quoteItemSchema = z.object({
 
 export const unifiedQuoteSchema = z
   .object({
+    enquiry_type: z.enum(['product', 'service']).default('product'),
+    service_id: z.string().uuid('Invalid service selection').optional().or(z.literal('')),
+    service_name: z.string().trim().max(150).optional().or(z.literal('')),
+    service_slug: z.string().trim().max(150).optional().or(z.literal('')),
+    project_requirements: z
+      .string()
+      .trim()
+      .max(1500, 'Project requirements cannot exceed 1500 characters')
+      .optional()
+      .or(z.literal('')),
     items: z.array(quoteItemSchema).max(100, 'Maximum 100 items per quotation request').default([]),
 
     // Mandatory contact fields
@@ -99,6 +109,31 @@ export const unifiedQuoteSchema = z
     idempotency_key: z.string().trim().max(100).optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.enquiry_type === 'service') {
+      if (!data.service_id || !data.service_id.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['service_id'],
+          message: 'Please select a service for your enquiry.',
+        })
+      }
+      if (!data.project_location || data.project_location.trim().length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['project_location'],
+          message: 'Project location is required for a service enquiry.',
+        })
+      }
+      if (!data.project_requirements || data.project_requirements.trim().length < 5) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['project_requirements'],
+          message: 'Please describe your project requirements (at least 5 characters).',
+        })
+      }
+      return
+    }
+
     const distinctProducts = new Set(
       (data.items || [])
         .map((item) => item.product_id?.trim())

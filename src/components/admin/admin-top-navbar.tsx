@@ -17,7 +17,7 @@ import {
   Command,
   RefreshCw,
 } from "lucide-react"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { GlobalSearch } from "@/components/common/global-search"
 import { useAdminNavCounts, type AdminNavCounts } from "@/lib/hooks/use-admin-nav-counts"
@@ -71,6 +71,22 @@ export function AdminTopNavbar({
   const [profile, setProfile] = useState<AdminProfile | null>(initialProfile)
   const [user, setUser] = useState<any>(initialUser)
   const { data: navCounts } = useAdminNavCounts(initialNavCounts)
+  const { data: mailCredits } = useQuery<{
+    configured: boolean
+    provider: string
+    creditsRemaining: number | null
+    dailyLimit: number | null
+    percentRemaining: number | null
+  }>({
+    queryKey: ["admin", "email-credits"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/email/credits")
+      if (!res.ok) throw new Error("Failed to load email credits")
+      return res.json()
+    },
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  })
   const newQuotesCount = navCounts?.newQuotesCount ?? 0
   const unreadNotifCount = navCounts?.unreadNotifCount ?? 0
   const [isNotificationOpen, setIsNotificationOpen] = useState<boolean>(false)
@@ -202,8 +218,53 @@ export function AdminTopNavbar({
             </span>
           </div>
 
-          {/* Right: The 3 Icons (Bell, Settings, Profile) - straight across from the Logo */}
+          {/* Right: Mail Credit Ring, Bell, Settings, Profile - straight across from the Logo */}
           <div className="flex items-center gap-3">
+            {/* Brevo Mail Service Daily Credit Ring (Hero only) */}
+            {mailCredits?.configured &&
+              typeof mailCredits.percentRemaining === "number" &&
+              typeof mailCredits.creditsRemaining === "number" && (
+                <div
+                  title={`Mail Service (${mailCredits.provider.toUpperCase()}): ${mailCredits.creditsRemaining}/${mailCredits.dailyLimit ?? 300} left (${mailCredits.percentRemaining}%)`}
+                  aria-label={`Mail credits: ${mailCredits.creditsRemaining} of ${mailCredits.dailyLimit ?? 300} left`}
+                  className="cedar-admin-glass-btn relative cursor-default"
+                >
+                  <svg
+                    viewBox="0 0 20 20"
+                    className="h-4 w-4 -rotate-90"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      cx="10"
+                      cy="10"
+                      r="7"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.22)"
+                      strokeWidth="2.4"
+                    />
+                    <circle
+                      cx="10"
+                      cy="10"
+                      r="7"
+                      fill="none"
+                      stroke={
+                        mailCredits.percentRemaining > 50
+                          ? "#4ADE80"
+                          : mailCredits.percentRemaining >= 20
+                            ? "#FACC15"
+                            : "#F87171"
+                      }
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeDasharray={2 * Math.PI * 7}
+                      strokeDashoffset={
+                        2 * Math.PI * 7 * (1 - mailCredits.percentRemaining / 100)
+                      }
+                    />
+                  </svg>
+                </div>
+              )}
+
             {/* Notifications / Bell Trigger */}
             <button
               ref={heroBellRef}

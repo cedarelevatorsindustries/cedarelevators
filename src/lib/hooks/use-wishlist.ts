@@ -306,11 +306,42 @@ export function useWishlist() {
     queryClient.invalidateQueries({ queryKey: wishlistKeys.all })
   }, [queryClient])
 
+  const addItems = useCallback(
+    async (
+      batchItems: Array<{
+        product_id: string
+        variant_id?: string | null
+        quantity: number
+        notes?: string | null
+      }>
+    ) => {
+      const response = await fetch('/api/wishlist/items/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: batchItems }),
+      })
+      const result = await response.json()
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Failed to add items to Quote List')
+      }
+      await queryClient.invalidateQueries({ queryKey: wishlistKeys.all })
+      return result as {
+        success: true
+        addedCount: number
+        updatedCount: number
+        skippedInactive: number
+        count: number
+      }
+    },
+    [queryClient]
+  )
+
   return {
     items,
     count,
     isLoading,
     addItem,
+    addItems,
     removeItem,
     updateQuantity,
     toggleItem,

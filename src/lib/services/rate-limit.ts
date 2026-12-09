@@ -13,7 +13,7 @@ export interface RateLimitResult {
   retryAfterSeconds: number
 }
 
-const REDIS_TIMEOUT_MS = 1000
+const REDIS_TIMEOUT_MS = 500
 
 async function withFastTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: NodeJS.Timeout | null = null
@@ -41,12 +41,14 @@ export async function checkRateLimit(
 
   if (redis && !isRedisCircuitOpen()) {
     try {
-      const count = await withFastTimeout(redis.incr(namespacedKey), REDIS_TIMEOUT_MS)
-      if (count === 1) {
-        await withFastTimeout(redis.expire(namespacedKey, windowSeconds), REDIS_TIMEOUT_MS)
+      const pipe = redis.pipeline()
+      pipe.incr(namespacedKey)
+      pipe.ttl(namespacedKey)
+      const [count, ttl] = await withFastTimeout(pipe.exec<[number, number]>(), REDIS_TIMEOUT_MS)
+      if (count === 1 || ttl === -1) {
+        void withFastTimeout(redis.expire(namespacedKey, windowSeconds), REDIS_TIMEOUT_MS).catch(() => {})
       }
       if (count > maxRequests) {
-        const ttl = await withFastTimeout(redis.ttl(namespacedKey), REDIS_TIMEOUT_MS)
         return {
           allowed: false,
           remaining: 0,

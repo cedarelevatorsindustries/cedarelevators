@@ -3,11 +3,13 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { useForm, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { AlertCircle, Loader2, ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react'
+import { AlertCircle, Loader2, ArrowRight, CheckCircle2, ShieldCheck, Lock, Wrench } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import type { CedarService } from '@/lib/data/services'
+import { getOptimizedImageUrl } from '@/lib/media/image-url'
 import {
   GSTIN_REGEX,
   unifiedQuoteSchema,
@@ -31,6 +33,7 @@ interface QuoteFormProps {
   initialItems?: PrefilledQuoteItem[]
   fromQuoteList?: boolean
   sourceKey?: string
+  initialService?: CedarService | null
 }
 
 function generateIdempotencyKey(): string {
@@ -44,7 +47,9 @@ export function QuoteForm({
   initialItems = [],
   fromQuoteList = false,
   sourceKey,
+  initialService = null,
 }: QuoteFormProps) {
+  const isServiceEnquiry = Boolean(initialService)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [resolvedItemMeta, setResolvedItemMeta] = useState<InitialQuoteItemMeta[]>(initialItems)
@@ -69,8 +74,13 @@ export function QuoteForm({
     resolver: zodResolver(unifiedQuoteSchema) as any,
     shouldFocusError: true,
     defaultValues: {
+      enquiry_type: isServiceEnquiry ? 'service' : 'product',
+      service_id: initialService?.id || '',
+      service_name: initialService?.name || '',
+      service_slug: initialService?.slug || '',
+      project_requirements: '',
       items:
-        initialItems.length > 0
+        !isServiceEnquiry && initialItems.length > 0
           ? initialItems.map((i) => ({
             product_id: i.product_id,
             variant_id: i.variant_id || '',
@@ -185,65 +195,92 @@ export function QuoteForm({
   useEffect(() => {
     const draft = readQuoteDraft()
     if (draft) {
-      const metaMap = new Map<string, InitialQuoteItemMeta>()
-      for (const m of draft.itemMeta) {
-        if (m?.product_id) metaMap.set(m.product_id, m)
-      }
-      for (const m of initialItems) {
-        if (m?.product_id) metaMap.set(m.product_id, m)
-      }
-
-      let nextItems: Array<{ product_id: string; variant_id?: string; quantity: number }> = []
-      let nextItemsModified = draft.itemsModified
-
-      if (initialItems.length === 0 || draft.sourceKey === computedSourceKey) {
-        nextItems = draft.items
-      } else if (fromQuoteList || !draft.itemsModified) {
-        nextItems = initialItems.map((i) => ({
-          product_id: i.product_id,
-          variant_id: i.variant_id || '',
-          quantity: i.quantity || 1,
-        }))
-        nextItemsModified = false
+      if (isServiceEnquiry && initialService) {
+        reset({
+          enquiry_type: 'service',
+          service_id: initialService.id,
+          service_name: initialService.name,
+          service_slug: initialService.slug,
+          project_requirements: '',
+          items: [],
+          name: draft.name,
+          email: draft.email,
+          phone: draft.phone,
+          company_name: draft.company_name,
+          gst_number: '',
+          verification_documents: [],
+          project_name: draft.project_name,
+          project_location: draft.project_location,
+          notes: draft.notes,
+          hp_website: '',
+          idempotency_key: idempotencyKeyRef.current,
+        })
       } else {
-        nextItems = [...draft.items]
-        for (const incoming of initialItems) {
-          const incomingVar = incoming.variant_id || ''
-          const exists = nextItems.some(
-            (existing) =>
-              existing.product_id === incoming.product_id &&
-              (existing.variant_id || '') === incomingVar
-          )
-          if (!exists) {
-            nextItems.push({
-              product_id: incoming.product_id,
-              variant_id: incomingVar,
-              quantity: incoming.quantity || 1,
-            })
-          }
+        const metaMap = new Map<string, InitialQuoteItemMeta>()
+        for (const m of draft.itemMeta) {
+          if (m?.product_id) metaMap.set(m.product_id, m)
         }
-        nextItemsModified = true
+        for (const m of initialItems) {
+          if (m?.product_id) metaMap.set(m.product_id, m)
+        }
+
+        let nextItems: Array<{ product_id: string; variant_id?: string; quantity: number }> = []
+        let nextItemsModified = draft.itemsModified
+
+        if (initialItems.length === 0 || draft.sourceKey === computedSourceKey) {
+          nextItems = draft.items
+        } else if (fromQuoteList || !draft.itemsModified) {
+          nextItems = initialItems.map((i) => ({
+            product_id: i.product_id,
+            variant_id: i.variant_id || '',
+            quantity: i.quantity || 1,
+          }))
+          nextItemsModified = false
+        } else {
+          nextItems = [...draft.items]
+          for (const incoming of initialItems) {
+            const incomingVar = incoming.variant_id || ''
+            const exists = nextItems.some(
+              (existing) =>
+                existing.product_id === incoming.product_id &&
+                (existing.variant_id || '') === incomingVar
+            )
+            if (!exists) {
+              nextItems.push({
+                product_id: incoming.product_id,
+                variant_id: incomingVar,
+                quantity: incoming.quantity || 1,
+              })
+            }
+          }
+          nextItemsModified = true
+        }
+
+        const nextMeta = Array.from(metaMap.values())
+        itemsModifiedRef.current = nextItemsModified
+        itemMetaSnapshotRef.current = nextMeta
+        setResolvedItemMeta(nextMeta)
+
+        reset({
+          enquiry_type: 'product',
+          service_id: '',
+          service_name: '',
+          service_slug: '',
+          project_requirements: '',
+          items: nextItems,
+          name: draft.name,
+          email: draft.email,
+          phone: draft.phone,
+          company_name: draft.company_name,
+          gst_number: draft.gst_number,
+          verification_documents: draft.verification_documents || [],
+          project_name: draft.project_name,
+          project_location: draft.project_location,
+          notes: draft.notes,
+          hp_website: '',
+          idempotency_key: idempotencyKeyRef.current,
+        })
       }
-
-      const nextMeta = Array.from(metaMap.values())
-      itemsModifiedRef.current = nextItemsModified
-      itemMetaSnapshotRef.current = nextMeta
-      setResolvedItemMeta(nextMeta)
-
-      reset({
-        items: nextItems,
-        name: draft.name,
-        email: draft.email,
-        phone: draft.phone,
-        company_name: draft.company_name,
-        gst_number: draft.gst_number,
-        verification_documents: draft.verification_documents || [],
-        project_name: draft.project_name,
-        project_location: draft.project_location,
-        notes: draft.notes,
-        hp_website: '',
-        idempotency_key: idempotencyKeyRef.current,
-      })
     }
 
     hasHydratedDraftRef.current = true
@@ -356,22 +393,33 @@ export function QuoteForm({
         }))
 
       const payload = {
+        enquiry_type: isServiceEnquiry ? ('service' as const) : ('product' as const),
+        service_id: initialService?.id || '',
+        service_name: initialService?.name || '',
+        service_slug: initialService?.slug || '',
+        project_requirements: isServiceEnquiry ? data.project_requirements?.trim() || '' : '',
         name: data.name.trim(),
         email: data.email.trim().toLowerCase(),
         phone: data.phone.trim(),
         company_name: data.company_name?.trim() || '',
-        gst_number: data.gst_number?.trim() ? data.gst_number.trim().toUpperCase() : '',
-        verification_documents: (data.verification_documents || []).map((doc) => ({
-          name: doc.name,
-          url: doc.url,
-          size: doc.size,
-          mimeType: doc.mimeType,
-          storagePath: doc.storagePath,
-        })),
+        gst_number: isServiceEnquiry
+          ? ''
+          : data.gst_number?.trim()
+            ? data.gst_number.trim().toUpperCase()
+            : '',
+        verification_documents: isServiceEnquiry
+          ? []
+          : (data.verification_documents || []).map((doc) => ({
+              name: doc.name,
+              url: doc.url,
+              size: doc.size,
+              mimeType: doc.mimeType,
+              storagePath: doc.storagePath,
+            })),
         project_name: data.project_name?.trim() || '',
         project_location: data.project_location?.trim() || '',
         notes: data.notes?.trim() || '',
-        items: validItems,
+        items: isServiceEnquiry ? [] : validItems,
         hp_website: data.hp_website || '',
         idempotency_key: idempotencyKeyRef.current,
       }
@@ -434,7 +482,7 @@ export function QuoteForm({
         return
       }
 
-      const quoteNumber = result.quoteNumber || result.quoteId
+      const quoteNumber = result.referenceNumber || result.quoteNumber || result.enquiryReference || result.quoteId
       const resolvedItemsCount =
         typeof result.itemsCount === 'number' ? result.itemsCount : validItems.length
       const resolvedRequestType = (result.requestType || requestMode) as
@@ -487,8 +535,12 @@ export function QuoteForm({
     <QuotationPageShell>
       <QuotationPageHeader
         eyebrow="Cedar Quotation Desk"
-        title="Request a Quotation"
-        description="Tell us what you need and our team will prepare a formal quotation."
+        title={isServiceEnquiry ? 'Request a Service Quote' : 'Request a Quotation'}
+        description={
+          isServiceEnquiry
+            ? 'Share your project location and technical requirements for Cedar’s elevator infrastructure service team.'
+            : 'Tell us what you need and our team will prepare a formal quotation.'
+        }
         actions={
           <Link
             href="/quotes/track"
@@ -506,9 +558,11 @@ export function QuoteForm({
             </span>
             <span className="text-gray-300 hidden sm:inline">|</span>
             <span>
-              Submit specific products or leave items empty for a general elevator project enquiry.
+              {isServiceEnquiry && initialService
+                ? `Service enquiry preselected: ${initialService.name}`
+                : 'Submit specific products or leave items empty for a general elevator project enquiry.'}
             </span>
-            {fromQuoteList && initialItems.length > 0 && (
+            {!isServiceEnquiry && fromQuoteList && initialItems.length > 0 && (
               <>
                 <span className="text-gray-300 hidden sm:inline">|</span>
                 <span className="text-orange-700">
@@ -539,27 +593,70 @@ export function QuoteForm({
           />
         </div>
 
-        {/* Section 1: Products */}
-        <QuotationSection
-          stepNumber="01"
-          title="Products"
-          description="Optional - add components from our catalog or proceed directly to a general enquiry."
-          rightSlot={
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-gray-100 text-xs text-gray-700">
-              {productSectionSummary}
-            </span>
-          }
-        >
-          <QuoteItemsInput
-            control={control}
-            errors={errors}
-            initialItems={resolvedItemMeta}
-            setValue={setValue}
-            watch={watch}
-            onItemsUserChange={handleItemsUserChange}
-            onItemMetaUpdate={handleItemMetaUpdate}
-          />
-        </QuotationSection>
+        {/* Section 1: Selected Service (Service Mode) OR Products (Product Mode) */}
+        {isServiceEnquiry && initialService ? (
+          <QuotationSection
+            stepNumber="01"
+            title="Selected Service"
+            description="This service is preselected for your enquiry and cannot be changed here."
+            rightSlot={
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 text-xs font-medium border border-orange-200/70">
+                <Lock className="w-3 h-3" />
+                <span>Service Enquiry</span>
+              </span>
+            }
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border border-gray-200 bg-gray-50/70 p-4">
+              <div className="relative w-full sm:w-28 aspect-[4/3] rounded-lg overflow-hidden bg-gray-100 border border-gray-200 shrink-0">
+                <img
+                  src={getOptimizedImageUrl(initialService.image_url, 'card') || undefined}
+                  alt={initialService.name}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div className="flex-1 min-w-0 space-y-1">
+                <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-orange-700">
+                  <Wrench className="w-3.5 h-3.5" />
+                  <span>Cedar Infrastructure Service</span>
+                </div>
+                <h3 className="text-base font-semibold text-gray-900">{initialService.name}</h3>
+                <p className="text-sm text-gray-600 leading-relaxed line-clamp-2">
+                  {initialService.short_description}
+                </p>
+              </div>
+              <div className="shrink-0">
+                <Link
+                  href={`/services/${initialService.slug}`}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-700 hover:text-orange-700 transition-colors"
+                >
+                  <span>View Scope</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+          </QuotationSection>
+        ) : (
+          <QuotationSection
+            stepNumber="01"
+            title="Products"
+            description="Optional - add components from our catalog or proceed directly to a general enquiry."
+            rightSlot={
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-gray-100 text-xs text-gray-700">
+                {productSectionSummary}
+              </span>
+            }
+          >
+            <QuoteItemsInput
+              control={control}
+              errors={errors}
+              initialItems={resolvedItemMeta}
+              setValue={setValue}
+              watch={watch}
+              onItemsUserChange={handleItemsUserChange}
+              onItemMetaUpdate={handleItemMetaUpdate}
+            />
+          </QuotationSection>
+        )}
 
         {/* Section 2: Your Information */}
         <QuotationSection
@@ -682,7 +779,8 @@ export function QuoteForm({
             </div>
           </div>
 
-          {/* Business Verification Block (GSTIN or Document Upload, or Both) */}
+          {/* Business Verification Block (GSTIN or Document Upload, or Both) - Product Quotes only */}
+          {!isServiceEnquiry && (
           <div className="mt-8 pt-6 border-t border-gray-100">
             <div
               className={`rounded-xl border p-6 sm:p-8 lg:p-9 transition-colors ${
@@ -826,13 +924,18 @@ export function QuoteForm({
               )}
             </div>
           </div>
+          )}
         </QuotationSection>
 
         {/* Section 3: Project Information */}
         <QuotationSection
           stepNumber="03"
           title="Project Information"
-          description="Optional project context helps us tailor technical compatibility and dispatch details."
+          description={
+            isServiceEnquiry
+              ? 'Tell us where the site is located and what infrastructure work is required.'
+              : 'Optional project context helps us tailor technical compatibility and dispatch details.'
+          }
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
             <div>
@@ -850,24 +953,84 @@ export function QuoteForm({
 
             <div>
               <label htmlFor="quote-project-location" className="block text-sm text-gray-800 mb-1.5">
-                Project Location <span className="text-gray-600 text-xs">(Optional)</span>
+                Project Location{' '}
+                {isServiceEnquiry ? (
+                  <span className="text-red-500">*</span>
+                ) : (
+                  <span className="text-gray-600 text-xs">(Optional)</span>
+                )}
               </label>
               <input
                 id="quote-project-location"
                 type="text"
+                aria-required={isServiceEnquiry}
+                aria-invalid={Boolean(errors.project_location)}
+                aria-describedby={errors.project_location ? 'quote-project-location-error' : undefined}
                 {...register('project_location')}
-                className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-gray-300 rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors"
+                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${
+                  errors.project_location ? 'border-red-400' : 'border-gray-300'
+                }`}
                 placeholder="e.g. Chennai, Tamil Nadu"
               />
+              {errors.project_location && (
+                <p
+                  id="quote-project-location-error"
+                  role="alert"
+                  className="text-red-600 text-xs mt-1.5 flex items-center gap-1"
+                >
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{errors.project_location.message}</span>
+                </p>
+              )}
             </div>
           </div>
+
+          {isServiceEnquiry && (
+            <div className="mt-5">
+              <label
+                htmlFor="quote-project-requirements"
+                className="block text-sm text-gray-800 mb-1.5"
+              >
+                Project Requirements <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                id="quote-project-requirements"
+                aria-required={true}
+                aria-invalid={Boolean(errors.project_requirements)}
+                aria-describedby={
+                  errors.project_requirements ? 'quote-project-requirements-error' : undefined
+                }
+                {...register('project_requirements')}
+                rows={4}
+                maxLength={1500}
+                className={`w-full px-3.5 py-3 bg-white border rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none resize-y transition-colors ${
+                  errors.project_requirements ? 'border-red-400' : 'border-gray-300'
+                }`}
+                placeholder="Describe shaft dimensions, number of floors/stops, current site status, or specific civil/electrical/structural work needed..."
+              />
+              {errors.project_requirements && (
+                <p
+                  id="quote-project-requirements-error"
+                  role="alert"
+                  className="text-red-600 text-xs mt-1.5 flex items-center gap-1"
+                >
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{errors.project_requirements.message}</span>
+                </p>
+              )}
+            </div>
+          )}
         </QuotationSection>
 
-        {/* Section 4: Additional Requirements */}
+        {/* Section 4: Additional Requirements / Message */}
         <QuotationSection
           stepNumber="04"
-          title="Additional Requirements"
-          description="Share technical parameters, floor count, shaft dimensions, delivery schedule, or any questions."
+          title={isServiceEnquiry ? 'Additional Message' : 'Additional Requirements'}
+          description={
+            isServiceEnquiry
+              ? 'Optional — share preferred site visit timing, access notes, or any questions for our engineering team.'
+              : 'Share technical parameters, floor count, shaft dimensions, delivery schedule, or any questions.'
+          }
           rightSlot={
             <span className="text-xs text-gray-500 tabular-nums">
               {watchedNotes.length} / 1,000
@@ -924,7 +1087,7 @@ export function QuoteForm({
               </>
             ) : (
               <>
-                <span>Submit Quote Request</span>
+                <span>{isServiceEnquiry ? 'Submit Service Enquiry' : 'Submit Quote Request'}</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
@@ -945,7 +1108,7 @@ export function QuoteForm({
               </>
             ) : (
               <>
-                <span>Submit Quote Request</span>
+                <span>{isServiceEnquiry ? 'Submit Service Enquiry' : 'Submit Quote Request'}</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}

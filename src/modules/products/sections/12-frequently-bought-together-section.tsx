@@ -103,8 +103,8 @@ export default function FrequentlyBoughtTogetherSection({
   }
 
   return (
-    <div className={`bg-white rounded-xl border border-gray-200 ${isMobile ? 'p-4' : 'p-6 lg:p-8'}`}>
-      <h2 className={`font-bold text-gray-900 mb-6 ${isMobile ? 'text-lg' : 'text-2xl'}`}>
+    <div className={`bg-white rounded-xl border border-zinc-200/85 shadow-2xs ${isMobile ? 'p-4' : 'p-5 lg:p-6'}`}>
+      <h2 className={`font-semibold tracking-tight text-zinc-900 mb-5 ${isMobile ? 'text-base' : 'text-xl'}`}>
         Frequently Bought Together
       </h2>
 
@@ -118,11 +118,11 @@ export default function FrequentlyBoughtTogetherSection({
           return (
             <div
               key={product.id}
-              className={`group relative bg-gray-50 rounded-xl p-3 hover:shadow-lg transition-all duration-300 ${isMobile ? 'min-w-[160px] w-[160px] flex-shrink-0 snap-start' : ''
+              className={`group relative bg-gradient-to-b from-white to-zinc-50/70 border border-zinc-200/80 rounded-xl p-3 hover:border-orange-200 hover:shadow-xs transition-all duration-200 ${isMobile ? 'min-w-[160px] w-[160px] flex-shrink-0 snap-start' : ''
                 }`}
             >
               {/* Product Image */}
-              <div className={`aspect-square bg-white rounded-xl relative overflow-hidden mb-3 shadow-sm transition-opacity ${!isSelected ? 'opacity-40' : ''
+              <div className={`aspect-square bg-white rounded-lg border border-zinc-100 relative overflow-hidden mb-2.5 transition-opacity ${!isSelected ? 'opacity-40' : ''
                 }`}>
                 {product.thumbnail ? (
                   <img
@@ -130,43 +130,44 @@ export default function FrequentlyBoughtTogetherSection({
                     alt={product.title || ""}
                     loading="lazy"
                     decoding="async"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    className="w-full h-full object-contain p-2 group-hover:scale-105 transition-transform duration-300"
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <Package className="w-12 h-12 text-gray-400" />
+                  <div className="w-full h-full flex items-center justify-center bg-zinc-50/50">
+                    <Package className="w-10 h-10 text-zinc-300" />
                   </div>
                 )}
 
                 {/* Checkbox - Inside Image, Top Left */}
                 <button
                   onClick={() => toggleProduct(product.id)}
-                  className={`absolute top-3 left-3 z-10 w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all shadow-md ${isSelected
-                    ? 'bg-blue-600 border-blue-600'
-                    : 'bg-white/90 border-gray-300 hover:border-blue-400'
+                  aria-label={`Select ${product.title || 'product'}`}
+                  className={`absolute top-2.5 left-2.5 z-10 w-5 h-5 rounded-md border flex items-center justify-center transition-all shadow-xs ${isSelected
+                    ? 'bg-orange-600 border-orange-600'
+                    : 'bg-white/95 border-zinc-300 hover:border-orange-400'
                     }`}
                 >
                   {isSelected && (
-                    <Check className="w-4 h-4 text-white" />
+                    <Check className="w-3.5 h-3.5 text-white" />
                   )}
                 </button>
               </div>
 
               {/* Product Content */}
-              <div className={`space-y-2 transition-opacity ${!isSelected ? 'opacity-40' : ''}`}>
+              <div className={`space-y-1.5 transition-opacity ${!isSelected ? 'opacity-40' : ''}`}>
                 {/* Title */}
-                <h3 className={`${isMobile ? 'text-sm' : 'text-base'} font-semibold text-gray-900 line-clamp-2 leading-tight`}>
+                <h3 className={`${isMobile ? 'text-xs' : 'text-sm'} font-semibold text-zinc-900 line-clamp-2 leading-tight`}>
                   {product.title}
                 </h3>
 
                 {/* Description - Always show for all cards */}
-                <p className={`text-gray-600 line-clamp-2 ${isMobile ? 'text-xs' : 'text-sm'} min-h-[2.5rem]`}>
+                <p className={`text-zinc-500 line-clamp-2 ${isMobile ? 'text-[11px]' : 'text-xs'} min-h-[2rem]`}>
                   {product.description || "High-quality product for your needs"}
                 </p>
 
                 {/* Price - Only for verified business users */}
                 {showPrice && formattedPrice && (
-                  <p className={`font-bold text-gray-900 ${isMobile ? 'text-sm' : 'text-lg'}`}>
+                  <p className={`font-bold text-zinc-900 ${isMobile ? 'text-xs' : 'text-sm'}`}>
                     {formattedPrice}
                   </p>
                 )}
@@ -178,18 +179,18 @@ export default function FrequentlyBoughtTogetherSection({
 
       {/* Add to Bundle Bar - Fixed at Bottom */}
       {selectedCount > 0 && (
-        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-4 border-2 border-blue-200">
+        <div className="bg-gradient-to-r from-orange-50/90 via-amber-50/60 to-orange-50/40 rounded-xl p-3.5 sm:p-4 border border-orange-200/80">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm text-gray-600 mb-1">
+              <p className="text-xs text-zinc-600 mb-0.5">
                 {selectedCount} {selectedCount === 1 ? 'item' : 'items'} selected
               </p>
               {showPrice && totalPrice > 0 ? (
-                <p className="text-2xl font-bold text-gray-900">
+                <p className="text-xl font-bold text-zinc-900">
                   ₹{Number(totalPrice).toLocaleString("en-IN")}
                 </p>
               ) : (
-                <p className="text-lg font-semibold text-orange-600">
+                <p className="text-sm sm:text-base font-semibold text-orange-700">
                   Request Quote for Bundle
                 </p>
               )}
@@ -198,12 +199,12 @@ export default function FrequentlyBoughtTogetherSection({
             <button
               onClick={handleAddBundleToList}
               disabled={isAdding}
-              className="bg-orange-600 text-white rounded-lg font-semibold hover:bg-orange-700 disabled:opacity-60 transition-colors flex items-center justify-center gap-2 px-6 py-3 shadow-lg text-sm"
+              className="h-9 px-4 bg-gradient-to-b from-orange-600 to-orange-700 hover:from-orange-700 hover:to-orange-800 text-white rounded-lg font-semibold disabled:opacity-60 transition-all flex items-center justify-center gap-1.5 shadow-xs text-xs sm:text-sm whitespace-nowrap"
             >
               {isAdding ? (
-                <LoaderCircle className="w-5 h-5 animate-spin" />
+                <LoaderCircle className="w-4 h-4 animate-spin" />
               ) : (
-                <Bookmark className="w-5 h-5" />
+                <Bookmark className="w-4 h-4" />
               )}
               {isAdding ? "Adding..." : "Add Bundle"}
             </button>

@@ -7,6 +7,7 @@ import { ShieldCheck, Loader2, ArrowLeft, AlertCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { QuotationPageShell } from '@/modules/quote/components/shared/quotation-page-shell'
 import { maskEmailAddress } from '@/modules/quote/components/shared/quote-confirmation-storage'
+import { OtpInput } from '@/components/matos-ui/otp-input'
 
 function VerifyOtpContent() {
   const router = useRouter()
@@ -143,15 +144,14 @@ function VerifyOtpContent() {
           <span>Use another email</span>
         </Link>
 
-        <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-xl bg-orange-50 border border-orange-200/70 flex items-center justify-center mx-auto text-orange-600">
+        <div className="text-center space-y-1.5">
+          <div className="w-12 h-12 rounded-xl bg-orange-50 border border-orange-200/70 flex items-center justify-center mx-auto text-orange-600 mb-2">
             <ShieldCheck className="w-6 h-6" />
           </div>
-          <p className="type-eyebrow text-orange-600 pt-1">Verification</p>
           <h1 className="type-subsection text-gray-900">Verify Your Email</h1>
           <p className="type-body-sm text-gray-600">
-            Enter the 6-digit verification code sent to{' '}
-            <span className="text-gray-900">{maskEmailAddress(email)}</span>.
+            Enter the 6-digit code sent to{' '}
+            <span className="text-gray-900 font-medium">{maskEmailAddress(email)}</span>.
           </p>
         </div>
 
@@ -174,25 +174,24 @@ function VerifyOtpContent() {
           )}
 
           <div>
-            <label htmlFor="otp-code" className="block text-sm text-gray-800 mb-1.5">
-              Verification Code
+            <label htmlFor="otp-code" className="block text-xs font-medium text-gray-600 mb-2 text-center">
+              6-digit code
             </label>
-            <input
+            <OtpInput
               id="otp-code"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
+              length={6}
+              groupSize={3}
+              size="md"
+              type="numeric"
+              autoFocus
               value={code}
-              onChange={(e) => {
-                setCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+              onChange={(val) => {
+                setCode(val)
                 if (formError) setFormError(null)
               }}
-              placeholder="000000"
-              aria-invalid={Boolean(formError)}
-              className={`w-full px-4 py-3 bg-white border rounded-lg text-center text-2xl font-mono tracking-[0.4em] text-gray-900 placeholder:text-gray-300 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none transition-colors ${
-                formError ? 'border-red-400' : 'border-gray-300'
-              }`}
+              invalid={Boolean(formError)}
+              disabled={isVerifying}
+              containerClassName="mx-auto"
             />
           </div>
 

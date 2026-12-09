@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import { cookies, headers } from 'next/headers'
+import { after } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { checkRateLimit } from '@/lib/services/rate-limit'
 import { sendAdminLoginOtpEmail } from '@/lib/services/email'
@@ -129,7 +130,23 @@ export async function createAndSendAdminEmailOtp(params: {
 }): Promise<SendEmailOtpResult> {
   const { userId, email, displayName, supabaseSessionId, isResend = false } = params
   const { ipAddress, userAgent } = await getRequestClientMeta()
-  const settings = await getAdminAuthSecuritySettings()
+  const supabaseAdmin = createAdminClient()
+
+  const [settings, adminRate, ipRate, { data: latestTx }] = await Promise.all([
+    getAdminAuthSecuritySettings(),
+    checkRateLimit(`admin-otp-send:user:${userId}`, 10, 900),
+    checkRateLimit(`admin-otp-send:ip:${ipAddress}`, 20, 900),
+    supabaseAdmin
+      .from('admin_email_otp_transactions')
+      .select('id, last_sent_at, resend_count, otp_expires_at, verified_at, revoked_at')
+      .eq('user_id', userId)
+      .is('verified_at', null)
+      .is('revoked_at', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ])
+
   const resendStatus = getResendOtpEnvStatus(settings)
 
   if (!resendStatus.isReady) {
@@ -151,12 +168,6 @@ export async function createAndSendAdminEmailOtp(params: {
     }
   }
 
-  // Per-admin & per-IP rate limiting (sliding window: max 10 requests per 15 min per admin, 20 per IP)
-  const [adminRate, ipRate] = await Promise.all([
-    checkRateLimit(`admin-otp-send:user:${userId}`, 10, 900),
-    checkRateLimit(`admin-otp-send:ip:${ipAddress}`, 20, 900),
-  ])
-
   if (!adminRate.allowed || !ipRate.allowed) {
     const retryAfterSeconds = Math.max(adminRate.retryAfterSeconds, ipRate.retryAfterSeconds)
     await logSecurityEvent({
@@ -173,19 +184,6 @@ export async function createAndSendAdminEmailOtp(params: {
       error: `Too many verification code requests. Please wait ${retryAfterSeconds} seconds before trying again.`,
     }
   }
-
-  const supabaseAdmin = createAdminClient()
-
-  // Inspect latest active unconsumed OTP for cooldown & max resends
-  const { data: latestTx } = await supabaseAdmin
-    .from('admin_email_otp_transactions')
-    .select('id, last_sent_at, resend_count, otp_expires_at, verified_at, revoked_at')
-    .eq('user_id', userId)
-    .is('verified_at', null)
-    .is('revoked_at', null)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
 
   const now = Date.now()
   let nextResendCount = 0
@@ -234,40 +232,45 @@ export async function createAndSendAdminEmailOtp(params: {
     }
 
     nextResendCount = isResend ? (latestTx.resend_count || 0) + 1 : 0
-
-    // Invalidate all previous unconsumed OTPs for this user
-    await supabaseAdmin
-      .from('admin_email_otp_transactions')
-      .update({ revoked_at: new Date(now).toISOString() })
-      .eq('user_id', userId)
-      .is('verified_at', null)
-      .is('revoked_at', null)
   }
 
   // Generate CSPRNG 6-digit OTP and store ONLY its salted SHA-256 hash
+  const txId = crypto.randomUUID()
   const otp = generateSixDigitOtp()
   const otpSalt = crypto.randomBytes(16).toString('hex')
   const otpHash = hashOtpCode(otp, otpSalt, userId)
   const expiresAt = new Date(now + settings.otp_expiry_minutes * 60 * 1000)
 
-  const { data: insertedTx, error: insertError } = await supabaseAdmin
-    .from('admin_email_otp_transactions')
-    .insert({
-      user_id: userId,
-      supabase_session_id: supabaseSessionId,
-      purpose: 'admin_login',
-      otp_hash: otpHash,
-      otp_salt: otpSalt,
-      otp_expires_at: expiresAt.toISOString(),
-      attempts: 0,
-      max_attempts: settings.otp_max_attempts,
-      resend_count: nextResendCount,
-      last_sent_at: new Date(now).toISOString(),
-      ip_address: ipAddress,
-      user_agent: userAgent,
-    })
-    .select('id')
-    .single()
+  const [{ data: insertedTx, error: insertError }] = await Promise.all([
+    supabaseAdmin
+      .from('admin_email_otp_transactions')
+      .insert({
+        id: txId,
+        user_id: userId,
+        supabase_session_id: supabaseSessionId,
+        purpose: 'admin_login',
+        otp_hash: otpHash,
+        otp_salt: otpSalt,
+        otp_expires_at: expiresAt.toISOString(),
+        attempts: 0,
+        max_attempts: settings.otp_max_attempts,
+        resend_count: nextResendCount,
+        last_sent_at: new Date(now).toISOString(),
+        ip_address: ipAddress,
+        user_agent: userAgent,
+      })
+      .select('id')
+      .single(),
+    latestTx
+      ? supabaseAdmin
+          .from('admin_email_otp_transactions')
+          .update({ revoked_at: new Date(now).toISOString() })
+          .eq('user_id', userId)
+          .neq('id', txId)
+          .is('verified_at', null)
+          .is('revoked_at', null)
+      : Promise.resolve({ error: null }),
+  ])
 
   if (insertError || !insertedTx) {
     console.error('[admin-email-otp] Failed to persist OTP transaction:', insertError?.message)
@@ -314,18 +317,25 @@ export async function createAndSendAdminEmailOtp(params: {
     }
   }
 
-  await logSecurityEvent({
-    admin_id: userId,
-    admin_email: email,
-    action: isResend ? 'email_otp_resent' : 'email_otp_sent',
-    details: {
-      transaction_id: insertedTx.id,
-      resend_count: nextResendCount,
-      expires_in_minutes: settings.otp_expiry_minutes,
-    },
-    ip_address: ipAddress,
-    user_agent: userAgent,
-  })
+  const scheduleAudit = () =>
+    logSecurityEvent({
+      admin_id: userId,
+      admin_email: email,
+      action: isResend ? 'email_otp_resent' : 'email_otp_sent',
+      details: {
+        transaction_id: insertedTx.id,
+        resend_count: nextResendCount,
+        expires_in_minutes: settings.otp_expiry_minutes,
+      },
+      ip_address: ipAddress,
+      user_agent: userAgent,
+    })
+
+  try {
+    after(scheduleAudit)
+  } catch {
+    void scheduleAudit().catch(() => {})
+  }
 
   return {
     success: true,

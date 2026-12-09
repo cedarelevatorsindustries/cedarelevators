@@ -661,7 +661,7 @@ export function ElevatorTypeFormSections({
               Associate existing products compatible with this elevator type.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <CatalogRelationSelector
               items={productItems}
               selectedIds={draft.assignedProductIds}
@@ -671,6 +671,44 @@ export function ElevatorTypeFormSections({
               emptyLabel="No existing products found to associate."
               disabled={disabled}
             />
+
+            {draft.assignedProductIds.length > 0 && (
+              <div className="border-t border-gray-100 pt-4 space-y-2">
+                <p className="text-xs font-medium text-gray-800">
+                  Default Component Quantities ({draft.assignedProductIds.length})
+                </p>
+                <div className="max-h-56 overflow-y-auto divide-y divide-gray-100 border border-gray-200 rounded-lg">
+                  {draft.assignedProductIds.map((pid) => {
+                    const matched = productItems.find((p) => p.id === pid)
+                    const qty = draft.productQuantities?.[pid] ?? 1
+                    return (
+                      <div key={pid} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+                        <span className="text-gray-800 truncate">{(matched as any)?.label || (matched as any)?.name || (matched as any)?.title || pid}</span>
+                        <Input
+                          type="number"
+                          min={1}
+                          max={10000}
+                          value={qty}
+                          disabled={disabled}
+                          onChange={(e) => {
+                            const nextQty = Math.max(1, Math.min(10000, Math.floor(Number(e.target.value) || 1)))
+                            onChange((prev) => ({
+                              ...prev,
+                              productQuantities: {
+                                ...(prev.productQuantities || {}),
+                                [pid]: nextQty,
+                              },
+                            }))
+                          }}
+                          className="h-7 w-20 text-xs"
+                          aria-label={`Default quantity for ${(matched as any)?.label || (matched as any)?.name || (matched as any)?.title || pid}`}
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
       </>

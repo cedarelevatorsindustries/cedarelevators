@@ -15,6 +15,7 @@ import {
 import {
   getAdminAuthSecuritySettings,
   getResendOtpEnvStatus,
+  invalidateAdminAuthSecuritySettingsCache,
   validateSecuritySettingsInput,
   type AdminAuthSecuritySettings,
   type ResendEnvStatus,
@@ -653,6 +654,8 @@ export async function updateSecurityPolicyAction(
       return { success: false, error: error.message }
     }
 
+    invalidateAdminAuthSecuritySettingsCache()
+
     await logSecurityEvent({
       admin_id: authCheck.adminUser.user_id,
       admin_email: authCheck.adminUser.email,
@@ -1100,6 +1103,8 @@ export async function superAdminUpdateAdminUsernameAction(
     if (error) {
       return { success: false, error: error.message }
     }
+
+    invalidateAdminAuthSecuritySettingsCache()
 
     const { ipAddress, userAgent } = await getRequestClientMeta()
     await logSecurityEvent({

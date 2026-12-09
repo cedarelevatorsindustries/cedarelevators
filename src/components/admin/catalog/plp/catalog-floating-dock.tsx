@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Building2, FolderTree, Layers, PanelsTopLeft } from 'lucide-react'
+import { Building2, FolderTree, Layers, PackagePlus, PanelsTopLeft } from 'lucide-react'
 import ExpandingTabs, { type ExpandingTabItem } from '@/components/aicanvas/expanding-tabs'
 
 const CATALOG_DOCK_ROUTES = [
@@ -11,6 +11,7 @@ const CATALOG_DOCK_ROUTES = [
   { id: 'applications', label: 'Applications', href: '/admin/applications', icon: PanelsTopLeft },
   { id: 'elevator-types', label: 'Elevator Types', href: '/admin/elevator-types', icon: Building2 },
   { id: 'collections', label: 'Collections', href: '/admin/collections', icon: Layers },
+  { id: 'product-sets', label: 'Product Sets', href: '/admin/product-sets', icon: PackagePlus },
 ] as const
 
 function matchCatalogRouteId(pathname: string): string | null {

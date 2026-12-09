@@ -8,6 +8,7 @@ import {
 import { getCollectionsWithProductsByDisplayContext } from "@/lib/actions/collections-display-context"
 import { getPublicStoreSettings } from "@/lib/data/store-config"
 import { getHomepageBanners } from "@/lib/actions/banners"
+import { getActiveServices } from "@/lib/data/services"
 import { getCanonicalUrl } from "@/lib/config/urls"
 import { HomepageHero } from "@/components/home/homepage-hero"
 import { ElevatorTypeBanner } from "@/components/home/elevator-type-banner"
@@ -19,6 +20,7 @@ import { ShopByElevatorType } from "@/components/home/shop-by-elevator-type"
 import { ExclusiveCedar } from "@/components/home/exclusive-cedar"
 import { WhyChooseCedar } from "@/components/home/why-choose-cedar"
 import { AboutCedarCta } from "@/components/home/about-cedar-cta"
+import { ServicesCarousel } from "@/components/home/services-carousel"
 import { FaqAccordion } from "@/components/home/faq-accordion"
 
 export const metadata: Metadata = {
@@ -41,7 +43,8 @@ export default async function HomePage() {
     elevatorTypes,
     { collections: rawCollections },
     storeSettings,
-    homepageBanners
+    homepageBanners,
+    services
   ] = await Promise.all([
     listProducts({ queryParams: { limit: 20 } }),
     getCachedCategories(),
@@ -49,7 +52,8 @@ export default async function HomePage() {
     getCachedElevatorTypes(),
     getCollectionsWithProductsByDisplayContext("homepage"),
     getPublicStoreSettings(),
-    getHomepageBanners()
+    getHomepageBanners(),
+    getActiveServices()
   ])
 
   // Sort products to ensure products with valid Cloudinary photography appear first
@@ -123,6 +127,9 @@ export default async function HomePage() {
 
       {/* SECTION 10 - ABOUT CEDAR + DARK CONVERSION CTA */}
       <AboutCedarCta />
+
+      {/* SECTION 10B - COMPLETE ELEVATOR INFRASTRUCTURE SERVICES (SLP CAROUSEL) */}
+      <ServicesCarousel services={services} />
 
       {/* SECTION 11 - FREQUENTLY ASKED QUESTIONS */}
       <FaqAccordion />

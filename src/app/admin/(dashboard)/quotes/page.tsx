@@ -50,7 +50,8 @@ export default function AdminQuotesPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
-  // Filters
+  // Tab & Filters
+  const [activeTab, setActiveTab] = useState<'product' | 'service'>('product')
   const [statusFilter, setStatusFilter] = useState<QuoteStatus | 'all'>('all')
   const [requestTypeFilter, setRequestTypeFilter] = useState<'all' | 'general' | 'single' | 'bulk'>('all')
   const [dateRange, setDateRange] = useState<'all' | 'today' | 'last_7_days' | 'last_30_days' | 'last_90_days'>('all')
@@ -70,11 +71,12 @@ export default function AdminQuotesPage() {
     setLoadError(null)
     try {
       const result = await getAdminQuotes({
+        enquiry_type: activeTab,
         status: statusFilter,
-        request_type: requestTypeFilter,
+        request_type: activeTab === 'product' ? requestTypeFilter : 'all',
         date_range: dateRange,
         search: debouncedSearch,
-        sort: sortBy,
+        sort: activeTab === 'product' ? sortBy : sortBy === 'highest_total' ? 'newest' : sortBy,
         page,
         pageSize,
       })
@@ -94,7 +96,7 @@ export default function AdminQuotesPage() {
       setIsLoading(false)
       setIsRefreshing(false)
     }
-  }, [statusFilter, requestTypeFilter, dateRange, debouncedSearch, sortBy, page])
+  }, [activeTab, statusFilter, requestTypeFilter, dateRange, debouncedSearch, sortBy, page])
 
   useEffect(() => {
     loadQuotes()
@@ -154,16 +156,74 @@ export default function AdminQuotesPage() {
         </Button>
       </div>
 
+      {/* Product Quotes | Service Quotes Tab Switcher */}
+      <div className="flex items-center justify-between border-b border-gray-200 pb-3">
+        <div
+          role="tablist"
+          aria-label="Quote enquiry categories"
+          className="inline-flex rounded-lg border border-gray-200 bg-[#F4F2ED] p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'product'}
+            onClick={() => {
+              if (activeTab === 'product') return
+              setActiveTab('product')
+              setPage(1)
+              setStatusFilter('all')
+              setRequestTypeFilter('all')
+              setSortBy('newest')
+              setSearchInput('')
+              setDebouncedSearch('')
+            }}
+            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${
+              activeTab === 'product'
+                ? 'bg-white text-gray-900 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            Product Quotes
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'service'}
+            onClick={() => {
+              if (activeTab === 'service') return
+              setActiveTab('service')
+              setPage(1)
+              setStatusFilter('all')
+              setRequestTypeFilter('all')
+              setSortBy('newest')
+              setSearchInput('')
+              setDebouncedSearch('')
+            }}
+            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all ${
+              activeTab === 'service'
+                ? 'bg-white text-gray-900 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            Service Quotes
+          </button>
+        </div>
+      </div>
+
       {/* Search & Filter Controls */}
       <Card className="border-gray-200 shadow-none py-0">
         <CardContent className="p-3">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-            <div className="md:col-span-4 relative">
+            <div className={`${activeTab === 'service' ? 'md:col-span-6' : 'md:col-span-4'} relative`}>
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 type="text"
                 aria-label="Search quotation requests"
-                placeholder="Search quote #, customer, company, email, phone..."
+                placeholder={
+                  activeTab === 'service'
+                    ? 'Search reference, service, location, customer, email...'
+                    : 'Search quote #, customer, company, email, phone...'
+                }
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 className="w-full h-9 pl-9 pr-8 bg-white border border-gray-300 rounded-lg text-sm text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 outline-none"
@@ -202,25 +262,27 @@ export default function AdminQuotesPage() {
               </Select>
             </div>
 
-            <div className="md:col-span-2">
-              <Select
-                value={requestTypeFilter}
-                onValueChange={(value) => {
-                  setPage(1)
-                  setRequestTypeFilter(value as typeof requestTypeFilter)
-                }}
-              >
-                <SelectTrigger aria-label="Filter by request type">
-                  <SelectValue placeholder="All Request Types" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Request Types</SelectItem>
-                  <SelectItem value="general">General Enquiry</SelectItem>
-                  <SelectItem value="single">Single Product</SelectItem>
-                  <SelectItem value="bulk">Multiple Products</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {activeTab === 'product' && (
+              <div className="md:col-span-2">
+                <Select
+                  value={requestTypeFilter}
+                  onValueChange={(value) => {
+                    setPage(1)
+                    setRequestTypeFilter(value as typeof requestTypeFilter)
+                  }}
+                >
+                  <SelectTrigger aria-label="Filter by request type">
+                    <SelectValue placeholder="All Request Types" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Request Types</SelectItem>
+                    <SelectItem value="general">General Enquiry</SelectItem>
+                    <SelectItem value="single">Single Product</SelectItem>
+                    <SelectItem value="bulk">Multiple Products</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             <div className="md:col-span-2">
               <Select
@@ -257,7 +319,9 @@ export default function AdminQuotesPage() {
                 <SelectContent>
                   <SelectItem value="newest">Newest First</SelectItem>
                   <SelectItem value="oldest">Oldest First</SelectItem>
-                  <SelectItem value="highest_total">Highest Total</SelectItem>
+                  {activeTab === 'product' && (
+                    <SelectItem value="highest_total">Highest Total</SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -319,6 +383,121 @@ export default function AdminQuotesPage() {
       ) : (
         <>
           {/* Desktop Table */}
+          {activeTab === 'service' ? (
+            <Card className="hidden lg:block border-gray-200 shadow-none py-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-[#ECE9E2] border-b border-[#DFDBD2] text-xs text-[#57534E] uppercase tracking-wider">
+                    <tr>
+                      <th className="text-left px-4 py-3 font-medium">Enquiry Reference</th>
+                      <th className="text-left px-4 py-3 font-medium">Customer</th>
+                      <th className="text-left px-4 py-3 font-medium">Service Name</th>
+                      <th className="text-left px-4 py-3 font-medium">Project Location</th>
+                      <th className="text-left px-4 py-3 font-medium">Submission Date</th>
+                      <th className="text-left px-4 py-3 font-medium">Status</th>
+                      <th className="text-right px-4 py-3 font-medium">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {quotes.map((quote) => {
+                      const statusConfig = getStatusConfig(quote.status)
+                      const customerName =
+                        quote.requester_name ||
+                        quote.guest_name ||
+                        quote.company_details?.contact_name ||
+                        'Customer'
+                      const customerEmail = quote.requester_email || quote.guest_email || '-'
+                      const customerPhone =
+                        quote.requester_phone ||
+                        quote.guest_phone ||
+                        quote.company_details?.contact_phone ||
+                        null
+                      const submittedDate = new Date(quote.created_at)
+                      const displayRef = quote.enquiry_reference || quote.quote_number || '—'
+
+                      return (
+                        <tr key={quote.id} className="hover:bg-gray-50/70 transition-colors">
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              <Link
+                                href={`/admin/quotes/${quote.id}`}
+                                title={displayRef}
+                                className="font-mono font-medium text-gray-900 hover:text-orange-600 transition-colors"
+                              >
+                                {displayRef}
+                              </Link>
+                              {displayRef !== '—' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyQuoteNumber(quote.id, displayRef)}
+                                  title="Copy reference"
+                                  aria-label={`Copy ${displayRef}`}
+                                  className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                                >
+                                  {copiedId === quote.id ? (
+                                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <p className="font-medium text-gray-900">{customerName}</p>
+                            <p className="text-xs text-gray-600 truncate max-w-[200px]" title={customerEmail}>
+                              {customerEmail}
+                            </p>
+                            {customerPhone && (
+                              <p className="text-xs text-gray-500 mt-0.5 tabular-nums">{customerPhone}</p>
+                            )}
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <p className="font-medium text-gray-900">
+                              {quote.service_name || 'Infrastructure Service'}
+                            </p>
+                          </td>
+
+                          <td className="px-4 py-3.5">
+                            <p className="text-gray-800">{quote.project_location || '—'}</p>
+                          </td>
+
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <p className="text-xs font-medium text-gray-800">
+                              {format(submittedDate, 'dd MMM yyyy')}
+                            </p>
+                            <p className="text-[11px] text-gray-500 mt-0.5">
+                              {formatDistanceToNow(submittedDate, { addSuffix: true })}
+                            </p>
+                          </td>
+
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs border ${statusConfig.color}`}
+                            >
+                              {statusConfig.label}
+                            </span>
+                          </td>
+
+                          <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                            <Link
+                              href={`/admin/quotes/${quote.id}`}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-xs font-medium text-gray-800 transition-colors"
+                            >
+                              <span>View</span>
+                              <ArrowUpRight className="w-3.5 h-3.5 text-gray-500" />
+                            </Link>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ) : (
           <Card className="hidden lg:block border-gray-200 shadow-none py-0 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -461,6 +640,7 @@ export default function AdminQuotesPage() {
               </table>
             </div>
           </Card>
+          )}
 
           {/* Tablet & Mobile Structured Cards */}
           <div className="lg:hidden space-y-3">
@@ -482,7 +662,10 @@ export default function AdminQuotesPage() {
                 null
               const companyName = quote.company_name || quote.company_details?.company_name || null
               const submittedDate = new Date(quote.created_at)
-              const displayRef = quote.quote_number || quote.enquiry_reference || '—'
+              const displayRef =
+                activeTab === 'service'
+                  ? quote.enquiry_reference || quote.quote_number || '—'
+                  : quote.quote_number || quote.enquiry_reference || '—'
 
               return (
                 <Card key={quote.id} className="border-gray-200 shadow-none">
@@ -528,31 +711,43 @@ export default function AdminQuotesPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 text-xs text-gray-600">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border ${reqBadge.color}`}
-                        >
-                          <ReqIcon className="w-3 h-3" />
-                          <span>{reqBadge.label}</span>
-                        </span>
-                        <span>
-                          {itemCount} {itemCount === 1 ? 'item' : 'items'}
-                        </span>
-                        {quote.estimated_total && Number(quote.estimated_total) > 0 && (
-                          <span className="font-medium text-gray-900 tabular-nums">
-                            · {formatINR(quote.estimated_total)}
-                          </span>
-                        )}
+                    {activeTab === 'service' ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 text-xs text-gray-600">
+                        <div className="space-y-0.5">
+                          <p className="font-medium text-gray-900">
+                            {quote.service_name || 'Infrastructure Service'}
+                          </p>
+                          <p className="text-gray-600">{quote.project_location || '—'}</p>
+                        </div>
+                        <span>{format(submittedDate, 'dd MMM yyyy')}</span>
                       </div>
-                      <span>{format(submittedDate, 'dd MMM yyyy')}</span>
-                    </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 text-xs text-gray-600">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border ${reqBadge.color}`}
+                          >
+                            <ReqIcon className="w-3 h-3" />
+                            <span>{reqBadge.label}</span>
+                          </span>
+                          <span>
+                            {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                          </span>
+                          {quote.estimated_total && Number(quote.estimated_total) > 0 && (
+                            <span className="font-medium text-gray-900 tabular-nums">
+                              · {formatINR(quote.estimated_total)}
+                            </span>
+                          )}
+                        </div>
+                        <span>{format(submittedDate, 'dd MMM yyyy')}</span>
+                      </div>
+                    )}
 
                     <Link
                       href={`/admin/quotes/${quote.id}`}
                       className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 text-xs font-medium text-gray-800 transition-colors"
                     >
-                      <span>View Quotation</span>
+                      <span>{activeTab === 'service' ? 'View Enquiry' : 'View Quotation'}</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </Link>
                   </CardContent>

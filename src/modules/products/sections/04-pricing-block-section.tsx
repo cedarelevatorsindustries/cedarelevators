@@ -1,6 +1,6 @@
 'use client'
 
-import { PriceActionCard } from '@/modules/products/components/product/price-action-card'
+import { PriceActionCard, type ProductSetCardInfo } from '@/modules/products/components/product/price-action-card'
 import { getUserPricingState } from '@/lib/utils/pricing-utils'
 import { useUser } from '@/lib/auth/client'
 
@@ -14,6 +14,7 @@ interface PricingBlockSectionProps {
   actionDisabled?: boolean
   productId?: string
   showProductPrice?: boolean
+  setInfo?: ProductSetCardInfo
 }
 
 export default function PricingBlockSection({
@@ -25,7 +26,8 @@ export default function PricingBlockSection({
   isMobile = false,
   actionDisabled = false,
   productId,
-  showProductPrice = false
+  showProductPrice = false,
+  setInfo
 }: PricingBlockSectionProps) {
   const { user } = useUser()
   const userState = getUserPricingState(user)
@@ -48,6 +50,7 @@ export default function PricingBlockSection({
       productId={productId}
       verificationStatus={verificationStatus}
       showProductPrice={showProductPrice}
+      setInfo={setInfo}
     />
   )
 }

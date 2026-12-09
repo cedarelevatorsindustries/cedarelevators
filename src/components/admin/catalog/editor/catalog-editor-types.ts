@@ -110,6 +110,7 @@ export interface ElevatorTypeDraftState {
   meta_title: string
   meta_description: string
   assignedProductIds: string[]
+  productQuantities?: Record<string, number>
 }
 
 export interface CollectionDraftState {
@@ -190,6 +191,7 @@ export function createEmptyDrafts(parentIdHint?: string | null): AllEntityDrafts
       meta_title: '',
       meta_description: '',
       assignedProductIds: [],
+      productQuantities: {},
     },
     collections: {
       title: '',

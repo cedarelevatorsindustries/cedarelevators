@@ -56,9 +56,54 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
   const supabase = createAdminClient()
 
   // Normalize submitted items (filter empty rows)
-  const rawItems = (valid.items || []).filter(
-    (item) => item && typeof item.product_id === 'string' && item.product_id.trim().length > 0
-  )
+  const isServiceEnquiry = valid.enquiry_type === 'service'
+
+  let resolvedService: { id: string; name: string; slug: string } | null = null
+  if (isServiceEnquiry) {
+    const serviceId = valid.service_id?.trim()
+    if (!serviceId || !UUID_REGEX.test(serviceId)) {
+      return {
+        success: false,
+        status: 400,
+        error: 'Selected service is invalid.',
+      }
+    }
+
+    const { data: dbService, error: serviceError } = await supabase
+      .from('services')
+      .select('id, name, slug, is_active')
+      .eq('id', serviceId)
+      .maybeSingle()
+
+    if (serviceError) {
+      console.error('[QuoteService] Service lookup error:', serviceError)
+      return {
+        success: false,
+        status: 500,
+        error: 'Unable to verify selected service right now.',
+      }
+    }
+
+    if (!dbService || !dbService.is_active) {
+      return {
+        success: false,
+        status: 400,
+        error: 'Selected service is currently unavailable.',
+      }
+    }
+
+    resolvedService = {
+      id: dbService.id,
+      name: dbService.name,
+      slug: dbService.slug,
+    }
+  }
+
+  const rawItems = isServiceEnquiry
+    ? []
+    : (valid.items || []).filter(
+        (item) => item && typeof item.product_id === 'string' && item.product_id.trim().length > 0
+      )
 
   // Validate product IDs & resolve authoritative DB snapshots
   const resolvedItems: Array<{
@@ -224,11 +269,16 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
   }
 
   const distinctProductCount = new Set(resolvedItems.map((i) => i.product_id)).size
-  const requestType: 'general' | 'single' | 'bulk' =
-    distinctProductCount >= 2 ? 'bulk' : distinctProductCount === 1 ? 'single' : 'general'
+  const requestType: 'general' | 'single' | 'bulk' = isServiceEnquiry
+    ? 'general'
+    : distinctProductCount >= 2
+      ? 'bulk'
+      : distinctProductCount === 1
+        ? 'single'
+        : 'general'
 
   // Authoritative server-side enforcement of conditional company rule
-  if (requestType === 'bulk' && (!valid.company_name || valid.company_name.trim().length < 2)) {
+  if (!isServiceEnquiry && requestType === 'bulk' && (!valid.company_name || valid.company_name.trim().length < 2)) {
     return {
       success: false,
       status: 400,
@@ -257,6 +307,11 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
     p_access_token_hash: tokenHash,
     p_access_token_expires_at: expiresAtIso,
     p_idempotency_key: valid.idempotency_key?.trim() || null,
+    p_enquiry_type: isServiceEnquiry ? 'service' : 'product',
+    p_service_id: resolvedService?.id || null,
+    p_service_name: resolvedService?.name || null,
+    p_service_slug: resolvedService?.slug || null,
+    p_project_requirements: isServiceEnquiry ? valid.project_requirements?.trim() || null : null,
   })
 
   if (rpcError || !rpcResult) {
@@ -315,12 +370,22 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
         quoteId,
         eventType: 'customer_submission_confirmation',
         recipientEmail: emailNorm,
-        subject:
-          requestType === 'general'
+        subject: isServiceEnquiry
+          ? `We received your service enquiry - ${referenceNumber}`
+          : requestType === 'general'
             ? `We received your enquiry - ${referenceNumber}`
             : `We received your quotation request - ${referenceNumber}`,
         dedupeKey: `customer_submission_confirmation:${quoteId}`,
-        payload: { quoteNumber, enquiryReference, customerReference, referenceNumber, requestType, itemsCount },
+        payload: {
+          quoteNumber,
+          enquiryReference,
+          customerReference,
+          referenceNumber,
+          requestType,
+          enquiryType: isServiceEnquiry ? 'service' : 'product',
+          serviceName: resolvedService?.name || null,
+          itemsCount,
+        },
         sendFn: () =>
           sendQuoteSubmissionConfirmationEmail(emailNorm, {
             quoteNumber: referenceNumber,
@@ -328,11 +393,19 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
             companyName: valid.company_name?.trim() || null,
             submittedDate,
             requestType,
-            items: resolvedItems.map((i) => ({
-              product_name: i.product_name,
-              variant_title: i.variant_title,
-              quantity: i.quantity,
-            })),
+            items: isServiceEnquiry && resolvedService
+              ? [
+                  {
+                    product_name: resolvedService.name,
+                    variant_title: 'Infrastructure Service',
+                    quantity: 1,
+                  },
+                ]
+              : resolvedItems.map((i) => ({
+                  product_name: i.product_name,
+                  variant_title: i.variant_title,
+                  quantity: i.quantity,
+                })),
             viewUrl: `${baseUrl}/quotes/view/${rawToken}`,
             trackUrl: `${baseUrl}/quotes/track`,
             supportEmail: storeSettings?.support_email,
@@ -344,12 +417,22 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
           quoteId,
           eventType: 'admin_new_quote_alert',
           recipientEmail: adminRecipient,
-          subject:
-            requestType === 'general'
+          subject: isServiceEnquiry
+            ? `New Service Enquiry (${resolvedService?.name || 'Service'}) - ${referenceNumber}`
+            : requestType === 'general'
               ? `New General Enquiry - ${referenceNumber}`
               : `New Quotation Request - ${referenceNumber}`,
           dedupeKey: `admin_new_quote_alert:${quoteId}`,
-          payload: { quoteNumber, enquiryReference, customerReference, referenceNumber, requestType, itemsCount },
+          payload: {
+            quoteNumber,
+            enquiryReference,
+            customerReference,
+            referenceNumber,
+            requestType,
+            enquiryType: isServiceEnquiry ? 'service' : 'product',
+            serviceName: resolvedService?.name || null,
+            itemsCount,
+          },
           sendFn: () =>
             sendAdminNewQuoteAlertEmail(adminRecipient, {
               quoteId,
@@ -387,7 +470,8 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
     duplicate: isDuplicate,
     emailStatus,
     submittedAt,
-    message:
-      'Your quotation request has been submitted. Our engineering team will review your requirements.',
+    message: isServiceEnquiry
+      ? 'Your service enquiry has been submitted. Our engineering team will review your project requirements.'
+      : 'Your quotation request has been submitted. Our engineering team will review your requirements.',
   }
 }

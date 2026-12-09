@@ -54,6 +54,14 @@ export function CatalogOverviewPanel({
       href: "/admin/collections",
       dotColor: "#78716C",
     },
+    {
+      label: "Product Sets",
+      value: "Manage",
+      hint: "Product bundles & component kits",
+      icon: Layers,
+      href: "/admin/product-sets",
+      dotColor: "#EA580C",
+    },
   ]
 
   return (

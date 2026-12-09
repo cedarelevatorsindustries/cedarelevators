@@ -24,7 +24,7 @@ export default function ProductHeroSection({ images, productTitle }: ProductHero
 
   if (images.length === 0) {
     return (
-      <div className="aspect-square bg-white rounded-xl overflow-hidden relative flex items-center justify-center border">
+      <div className="aspect-square bg-white rounded-xl overflow-hidden relative flex items-center justify-center border border-zinc-200/80 shadow-2xs">
         <Package className="w-24 h-24 text-gray-400" />
       </div>
     )
@@ -41,8 +41,8 @@ export default function ProductHeroSection({ images, productTitle }: ProductHero
               onClick={() => setSelectedImage(index)}
               onMouseEnter={() => setSelectedImage(index)}
               className={`rounded-lg overflow-hidden border-2 transition-all ${selectedImage === index
-                  ? "border-blue-600 ring-2 ring-blue-200"
-                  : "border-gray-200 hover:border-gray-300"
+                  ? "border-orange-500 ring-2 ring-orange-200/70"
+                  : "border-zinc-200 hover:border-zinc-300"
                 }`}
               style={{ width: '100px', height: '100px' }}
             >
@@ -60,7 +60,7 @@ export default function ProductHeroSection({ images, productTitle }: ProductHero
 
       {/* Main Image */}
       <div
-        className={`flex-1 aspect-[1/1] bg-white rounded-xl overflow-hidden relative border group ${images.length > 1 ? 'max-w-lg' : 'max-w-2xl'}`}
+        className={`flex-1 aspect-[1/1] bg-white rounded-xl overflow-hidden relative border border-zinc-200/80 shadow-2xs group ${images.length > 1 ? 'max-w-lg' : 'max-w-2xl'}`}
         onMouseEnter={() => setShowZoom(true)}
         onMouseLeave={() => setShowZoom(false)}
         onMouseMove={handleMouseMove}
@@ -71,7 +71,7 @@ export default function ProductHeroSection({ images, productTitle }: ProductHero
             alt={`${productTitle} - Image ${selectedImage + 1}`}
             fill
             sizes="(max-width: 1024px) 100vw, 512px"
-            className="object-cover"
+            className="object-contain p-4 bg-white"
             priority
             style={{
               transform: showZoom ? 'scale(2)' : 'scale(1)',

@@ -162,12 +162,52 @@ export default function ProductCard({
   const totalInventory = variantInventory + productStock
   const isOutOfStock = totalInventory === 0
 
+  const matchedVariants = product.matchedVariants || []
+  const primaryMatchedVariant = matchedVariants[0]
+  const productHref = primaryMatchedVariant
+    ? `/products/${product.handle}?variant=${encodeURIComponent(primaryMatchedVariant.id)}`
+    : `/products/${product.handle}`
+
+  const renderMatchedVariantIndicator = (compact: boolean = false) => {
+    if (!primaryMatchedVariant) return null
+    const extraCount = matchedVariants.length - 1
+    const attrText = primaryMatchedVariant.attributes
+      .slice(0, 2)
+      .map((a) => `${a.key}: ${a.value}`)
+      .join(' • ')
+
+    return (
+      <div
+        className={`rounded-lg border border-orange-200 bg-orange-50/70 ${
+          compact ? 'px-2 py-1.5 text-[10px]' : 'px-2.5 py-2 text-[11px]'
+        } space-y-0.5`}
+      >
+        <div className="font-medium text-orange-900 truncate">
+          Matching Variant: {primaryMatchedVariant.name}
+        </div>
+        {primaryMatchedVariant.sku && (
+          <div className="font-mono text-orange-800 truncate">
+            Variant SKU: {primaryMatchedVariant.sku}
+          </div>
+        )}
+        {attrText && (
+          <div className="text-orange-700/90 truncate">{attrText}</div>
+        )}
+        {extraCount > 0 && (
+          <div className="text-[10px] font-medium text-orange-700">
+            +{extraCount} more matching {extraCount === 1 ? 'variant' : 'variants'}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   // Mobile Card Variant - Compact with generous text breathing space
   if (variant === "mobile") {
     return (
       <div className="relative bg-gray-50 rounded-xl p-3">
         {/* Image Section */}
-        <Link href={`/products/${product.handle}`} onClick={handleProductClick}>
+        <Link href={productHref} onClick={handleProductClick}>
           <div className="aspect-square bg-white rounded-xl relative overflow-hidden mb-3 shadow-xs">
             {product.thumbnail ? (
               <img
@@ -216,7 +256,7 @@ export default function ProductCard({
 
         {/* Content Section */}
         <div className="space-y-2.5 px-0.5">
-          <Link href={`/products/${product.handle}`} onClick={handleProductClick}>
+          <Link href={productHref} onClick={handleProductClick}>
             {/* Title - Truncated to 1 line */}
             <h3 className="type-product text-gray-900 line-clamp-1">
               {product.title}
@@ -229,6 +269,8 @@ export default function ProductCard({
               </p>
             )}
           </Link>
+
+          {renderMatchedVariantIndicator(true)}
 
           {(product as any).sku && (
             <div>
@@ -288,7 +330,7 @@ export default function ProductCard({
     return (
       <div className="relative bg-white border border-gray-100 rounded-xl overflow-hidden h-full flex flex-col">
         {/* Square Image with Badge */}
-        <Link href={`/products/${product.handle}`} className="block relative aspect-square overflow-hidden bg-gray-50" onClick={handleProductClick}>
+        <Link href={productHref} className="block relative aspect-square overflow-hidden bg-gray-50" onClick={handleProductClick}>
           {product.thumbnail ? (
             <img
               src={getOptimizedImageUrl(product.thumbnail, "card") || product.thumbnail}
@@ -336,7 +378,7 @@ export default function ProductCard({
 
         {/* Content Outside Image */}
         <div className="p-4 flex flex-col flex-1 gap-3">
-          <Link href={`/products/${product.handle}`} className="flex-1" onClick={handleProductClick}>
+          <Link href={productHref} className="flex-1" onClick={handleProductClick}>
             {/* Title */}
             <h3 className="type-product text-gray-900 line-clamp-2 mb-1.5">
               {product.title}
@@ -394,7 +436,7 @@ export default function ProductCard({
   return (
     <div className="relative bg-gray-50 rounded-2xl p-4 sm:p-5 border border-gray-100">
       {/* Image Section - Separate with Rounded Corners */}
-      <Link href={`/products/${product.handle}`} onClick={handleProductClick}>
+      <Link href={productHref} onClick={handleProductClick}>
         <div className="aspect-square bg-white rounded-xl relative overflow-hidden mb-4 shadow-xs">
           {product.thumbnail ? (
             <img
@@ -443,7 +485,7 @@ export default function ProductCard({
 
       {/* Content Section - Generous breathing space */}
       <div className="space-y-3 px-0.5">
-        <Link href={`/products/${product.handle}`} onClick={handleProductClick} className="block">
+        <Link href={productHref} onClick={handleProductClick} className="block">
           {/* Title - Truncated */}
           <h3 className="type-product text-gray-900 line-clamp-1">
             {product.title}
@@ -462,6 +504,8 @@ export default function ProductCard({
             <CopyableSku sku={(product as any).sku} label="SKU:" size="xs" pill />
           </div>
         )}
+
+        {renderMatchedVariantIndicator(false)}
 
         {/* Price Section */}
         {showPrices && formattedPrice ? (

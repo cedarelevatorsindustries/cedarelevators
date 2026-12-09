@@ -129,15 +129,18 @@ export function SearchBar({ className = "" }: SearchBarProps) {
       saveRecentSearch(finalQuery.trim())
       setIsFocused(false)
       clearSuggestions()
-      router.push(`/catalog?q=${encodeURIComponent(finalQuery.trim())}`)
+      router.push(`/products?q=${encodeURIComponent(finalQuery.trim())}`)
     }
   }
 
-  const handleSuggestionClick = (slug: string, name: string) => {
+  const handleSuggestionClick = (slug: string, name: string, variantId?: string) => {
     saveRecentSearch(name)
     setIsFocused(false)
     clearSuggestions()
-    router.push(`/products/${slug}`)
+    const targetUrl = variantId
+      ? `/products/${slug}?variant=${encodeURIComponent(variantId)}`
+      : `/products/${slug}`
+    router.push(targetUrl)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -155,7 +158,8 @@ export function SearchBar({ className = "" }: SearchBarProps) {
       case 'Enter':
         e.preventDefault()
         if (selectedIndex >= 0 && suggestions[selectedIndex]) {
-          handleSuggestionClick(suggestions[selectedIndex].slug, suggestions[selectedIndex].name)
+          const picked = suggestions[selectedIndex]
+          handleSuggestionClick(picked.slug, picked.name, picked.matchedVariants?.[0]?.id)
         } else {
           handleSubmit()
         }
@@ -173,7 +177,7 @@ export function SearchBar({ className = "" }: SearchBarProps) {
     inputRef.current?.focus()
   }
 
-  const showDropdown = isFocused && (suggestions.length > 0 || (recentSearches.length > 0 && !query))
+  const showDropdown = isFocused && (suggestions.length > 0 || (recentSearches.length > 0 && !query) || (query.trim().length >= 2 && !isLoading))
 
   return (
     <div ref={containerRef} className="relative w-full">
@@ -240,15 +244,18 @@ export function SearchBar({ className = "" }: SearchBarProps) {
               <p className="px-3 py-1 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                 Products
               </p>
-              {suggestions.map((suggestion, index) => (
+              {suggestions.map((suggestion, index) => {
+                const primaryVariant = suggestion.matchedVariants?.[0]
+                const extraMatches = (suggestion.matchedVariants?.length || 0) - 1
+                return (
                 <button
                   key={suggestion.id}
                   role="option"
                   aria-selected={selectedIndex === index}
-                  onClick={() => handleSuggestionClick(suggestion.slug, suggestion.name)}
+                  onClick={() => handleSuggestionClick(suggestion.slug, suggestion.name, primaryVariant?.id)}
                   className={cn(
                     "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-colors",
-                    selectedIndex === index ? "bg-blue-50" : "hover:bg-gray-50"
+                    selectedIndex === index ? "bg-orange-50" : "hover:bg-gray-50"
                   )}
                 >
                   <div className="w-10 h-10 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
@@ -272,12 +279,21 @@ export function SearchBar({ className = "" }: SearchBarProps) {
                       {suggestion.name}
                     </p>
                     <p className="text-xs text-gray-500 truncate">
-                      {suggestion.sku && <span>SKU: {suggestion.sku} • </span>}
+                      {suggestion.sku && <span className="font-mono">SKU: {suggestion.sku}</span>}
+                      {suggestion.sku && suggestion.category && <span> • </span>}
                       {suggestion.category}
                     </p>
+                    {primaryVariant && (
+                      <p className="text-[11px] text-orange-700 font-medium truncate mt-0.5">
+                        Variant: {primaryVariant.name}
+                        {primaryVariant.sku ? ` (${primaryVariant.sku})` : ''}
+                        {extraMatches > 0 ? ` • +${extraMatches} more` : ''}
+                      </p>
+                    )}
                   </div>
                 </button>
-              ))}
+                )
+              })}
 
               {query && (
                 <button

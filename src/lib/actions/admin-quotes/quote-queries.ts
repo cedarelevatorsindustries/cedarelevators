@@ -7,6 +7,7 @@ import { Quote, QuoteStatus, QuoteStats, QuotePriority, QuoteAuditLog, AdminInte
 export interface AdminQuoteFilters {
   status: QuoteStatus | 'all'
   priority?: QuotePriority | 'all'
+  enquiry_type?: 'product' | 'service' | 'all'
   request_type?: 'all' | 'general' | 'single' | 'bulk'
   date_range: 'today' | 'last_7_days' | 'last_30_days' | 'last_90_days' | 'all'
   search: string
@@ -106,6 +107,11 @@ export async function getAdminQuotes(filters: AdminQuoteFilters): Promise<
     // Metrics query scoped to active request_type, date_range, and search (accurate across status & pagination)
     let metricsQuery = supabase.from('quotes').select('status')
 
+    if (filters.enquiry_type && filters.enquiry_type !== 'all') {
+      query = query.eq('enquiry_type', filters.enquiry_type)
+      metricsQuery = metricsQuery.eq('enquiry_type', filters.enquiry_type)
+    }
+
     if (filters.priority && filters.priority !== 'all') {
       query = query.eq('priority', filters.priority)
       metricsQuery = metricsQuery.eq('priority', filters.priority)
@@ -123,7 +129,7 @@ export async function getAdminQuotes(filters: AdminQuoteFilters): Promise<
     }
 
     if (safeSearch) {
-      const searchExpr = `quote_number.ilike.%${safeSearch}%,enquiry_reference.ilike.%${safeSearch}%,customer_reference.ilike.%${safeSearch}%,guest_email.ilike.%${safeSearch}%,requester_email.ilike.%${safeSearch}%,guest_name.ilike.%${safeSearch}%,requester_name.ilike.%${safeSearch}%,company_name.ilike.%${safeSearch}%,guest_phone.ilike.%${safeSearch}%,requester_phone.ilike.%${safeSearch}%`
+      const searchExpr = `quote_number.ilike.%${safeSearch}%,enquiry_reference.ilike.%${safeSearch}%,customer_reference.ilike.%${safeSearch}%,service_name.ilike.%${safeSearch}%,project_location.ilike.%${safeSearch}%,guest_email.ilike.%${safeSearch}%,requester_email.ilike.%${safeSearch}%,guest_name.ilike.%${safeSearch}%,requester_name.ilike.%${safeSearch}%,company_name.ilike.%${safeSearch}%,guest_phone.ilike.%${safeSearch}%,requester_phone.ilike.%${safeSearch}%`
       query = query.or(searchExpr)
       metricsQuery = metricsQuery.or(searchExpr)
     }

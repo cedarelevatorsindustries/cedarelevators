@@ -3,7 +3,7 @@
 import { Product } from "@/lib/types/domain"
 import { useUser } from "@/lib/auth/client"
 import { useUserPricing } from "@/lib/hooks/useUserPricing"
-import { ChevronLeft } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import Link from "next/link"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
@@ -16,7 +16,9 @@ import ProductTabsSection from "../sections/14-product-tabs-section"
 import ReviewsSection from "../sections/15-reviews-section"
 import FrequentlyBoughtTogetherSection from "../sections/12-frequently-bought-together-section"
 import RelatedRecentlyViewedSection from "../sections/13-related-recently-viewed-section"
+import WhatsIncludedSection from "../sections/whats-included-section"
 import VariantSelector from "../components/product/variant-selector"
+import type { ProductSetWithItems } from "@/lib/types/product-sets"
 import { useRef, useState, useEffect, useTransition } from "react"
 
 // Import actions
@@ -25,18 +27,23 @@ import { useAddToCart } from "@/lib/hooks/use-cart-query"
 
 import { toggleFavorite, checkIsFavorite } from "@/lib/actions/user-lists"
 import { addToQuoteBasket } from "@/lib/actions/quote-basket"
+import { resolveInitialVariantSelection } from "@/lib/utils/variant-search"
+import { useWishlist } from "@/lib/hooks/use-wishlist"
 
 interface CatalogContext {
   from?: string
   category?: string
   application?: string
   search?: string
+  variant?: string
+  sku?: string
 }
 
 import { Review } from "@/lib/actions/reviews"
 
 interface ProductDetailPageProps {
   product: Product
+  productSet?: ProductSetWithItems
   relatedProducts?: Product[]
   bundleProducts?: Product[]
   catalogContext?: CatalogContext
@@ -45,6 +52,7 @@ interface ProductDetailPageProps {
 
 export default function ProductDetailPage({
   product,
+  productSet,
   relatedProducts = [],
   bundleProducts = [],
   catalogContext,
@@ -54,10 +62,17 @@ export default function ProductDetailPage({
   const router = useRouter()
   const addToCartMutation = useAddToCart()
   const reviewsSectionRef = useRef<HTMLDivElement>(null)
-  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({})
+  const { initialVariant, initialOptions } = resolveInitialVariantSelection(
+    product.variants as any[],
+    catalogContext?.variant,
+    catalogContext?.sku
+  )
+  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>(initialOptions)
   const [isFavorite, setIsFavorite] = useState(false)
   const [showReviewForm, setShowReviewForm] = useState(false)
   const [isPending, startTransition] = useTransition()
+  const [isAddingSet, setIsAddingSet] = useState(false)
+  const { addItems } = useWishlist()
 
   // User type and pricing logic - Use hook for correct pricing visibility
   const { userType, isVerified, canSeePrices } = useUserPricing()
@@ -65,12 +80,15 @@ export default function ProductDetailPage({
   const isBusiness = userType === 'business'
   const showPrice = canSeePrices
 
-  const selectedVariant = product.variants?.find((v: any) => {
-    if (!v.options || typeof v.options !== 'object') return false
-    return Object.entries(selectedVariants).every(([key, value]) =>
-      v.options[key] === value
-    )
-  })
+  const selectedVariant =
+    (Object.keys(selectedVariants).length > 0
+      ? product.variants?.find((v: any) => {
+          if (!v.options || typeof v.options !== 'object') return false
+          return Object.entries(selectedVariants).every(([key, value]) =>
+            v.options[key] === value
+          )
+        })
+      : undefined) || initialVariant
 
   const price = selectedVariant
     ? (Number(selectedVariant.price) || 0)
@@ -102,10 +120,20 @@ export default function ProductDetailPage({
 
   // Extract metadata
   const badges = product.metadata?.badges as any[] || []
-  const specifications = product.specifications?.map(s => ({ label: s.key, value: s.value })) || [
-    { label: "SKU", value: (product as any).sku || product.id },
-    { label: "Category", value: product.category_id || "N/A" }
-  ]
+  const specifications = productSet
+    ? [
+        { label: "SKU", value: productSet.sku || (product as any).sku || "—" },
+        { label: "Set Type", value: productSet.set_type === "bundle" ? "Product Bundle" : "Component Set" },
+        { label: "Included Components", value: String(productSet.items.length) },
+        {
+          label: "Total Component Units",
+          value: String(productSet.items.reduce((sum, item) => sum + item.quantity, 0)),
+        },
+      ]
+    : product.specifications?.map(s => ({ label: s.key, value: s.value })) || [
+        { label: "SKU", value: (product as any).sku || product.id },
+        { label: "Category", value: product.category_id || "N/A" }
+      ]
   // const reviews = product.metadata?.reviews as any[] || []
   const features = product.tags || []
 
@@ -194,6 +222,38 @@ export default function ProductDetailPage({
     })
   }
 
+  const handleAddCompleteSet = async (setQuantity: number = 1) => {
+    if (!productSet || isAddingSet) return
+    const activeItems = (productSet.items || []).filter(
+      (item) => item.product && item.product.status === "active"
+    )
+    if (activeItems.length === 0) return
+    setIsAddingSet(true)
+    try {
+      const multiplier = Math.max(1, Math.floor(setQuantity))
+      const res = await addItems(
+        activeItems.map((item) => ({
+          product_id: item.product_id,
+          variant_id: item.product?.variants?.[0]?.id || item.product_id,
+          quantity: Math.max(1, item.quantity * multiplier),
+          notes: `${productSet.set_type === "bundle" ? "Bundle" : "Component Set"}: ${productSet.name}`,
+        }))
+      )
+      const totalHandled = res.addedCount + res.updatedCount
+      if (totalHandled > 0) {
+        toast.success(
+          `Added complete set "${productSet.name}" (${totalHandled} ${
+            totalHandled === 1 ? "product" : "products"
+          }) to your Quote List`
+        )
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to add complete set to Quote List")
+    } finally {
+      setIsAddingSet(false)
+    }
+  }
+
   const handleRequestQuote = (quantity: number = 1) => {
     const params = new URLSearchParams({
       productId: product.id,
@@ -273,25 +333,46 @@ export default function ProductDetailPage({
     reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  return (
-    <>
-      {/* Desktop Back Navigation */}
-      <div className="bg-white border-b">
-        <div className="max-w-[1400px] mx-auto px-4 py-3">
-          <Link
-            href={getBackUrl()}
-            className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-blue-600 transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            Back to Products
-          </Link>
-        </div>
-      </div>
+  const primaryCategory = product.categories?.[0]
 
-      {/* Main Content - 2 Column Layout with Sticky Left */}
-      <div className="bg-gray-50 min-h-screen">
-        <div className="max-w-[1400px] mx-auto px-8 py-4">
-          {/* 2-Column Product Info Section */}
+  return (
+    <div className="bg-[#FAF9F6] min-h-screen">
+      <div className="max-w-[1400px] mx-auto px-8 pt-[92px] pb-16">
+        {/* Clean Breadcrumb Trail */}
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs sm:text-sm text-zinc-500 mb-5 flex-wrap">
+          <Link href="/" className="hover:text-orange-700 transition-colors">
+            Home
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+          <Link href="/products" className="hover:text-orange-700 transition-colors">
+            Products
+          </Link>
+          {primaryCategory && (
+            <>
+              <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+              <Link
+                href={`/products?category=${encodeURIComponent(primaryCategory.handle || primaryCategory.name)}`}
+                className="hover:text-orange-700 transition-colors"
+              >
+                {primaryCategory.name}
+              </Link>
+            </>
+          )}
+          {!primaryCategory && productSet && (
+            <>
+              <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+              <span className="text-zinc-500">
+                {productSet.set_type === 'bundle' ? 'Product Bundles' : 'Component Sets'}
+              </span>
+            </>
+          )}
+          <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+          <span className="text-zinc-900 font-medium truncate max-w-[360px]">
+            {product.title}
+          </span>
+        </nav>
+
+        {/* 2-Column Product Info Section */}
           <div className="grid grid-cols-2 gap-8 mb-8 items-start">
             {/* Left Column - Sticky Image Section */}
             <div className="sticky top-24 self-start">
@@ -304,7 +385,7 @@ export default function ProductDetailPage({
             {/* Right Column - Scrollable Content */}
             <div className="space-y-6">
               {/* Product Info Section */}
-              <div className="bg-white rounded-lg p-6 space-y-6">
+              <div className="bg-white rounded-xl border border-zinc-200/80 shadow-2xs px-5 sm:px-6 pt-7 sm:pt-8 pb-6 space-y-5">
                 {/* Badges → Title → SKU → Description → Stars */}
                 <TitleBadgesSection
                   title={product.title || ""}
@@ -320,12 +401,13 @@ export default function ProductDetailPage({
                 {variants.length > 0 && (
                   <VariantSelector
                     variants={variants}
+                    selectedVariants={selectedVariants}
                     selectedVariantTitle={getSelectedVariantTitle()}
                     onVariantChange={handleVariantChange}
                   />
                 )}
 
-                {/* Pricing Block */}
+                {/* Pricing Block (Commercial Quotation Available — adapted for Product Sets when applicable) */}
                 <PricingBlockSection
                   price={price}
                   originalPrice={originalPrice}
@@ -334,6 +416,16 @@ export default function ProductDetailPage({
                   actionDisabled={!allVariantsSelected}
                   productId={product.id}
                   showProductPrice={product.show_storefront_price}
+                  setInfo={
+                    productSet
+                      ? {
+                          setType: productSet.set_type,
+                          itemCount: productSet.items.length,
+                          onAddSetToQuoteList: handleAddCompleteSet,
+                          isAddingSet,
+                        }
+                      : undefined
+                  }
                 />
 
               </div>
@@ -352,6 +444,11 @@ export default function ProductDetailPage({
 
           {/* Full Width Sections Below */}
           <div className="space-y-8">
+            {/* What's Included (Product Bundles & Component Sets only, placed before FBT) */}
+            {productSet && (
+              <WhatsIncludedSection productSet={productSet} />
+            )}
+
             {/* Reviews Section - Full Width */}
             <ReviewsSection
               ref={reviewsSectionRef}
@@ -376,9 +473,8 @@ export default function ProductDetailPage({
               catalogContext={catalogContext}
             />
           </div>
-        </div>
-      </div >
-    </>
+      </div>
+    </div>
   )
 }
 

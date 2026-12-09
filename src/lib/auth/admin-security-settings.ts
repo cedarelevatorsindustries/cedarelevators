@@ -35,7 +35,7 @@ export const DEFAULT_ADMIN_AUTH_SECURITY_SETTINGS: AdminAuthSecuritySettings = {
   otp_max_attempts: 5,
   otp_max_resends: 5,
   otp_sender_name: 'Cedar Elevators Security',
-  otp_sender_email: 'noreply@updates.cedarelevators.in',
+  otp_sender_email: 'noreply@cedarelevators.in',
   otp_reply_to_email: null,
   otp_email_subject: 'Your Cedar Elevators Admin Verification Code',
   otp_support_contact: 'support@cedarelevators.in',
@@ -79,7 +79,7 @@ export function getResendOtpEnvStatus(
     'otp_sender_name' | 'otp_sender_email' | 'otp_reply_to_email'
   >
 ): ResendEnvStatus {
-  const apiKey = process.env.RESEND_API_KEY?.trim() || ''
+  const apiKey = process.env.RESEND_API_KEY?.trim() || process.env.BREVO_API_KEY?.trim() || ''
   const apiKeyConfigured = apiKey.length > 0
   const apiKeyMasked = apiKeyConfigured
     ? `${apiKey.slice(0, 3)}${'•'.repeat(12)}${apiKey.slice(-4)}`
@@ -104,7 +104,7 @@ export function getResendOtpEnvStatus(
 
   const warnings: string[] = []
   if (!apiKeyConfigured) {
-    warnings.push('RESEND_API_KEY is not configured in server environment variables.')
+    warnings.push('BREVO_API_KEY or RESEND_API_KEY is not configured in server environment variables.')
   }
   if (!envFromRaw && !senderEmail) {
     warnings.push('ADMIN_OTP_FROM or Sender Email is not configured.')
@@ -125,11 +125,21 @@ export function getResendOtpEnvStatus(
   }
 }
 
+const SETTINGS_CACHE_TTL_MS = 60_000
+let cachedSecuritySettings: { value: AdminAuthSecuritySettings; expiresAt: number } | null = null
+
+export function invalidateAdminAuthSecuritySettingsCache(): void {
+  cachedSecuritySettings = null
+}
+
 /**
  * Fetch singleton admin authentication security settings (server-only).
  * Falls back safely to hardened defaults if the table is not yet migrated.
  */
 export async function getAdminAuthSecuritySettings(): Promise<AdminAuthSecuritySettings> {
+  if (cachedSecuritySettings && cachedSecuritySettings.expiresAt > Date.now()) {
+    return cachedSecuritySettings.value
+  }
   try {
     const supabaseAdmin = createAdminClient()
     const { data, error } = await supabaseAdmin
@@ -142,7 +152,7 @@ export async function getAdminAuthSecuritySettings(): Promise<AdminAuthSecurityS
       return { ...DEFAULT_ADMIN_AUTH_SECURITY_SETTINGS }
     }
 
-    return {
+    const resolved: AdminAuthSecuritySettings = {
       id: data.id,
       // Mandatory three-layer policies are always enforced
       password_auth_enabled: true,
@@ -163,6 +173,11 @@ export async function getAdminAuthSecuritySettings(): Promise<AdminAuthSecurityS
       otp_support_contact: data.otp_support_contact || null,
       updated_at: data.updated_at || null,
     }
+    cachedSecuritySettings = {
+      value: resolved,
+      expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS,
+    }
+    return resolved
   } catch {
     return { ...DEFAULT_ADMIN_AUTH_SECURITY_SETTINGS }
   }

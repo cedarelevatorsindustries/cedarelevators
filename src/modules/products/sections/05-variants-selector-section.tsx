@@ -15,19 +15,26 @@ interface VariantsSelectorSectionProps {
     type: string
     options: Variant[]
   }[]
+  selectedVariants?: Record<string, string>
+  selectedVariantTitle?: string
   onVariantChange?: (variantType: string, variantId: string) => void
 }
 
 export default function VariantsSelectorSection({
   variants,
+  selectedVariants: controlledSelectedVariants,
   onVariantChange
 }: VariantsSelectorSectionProps) {
-  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({})
+  const [internalSelectedVariants, setInternalSelectedVariants] = useState<Record<string, string>>(
+    () => controlledSelectedVariants || {}
+  )
+
+  const selectedVariants = controlledSelectedVariants ?? internalSelectedVariants
 
   if (variants.length === 0) return null
 
   const handleSelect = (type: string, variantId: string) => {
-    setSelectedVariants(prev => ({ ...prev, [type]: variantId }))
+    setInternalSelectedVariants(prev => ({ ...prev, [type]: variantId }))
     onVariantChange?.(type, variantId)
   }
 

@@ -98,6 +98,7 @@ export interface ElevatorTypeEditorRecord {
   meta_title: string
   meta_description: string
   assignedProductIds: string[]
+  productQuantities?: Record<string, number>
 }
 
 export interface CollectionEditorRecord {
@@ -405,8 +406,16 @@ export async function getCatalogEditorBootstrap(params: {
 
       const { data: petLinks } = await supabase
         .from('product_elevator_types')
-        .select('product_id')
+        .select('product_id, default_quantity, display_order')
         .eq('elevator_type_id', etRow.id)
+        .order('display_order', { ascending: true })
+
+      const productQuantities: Record<string, number> = {}
+      for (const link of (petLinks || []) as Array<{ product_id: string | null; default_quantity?: number | null }>) {
+        if (link.product_id) {
+          productQuantities[link.product_id] = Math.max(1, Number(link.default_quantity) || 1)
+        }
+      }
 
       record = {
         entity: 'elevator-types',
@@ -429,6 +438,7 @@ export async function getCatalogEditorBootstrap(params: {
                 .filter((pid): pid is string => Boolean(pid))
             ),
           ],
+          productQuantities,
         },
       }
     } else if (params.entity === 'collections') {
@@ -495,7 +505,8 @@ export async function getCatalogEditorBootstrap(params: {
 
 export async function syncElevatorTypeProducts(
   elevatorTypeId: string,
-  productIds: string[]
+  productIds: string[],
+  productQuantities?: Record<string, number>
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const authCheck = await requireAdmin('staff')
@@ -514,9 +525,11 @@ export async function syncElevatorTypeProducts(
     const existingSet = new Set(
       ((existingRows || []) as Array<{ product_id: string }>).map((r) => r.product_id)
     )
-    const desiredSet = new Set(productIds.filter(Boolean))
+    const uniqueDesired = [...new Set(productIds.filter(Boolean))]
+    const desiredSet = new Set(uniqueDesired)
 
-    const toAdd = [...desiredSet].filter((pid) => !existingSet.has(pid))
+    const toAdd = uniqueDesired.filter((pid) => !existingSet.has(pid))
+    const toKeep = uniqueDesired.filter((pid) => existingSet.has(pid))
     const toRemove = [...existingSet].filter((pid) => !desiredSet.has(pid))
 
     if (toRemove.length > 0) {
@@ -531,13 +544,36 @@ export async function syncElevatorTypeProducts(
     if (toAdd.length > 0) {
       const { error: insError } = await supabase
         .from('product_elevator_types')
-        .insert(toAdd.map((product_id) => ({ elevator_type_id: elevatorTypeId, product_id })))
+        .insert(
+          toAdd.map((product_id) => ({
+            elevator_type_id: elevatorTypeId,
+            product_id,
+            default_quantity: Math.max(1, Math.min(10000, Math.floor(Number(productQuantities?.[product_id]) || 1))),
+            display_order: uniqueDesired.indexOf(product_id),
+          }))
+        )
       if (insError) throw insError
+    }
+
+    if (toKeep.length > 0 && productQuantities) {
+      await Promise.all(
+        toKeep.map((product_id) =>
+          supabase
+            .from('product_elevator_types')
+            .update({
+              default_quantity: Math.max(1, Math.min(10000, Math.floor(Number(productQuantities[product_id]) || 1))),
+              display_order: uniqueDesired.indexOf(product_id),
+            })
+            .eq('elevator_type_id', elevatorTypeId)
+            .eq('product_id', product_id)
+        )
+      )
     }
 
     revalidateTag('elevator-types', 'max')
     revalidatePath('/admin/elevator-types')
     revalidatePath(`/admin/elevator-types/${elevatorTypeId}`)
+    revalidatePath('/products')
     return { success: true }
   } catch (error) {
     console.error('[syncElevatorTypeProducts] error:', error)
@@ -768,6 +804,7 @@ export async function saveUnifiedElevatorTypeAction(input: {
   id?: string
   formData: ElevatorTypeFormData & { visibility?: string }
   assignedProductIds: string[]
+  productQuantities?: Record<string, number>
 }): Promise<{ success: boolean; recordId?: string; error?: string }> {
   const authCheck = await requireAdmin('staff')
   if (!authCheck.authorized) {
@@ -798,7 +835,11 @@ export async function saveUnifiedElevatorTypeAction(input: {
   }
 
   if (savedId) {
-    const syncRes = await syncElevatorTypeProducts(savedId, input.assignedProductIds)
+    const syncRes = await syncElevatorTypeProducts(
+      savedId,
+      input.assignedProductIds,
+      input.productQuantities
+    )
     if (!syncRes.success) {
       return {
         success: false,

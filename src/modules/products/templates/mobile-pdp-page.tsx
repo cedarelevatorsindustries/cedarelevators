@@ -28,24 +28,45 @@ import { toggleFavorite, checkIsFavorite } from "@/lib/actions/user-lists"
 import { addToQuoteBasket } from "@/lib/actions/quote-basket"
 
 import { Review } from "@/lib/actions/reviews"
+import { resolveInitialVariantSelection } from "@/lib/utils/variant-search"
+import { useWishlist } from "@/lib/hooks/use-wishlist"
+import WhatsIncludedSection from "../sections/whats-included-section"
+import type { ProductSetWithItems } from "@/lib/types/product-sets"
 
 interface CatalogContext {
   from?: string
   category?: string
   application?: string
   search?: string
+  variant?: string
+  sku?: string
 }
 
 interface MobileProductDetailPageProps {
   product: Product
+  productSet?: ProductSetWithItems
   relatedProducts?: Product[]
   bundleProducts?: Product[]
   catalogContext?: CatalogContext
   reviews?: Review[]
 }
 
-function MobileVariantGroupSelector({ variantGroup }: { variantGroup: any }) {
-  const [selectedVariant, setSelectedVariant] = useState("")
+function MobileVariantGroupSelector({
+  variantGroup,
+  selectedValue = "",
+  onSelect
+}: {
+  variantGroup: any
+  selectedValue?: string
+  onSelect?: (value: string) => void
+}) {
+  const [internalSelected, setInternalSelected] = useState(selectedValue)
+  const selectedVariant = onSelect ? selectedValue : internalSelected
+
+  const handleSelect = (optionId: string) => {
+    setInternalSelected(optionId)
+    onSelect?.(optionId)
+  }
 
   return (
     <div key={variantGroup.type} className="space-y-3">
@@ -61,13 +82,13 @@ function MobileVariantGroupSelector({ variantGroup }: { variantGroup: any }) {
           return (
             <button
               key={option.id}
-              onClick={() => !isDisabled && setSelectedVariant(option.id)}
+              onClick={() => !isDisabled && handleSelect(option.id)}
               disabled={isDisabled}
               className={`
-                relative px-5 py-2.5 rounded-full font-medium text-sm transition-all
+                relative px-4 py-1.5 rounded-full font-medium text-xs sm:text-sm transition-all
                 ${isSelected
-                  ? "bg-blue-50/80 backdrop-blur-sm text-blue-600 border-2 border-blue-600"
-                  : "bg-white text-gray-700 border-2 border-gray-300 hover:border-blue-400"
+                  ? "bg-orange-50/90 text-orange-800 border-2 border-orange-500 shadow-2xs"
+                  : "bg-white text-zinc-700 border border-zinc-300 hover:border-orange-300"
                 }
                 ${isDisabled
                   ? "opacity-40 cursor-not-allowed"
@@ -76,9 +97,9 @@ function MobileVariantGroupSelector({ variantGroup }: { variantGroup: any }) {
               `}
             >
               {isSelected && (
-                <Check className="absolute left-1.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-blue-600" />
+                <Check className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-orange-600" />
               )}
-              <span className={isSelected ? "ml-3" : ""}>{option.value}</span>
+              <span className={isSelected ? "ml-3.5" : ""}>{option.value}</span>
             </button>
           )
         })}
@@ -89,6 +110,7 @@ function MobileVariantGroupSelector({ variantGroup }: { variantGroup: any }) {
 
 export default function MobileProductDetailPage({
   product,
+  productSet,
   relatedProducts = [],
   bundleProducts = [],
   catalogContext,
@@ -103,9 +125,16 @@ export default function MobileProductDetailPage({
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
   const ctaSectionRef = useRef<HTMLDivElement>(null)
   const [showFloatingBar, setShowFloatingBar] = useState(false)
-  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({})
+  const { initialVariant, initialOptions } = resolveInitialVariantSelection(
+    product.variants as any[],
+    catalogContext?.variant,
+    catalogContext?.sku
+  )
+  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>(initialOptions)
   const [isFavorite, setIsFavorite] = useState(false)
   const [isPending, startTransition] = useTransition()
+  const [isAddingSet, setIsAddingSet] = useState(false)
+  const { addItems } = useWishlist()
   const [isFullScreenOpen, setIsFullScreenOpen] = useState(false)
   const [fullScreenImageIndex, setFullScreenImageIndex] = useState(0)
 
@@ -116,12 +145,15 @@ export default function MobileProductDetailPage({
   const isBusiness = userType === 'business'
   const showPrice = canSeePrices && isStorefrontPriceVisible(globalShowPrices, product.show_storefront_price)
 
-  const selectedVariant = product.variants?.find((v: any) => {
-    if (!v.options || typeof v.options !== 'object') return false
-    return Object.entries(selectedVariants).every(([key, value]) =>
-      v.options[key] === value
-    )
-  })
+  const selectedVariant =
+    (Object.keys(selectedVariants).length > 0
+      ? product.variants?.find((v: any) => {
+          if (!v.options || typeof v.options !== 'object') return false
+          return Object.entries(selectedVariants).every(([key, value]) =>
+            v.options[key] === value
+          )
+        })
+      : undefined) || initialVariant
 
   const price = selectedVariant
     ? (Number(selectedVariant.price) || 0)
@@ -148,9 +180,19 @@ export default function MobileProductDetailPage({
 
   // Extract metadata
   const badges = product.metadata?.badges as any[] || []
-  const specifications = product.metadata?.specifications as any[] || [
-    { label: "How Numbers", value: product.category_id || "N/A" }
-  ]
+  const specifications = productSet
+    ? [
+        { label: "SKU", value: productSet.sku || (product as any).sku || "—" },
+        { label: "Set Type", value: productSet.set_type === "bundle" ? "Product Bundle" : "Component Set" },
+        { label: "Included Components", value: String(productSet.items.length) },
+        {
+          label: "Total Component Units",
+          value: String(productSet.items.reduce((sum, item) => sum + item.quantity, 0)),
+        },
+      ]
+    : product.metadata?.specifications as any[] || [
+        { label: "How Numbers", value: product.category_id || "N/A" }
+      ]
   // const reviews = product.metadata?.reviews as any[] || []
   const features = product.metadata?.features as string[] || []
 
@@ -188,6 +230,38 @@ export default function MobileProductDetailPage({
     if (catalogContext?.application) return `/catalog?application=${catalogContext.application}`
     if (catalogContext?.search) return `/catalog?search=${catalogContext.search}`
     return "/catalog"
+  }
+
+  const handleAddCompleteSet = async (setQuantity: number = 1) => {
+    if (!productSet || isAddingSet) return
+    const activeItems = (productSet.items || []).filter(
+      (item) => item.product && item.product.status === "active"
+    )
+    if (activeItems.length === 0) return
+    setIsAddingSet(true)
+    try {
+      const multiplier = Math.max(1, Math.floor(setQuantity))
+      const res = await addItems(
+        activeItems.map((item) => ({
+          product_id: item.product_id,
+          variant_id: item.product?.variants?.[0]?.id || item.product_id,
+          quantity: Math.max(1, item.quantity * multiplier),
+          notes: `${productSet.set_type === "bundle" ? "Bundle" : "Component Set"}: ${productSet.name}`,
+        }))
+      )
+      const totalHandled = res.addedCount + res.updatedCount
+      if (totalHandled > 0) {
+        toast.success(
+          `Added complete set "${productSet.name}" (${totalHandled} ${
+            totalHandled === 1 ? "product" : "products"
+          }) to your Quote List`
+        )
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Failed to add complete set to Quote List")
+    } finally {
+      setIsAddingSet(false)
+    }
   }
 
   // Handlers
@@ -563,12 +637,19 @@ export default function MobileProductDetailPage({
           {variants.length > 0 && (
             <div className="bg-white -mx-4 px-4 py-5 space-y-5">
               {variants.map((variantGroup) => (
-                <MobileVariantGroupSelector key={variantGroup.type} variantGroup={variantGroup} />
+                <MobileVariantGroupSelector
+                  key={variantGroup.type}
+                  variantGroup={variantGroup}
+                  selectedValue={selectedVariants[variantGroup.type] || ""}
+                  onSelect={(val) =>
+                    setSelectedVariants((prev) => ({ ...prev, [variantGroup.type]: val }))
+                  }
+                />
               ))}
             </div>
           )}
 
-          {/* Pricing Block */}
+          {/* Pricing Block (Commercial Quotation Available — adapted for Product Sets when applicable) */}
           <div className="bg-white -mx-4 px-4 py-4">
             <PricingBlockSection
               price={price}
@@ -577,6 +658,16 @@ export default function MobileProductDetailPage({
               onRequestQuote={handleRequestQuote}
               isMobile={true}
               productId={product.id}
+              setInfo={
+                productSet
+                  ? {
+                      setType: productSet.set_type,
+                      itemCount: productSet.items.length,
+                      onAddSetToQuoteList: handleAddCompleteSet,
+                      isAddingSet,
+                    }
+                  : undefined
+              }
             />
           </div>
 
@@ -588,6 +679,11 @@ export default function MobileProductDetailPage({
             features={features}
             specifications={specifications}
           />
+
+          {/* What's Included (Product Bundles & Component Sets only, placed before FBT) */}
+          {productSet && (
+            <WhatsIncludedSection productSet={productSet} isMobile={true} />
+          )}
 
           {/* Frequently Bought Together */}
           {bundleProducts.length > 0 && (

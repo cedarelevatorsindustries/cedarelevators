@@ -3,6 +3,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server"
 import { getGlobalShowPricesCached } from "@/lib/data/store-config"
 import { Product } from "@/lib/types/domain"
 import { redactHiddenProductPrices } from "@/lib/utils/price-visibility"
+import { buildSkuSearchPatterns } from "@/lib/utils/sku"
+import { getParentSkuMatchScore, matchVariantsForQuery } from "@/lib/utils/variant-search"
 
 const PRODUCT_DETAIL_COLUMNS = `
   id, name, slug, description, short_description, category, status,
@@ -157,14 +159,21 @@ export async function listProducts(params?: ListProductsParams): Promise<ListPro
     }
 
     // If filtering by elevator_type_id, intersect with product_elevator_types junction table
+    let elevatorTypeQuantityMap: Map<string, number> | null = null
     if (queryParams?.elevator_type_id) {
       const { data: typeJunctionData } = await supabase
         .from('product_elevator_types')
-        .select('product_id')
+        .select('product_id, default_quantity, display_order')
         .eq('elevator_type_id', queryParams.elevator_type_id)
+        .order('display_order', { ascending: true })
 
       if (typeJunctionData && typeJunctionData.length > 0) {
-        const typeProductIds = typeJunctionData.map(j => j.product_id)
+        elevatorTypeQuantityMap = new Map()
+        const typeProductIds: string[] = []
+        for (const j of typeJunctionData as Array<{ product_id: string; default_quantity?: number | null }>) {
+          typeProductIds.push(j.product_id)
+          elevatorTypeQuantityMap.set(j.product_id, Math.max(1, Number(j.default_quantity) || 1))
+        }
         productIds = productIds !== null
           ? productIds.filter(id => typeProductIds.includes(id))
           : typeProductIds
@@ -177,21 +186,76 @@ export async function listProducts(params?: ListProductsParams): Promise<ListPro
       }
     }
 
-    // Check if we need to perform full-text search
+    // Check if we need to perform unified product + variant search
     if (queryParams?.q) {
-      console.log('[listProducts] Performing full-text search for:', queryParams.q)
+      const cleanQuery = queryParams.q.trim()
+      if (!cleanQuery) {
+        return { response: { products: [], count: 0, offset, limit } }
+      }
 
-      const { data: searchResults, error: searchError } = await supabase.rpc('search_products', {
-        search_query: queryParams.q,
-        result_limit: limit,
-        result_offset: offset,
-        category_filter: null,  // We handle category filtering via productIds already
-        min_price: null,
-        max_price: null
-      })
+      const wideLimit = Math.min(200, Math.max(limit + offset, 100))
+      const skuPatterns = buildSkuSearchPatterns(cleanQuery)
+      const parentSkuOr = skuPatterns.map((p) => `sku.ilike.%${p}%`).join(',')
 
-      if (searchError) {
-        console.error("Error performing full-text search:", searchError)
+      const [parentRpcRes, variantRpcRes, parentSkuRes] = await Promise.all([
+        supabase.rpc('search_products', {
+          search_query: cleanQuery,
+          result_limit: wideLimit,
+          result_offset: 0,
+          category_filter: null,
+          min_price: null,
+          max_price: null
+        }),
+        supabase.rpc('search_variant_matches', {
+          search_query: cleanQuery,
+          result_limit: wideLimit
+        }),
+        parentSkuOr
+          ? supabase
+              .from('products')
+              .select('id, sku')
+              .eq('status', 'active')
+              .or(parentSkuOr)
+              .limit(40)
+          : Promise.resolve({ data: [], error: null })
+      ])
+
+      if (parentRpcRes.error) {
+        console.error("Error performing full-text search:", parentRpcRes.error)
+      }
+
+      // Rank & deduplicate product IDs:
+      // Exact parent/variant SKU > Partial parent/variant SKU > Variant name/attribute & parent full-text
+      const productScores = new Map<string, number>()
+      const addScore = (id: string, score: number) => {
+        if (productIds !== null && !productIds.includes(id)) return
+        const prev = productScores.get(id) ?? -1
+        if (score > prev) productScores.set(id, score)
+      }
+
+      for (const row of (parentSkuRes.data || []) as Array<{ id: string; sku: string | null }>) {
+        const s = getParentSkuMatchScore(row.sku, cleanQuery)
+        if (s > 0) addScore(row.id, s)
+      }
+
+      for (const row of (parentRpcRes.data || []) as Array<{ id: string; sku?: string | null; rank?: number }>) {
+        const skuBoost = getParentSkuMatchScore(row.sku, cleanQuery)
+        const textScore = 150 + Math.min(49, Math.round((Number(row.rank) || 0) * 20))
+        addScore(row.id, Math.max(skuBoost, textScore))
+      }
+
+      if (!variantRpcRes.error && Array.isArray(variantRpcRes.data)) {
+        for (const row of variantRpcRes.data as Array<{ product_id: string; match_rank: number }>) {
+          addScore(row.product_id, Number(row.match_rank) || 100)
+        }
+      }
+
+      const rankedIds = Array.from(productScores.entries())
+        .sort((a, b) => b[1] - a[1])
+        .map(([id]) => id)
+
+      const totalCount = rankedIds.length
+      if (totalCount === 0) {
         return {
           response: {
             products: [],
@@ -202,29 +266,12 @@ export async function listProducts(params?: ListProductsParams): Promise<ListPro
         }
       }
 
-      // If no results from search
-      if (!searchResults || searchResults.length === 0) {
+      const pagedProductIds = rankedIds.slice(offset, offset + limit)
+      if (pagedProductIds.length === 0) {
         return {
           response: {
             products: [],
-            count: 0,
-            offset,
-            limit
-          }
-        }
-      }
-
-      // Get full details for the searched products to ensure consistent data structure
-      // Intersect with productIds if category/application/elevator_type filters are also active
-      const searchedProductIds = searchResults
-        .map((p: any) => p.id)
-        .filter((id: string) => productIds === null || productIds.includes(id))
-
-      if (searchedProductIds.length === 0) {
-        return {
-          response: {
-            products: [],
-            count: 0,
+            count: totalCount,
             offset,
             limit
           }
@@ -265,10 +312,11 @@ export async function listProducts(params?: ListProductsParams): Promise<ListPro
             options,
             price,
             compare_at_price,
-            inventory_quantity
+            inventory_quantity,
+            status
           )
         `)
-        .in('id', searchedProductIds)
+        .in('id', pagedProductIds)
 
       if (fullProductsError) {
         console.error("Error fetching full product details for search results:", fullProductsError)
@@ -282,25 +330,29 @@ export async function listProducts(params?: ListProductsParams): Promise<ListPro
         }
       }
 
-      // Re-order fullProducts to match the rank order from searchResults
+      // Re-order fullProducts to match the ranked order
       const productsMap = new Map(fullProducts.map((p: any) => [p.id, p]))
-      const orderedProducts = searchedProductIds
+      const orderedProducts = pagedProductIds
         .map((id: string) => productsMap.get(id))
         .filter(Boolean)
         .map((p: any) => {
           const parsedImages = typeof p.images === 'string' ? JSON.parse(p.images) : p.images
+          const normalizedVariants = (p.product_variants || []).map((v: any) => ({
+            ...v,
+            title: v.name || v.variant_title,
+            inventory_quantity: v.inventory_quantity || 0
+          }))
+          const matchedVariants = matchVariantsForQuery(normalizedVariants, cleanQuery)
+
           return {
             ...p,
-            stock_quantity: p.stock_quantity || 0, // Ensure product-level stock is included
+            stock_quantity: p.stock_quantity || 0,
             title: p.name,
             handle: p.slug,
             images: parsedImages,
             thumbnail: p.thumbnail_url || p.thumbnail || (Array.isArray(parsedImages) && parsedImages.length > 0 ? parsedImages[0].url : null),
-            variants: (p.product_variants || []).map((v: any) => ({
-              ...v,
-              title: v.name || v.variant_title,
-              inventory_quantity: v.inventory_quantity || 0
-            })),
+            variants: normalizedVariants,
+            matchedVariants: matchedVariants.length > 0 ? matchedVariants : undefined,
             categories: p.product_categories?.map((pc: any) => ({
               ...pc.category,
               name: pc.category?.title || pc.category?.name,
@@ -311,35 +363,10 @@ export async function listProducts(params?: ListProductsParams): Promise<ListPro
           }
         })
 
-      // Search RPC returns total count differently - we might need a separate count query or rely on what we have
-      // The current RPC implementation doesn't return total count easily without an extra query
-      // For now, we'll try to get an approximate count or implement a count RPC if needed. 
-      // Actually, the current searchRPC limits results, so we don't know true total.
-      // Let's rely on the number of results for now or do a separate count query.
-      // Since pagination is tricky with RPC + PostgREST integration without a dedicated count function,
-      // we'll assume there might be more if we got a full page.
-
-      // Better approach for count: Use a separate RPC or query for counting if needed, 
-      // but listProducts signature returns count.
-      // Let's try to get count by calling RPC with large limit or specific count RPC.
-      // For this iteration, we'll pass dynamic count if available or undefined.
-
-      // Ideally we should have a `search_products_count` RPC. 
-      // For now let's just use the current page length as count if we can't get total, 
-      // or effectively disable pagination for search if checking total is hard.
-      // Wait, the storeSearch action did: 
-      // const { count } = await supabase.from('products')... which was a separate query.
-
-      // Let's implement a quick separate count query matching the search criteria
-      // OR just update listProducts to return what we have.
-
-      // Get total count from search results (returned in each row)
-      const totalCount = searchResults && searchResults.length > 0 ? searchResults[0].total_count : 0
-
       return {
         response: {
           products: orderedProducts,
-          count: totalCount || orderedProducts.length,
+          count: totalCount,
           offset,
           limit
         }
@@ -434,7 +461,8 @@ export async function listProducts(params?: ListProductsParams): Promise<ListPro
           handle: pc.category?.handle || pc.category?.slug
         })).filter(Boolean) || [],
         subcategories: p.product_subcategories?.map((ps: any) => ps.subcategory).filter(Boolean) || [],
-        applications: p.product_applications?.map((pa: any) => pa.application).filter(Boolean) || []
+        applications: p.product_applications?.map((pa: any) => pa.application).filter(Boolean) || [],
+        ...(elevatorTypeQuantityMap ? { elevator_type_quantity: elevatorTypeQuantityMap.get(p.id) || 1 } : {})
       }, globalShowPrices)
     })
 
@@ -476,12 +504,15 @@ export const getProductByHandle = cache(async (handle: string): Promise<Product 
         .from('products')
         .select(PRODUCT_DETAIL_COLUMNS)
         .eq('slug', handle)
-        .single(),
+        .maybeSingle(),
       getGlobalShowPricesCached(),
     ])
 
-    if (error || !data) {
+    if (error) {
       console.error("Error fetching product by handle:", error)
+      return null
+    }
+    if (!data) {
       return null
     }
 

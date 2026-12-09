@@ -206,6 +206,7 @@ export function CatalogEditorWorkspace({
             meta_title: rec.meta_title,
             meta_description: rec.meta_description,
             assignedProductIds: rec.assignedProductIds,
+            productQuantities: rec.productQuantities || {},
           }
           setDrafts((prev) => ({ ...prev, 'elevator-types': hydrated }))
           setBaselineSnapshot(JSON.stringify(hydrated))
@@ -447,6 +448,7 @@ export function CatalogEditorWorkspace({
             meta_description: d.meta_description || null,
           },
           assignedProductIds: d.assignedProductIds,
+          productQuantities: d.productQuantities || {},
         })
 
         if (!res.success) {

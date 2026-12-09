@@ -6,6 +6,8 @@ export type UserType = 'guest' | 'individual' | 'business' | 'verified'
 
 export type QuoteRequestType = 'general' | 'single' | 'bulk'
 
+export type QuoteEnquiryType = 'product' | 'service'
+
 export type QuoteStatus =
   | 'draft'
   | 'pending'
@@ -165,6 +167,11 @@ export interface Quote {
   gst_number?: string | null
   project_name?: string | null
   project_location?: string | null
+  enquiry_type?: QuoteEnquiryType
+  service_id?: string | null
+  service_name?: string | null
+  service_slug?: string | null
+  project_requirements?: string | null
   request_type?: QuoteRequestType
   currency?: string
   account_type: UserType

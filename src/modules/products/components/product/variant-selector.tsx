@@ -15,21 +15,27 @@ interface VariantSelectorProps {
     type: string
     options: Variant[]
   }[]
+  selectedVariants?: Record<string, string>
   selectedVariantTitle?: string
   onVariantChange?: (variantType: string, variantId: string) => void
 }
 
 export default function VariantSelector({
   variants,
+  selectedVariants: controlledSelectedVariants,
   selectedVariantTitle,
   onVariantChange
 }: VariantSelectorProps) {
-  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>({})
+  const [internalSelectedVariants, setInternalSelectedVariants] = useState<Record<string, string>>(
+    () => controlledSelectedVariants || {}
+  )
+
+  const selectedVariants = controlledSelectedVariants ?? internalSelectedVariants
 
   if (variants.length === 0) return null
 
   const handleSelect = (type: string, variantId: string) => {
-    setSelectedVariants(prev => ({ ...prev, [type]: variantId }))
+    setInternalSelectedVariants(prev => ({ ...prev, [type]: variantId }))
     onVariantChange?.(type, variantId)
   }
 
@@ -37,10 +43,10 @@ export default function VariantSelector({
   const allSelected = variants.every(vg => selectedVariants[vg.type])
 
   return (
-    <div className="space-y-6 bg-white rounded-lg p-6">
+    <div className="space-y-4 bg-white rounded-xl border border-zinc-200/80 shadow-2xs p-4 sm:p-5">
       {variants.map((variantGroup) => (
         <div key={variantGroup.type}>
-          <h3 className="text-xs font-bold text-gray-900 tracking-wide uppercase mb-3">
+          <h3 className="text-[11px] font-bold text-zinc-800 tracking-wide uppercase mb-2.5">
             {variantGroup.type}
           </h3>
 
@@ -55,10 +61,10 @@ export default function VariantSelector({
                   onClick={() => !isDisabled && handleSelect(variantGroup.type, option.id)}
                   disabled={isDisabled}
                   className={`
-                    relative px-5 py-2.5 rounded-full font-medium text-sm transition-all
+                    relative px-4 py-1.5 rounded-full font-medium text-xs sm:text-sm transition-all
                     ${isSelected
-                      ? "bg-blue-50/80 backdrop-blur-sm text-blue-600 border-2 border-blue-600"
-                      : "bg-white text-gray-700 border-2 border-gray-300 hover:border-blue-400"
+                      ? "bg-orange-50/90 text-orange-800 border-2 border-orange-500 shadow-2xs"
+                      : "bg-white text-zinc-700 border border-zinc-300 hover:border-orange-300 hover:bg-orange-50/30"
                     }
                     ${isDisabled
                       ? "opacity-40 cursor-not-allowed"
@@ -67,9 +73,9 @@ export default function VariantSelector({
                   `}
                 >
                   {isSelected && (
-                    <Check className="absolute left-1.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-blue-600" />
+                    <Check className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-orange-600" />
                   )}
-                  <span className={isSelected ? "ml-3" : ""}>{option.value}</span>
+                  <span className={isSelected ? "ml-3.5" : ""}>{option.value}</span>
                 </button>
               )
             })}
@@ -79,9 +85,9 @@ export default function VariantSelector({
 
       {/* Display selected variant title */}
       {allSelected && selectedVariantTitle && (
-        <div className="mt-4 pt-4 border-t border-gray-200">
-          <p className="text-sm text-gray-600">Selected Variant:</p>
-          <p className="text-lg font-semibold text-gray-900 mt-1">{selectedVariantTitle}</p>
+        <div className="mt-3 pt-3 border-t border-zinc-100">
+          <p className="text-xs text-zinc-500">Selected Variant</p>
+          <p className="text-sm font-semibold text-zinc-900 mt-0.5">{selectedVariantTitle}</p>
         </div>
       )}
     </div>

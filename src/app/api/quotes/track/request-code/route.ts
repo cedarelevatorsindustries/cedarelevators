@@ -18,17 +18,6 @@ export async function POST(request: NextRequest) {
       request.headers.get('x-real-ip') ||
       'unknown'
 
-    const ipLimit = await checkRateLimit(`quote-otp-req:ip:${ip}`, 10, 600)
-    if (!ipLimit.allowed) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Too many verification requests. Please wait a few minutes.',
-        },
-        { status: 429, headers: { 'Retry-After': String(ipLimit.retryAfterSeconds) } }
-      )
-    }
-
     const body = await request.json()
     const parsed = requestSchema.safeParse(body)
     if (!parsed.success) {
@@ -39,7 +28,21 @@ export async function POST(request: NextRequest) {
     }
 
     const email = normalizeEmail(parsed.data.email)
-    const emailLimit = await checkRateLimit(`quote-otp-req:email:${email}`, 5, 600)
+    const [ipLimit, emailLimit] = await Promise.all([
+      checkRateLimit(`quote-otp-req:ip:${ip}`, 10, 600),
+      checkRateLimit(`quote-otp-req:email:${email}`, 5, 600),
+    ])
+
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Too many verification requests. Please wait a few minutes.',
+        },
+        { status: 429, headers: { 'Retry-After': String(ipLimit.retryAfterSeconds) } }
+      )
+    }
+
     if (!emailLimit.allowed) {
       return NextResponse.json(
         {

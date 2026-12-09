@@ -41,16 +41,19 @@ export function ShopByElevatorType({ elevatorTypes = [] }: ShopByElevatorTypePro
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
   const items = elevatorTypes && elevatorTypes.length > 0
-    ? elevatorTypes.map((t) => ({
-        title: t.title,
-        slug: t.slug,
-        description: t.description || t.subtitle || `Solutions for ${t.title.toLowerCase()}.`,
-        image:
-          t.thumbnail_image ||
-          t.banner_image ||
-          DEFAULT_ELEVATOR_TYPES.find((d) => d.slug === t.slug)?.image ||
-          DEFAULT_ELEVATOR_TYPES[0].image
-      }))
+    ? elevatorTypes.map((t) => {
+        const resolvedTitle = t.title || (t as any).name || t.slug || "Elevator Type"
+        return {
+          title: resolvedTitle,
+          slug: t.slug,
+          description: t.description || t.subtitle || `Solutions for ${resolvedTitle.toLowerCase()}.`,
+          image:
+            t.thumbnail_image ||
+            t.banner_image ||
+            DEFAULT_ELEVATOR_TYPES.find((d) => d.slug === t.slug)?.image ||
+            DEFAULT_ELEVATOR_TYPES[0].image
+        }
+      })
     : DEFAULT_ELEVATOR_TYPES
 
   const scroll = (direction: "left" | "right") => {
@@ -171,7 +174,7 @@ export function ShopByElevatorType({ elevatorTypes = [] }: ShopByElevatorTypePro
               {/* Image */}
               <img
                 src={getOptimizedImageUrl(type.image, "card") || type.image}
-                alt={type.title}
+                alt={type.title || ""}
                 loading="lazy"
                 decoding="async"
                 className="absolute inset-0 w-full h-full object-cover"
