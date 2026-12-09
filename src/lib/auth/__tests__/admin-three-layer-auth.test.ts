@@ -124,7 +124,7 @@ describe('Admin Three-Layer Authentication Core Utilities', () => {
       assert.ok(html.includes('CEDAR ELEVATORS INDUSTRIES'))
       assert.ok(html.includes('654321'))
       assert.ok(html.includes('5 minutes'))
-      assert.ok(html.includes('Never share this code'))
+      assert.ok(html.includes('Single-use only'))
       assert.ok(html.includes('support@cedarelevators.in'))
       assert.ok(!html.includes('<script>alert(1)</script>'))
       assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'))

@@ -96,9 +96,6 @@ export function buildAdminLoginOtpEmail(
       expiresInMinutes: minutes,
       label: isTest ? 'Sample Verification Code' : 'Verification Code',
     }),
-    EmailSecurityNotice(
-      'Never share this code with anyone. Cedar Elevators staff will never ask for your password, authenticator code, or email verification code.'
-    ),
     EmailParagraph(
       isTest
         ? 'You can safely archive or delete this test message.'
@@ -128,7 +125,6 @@ export function buildAdminLoginOtpEmail(
     `Verification Code: ${input.otp}`,
     `Expires in: ${minutes} minute${minutes === 1 ? '' : 's'} (single-use only)`,
     '',
-    'Security notice: Never share this code with anyone.',
     !isTest && 'If you did not initiate this login, change your password and notify a Super Administrator.',
     input.supportContact && `Support: ${input.supportContact}`,
   ])

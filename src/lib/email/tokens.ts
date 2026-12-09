@@ -50,8 +50,11 @@ export function escapeHtml(value: string | number | null | undefined): string {
     .replace(/'/g, '&#39;')
 }
 
+const DEFAULT_EMAIL_LOGO_URL =
+  'https://res.cloudinary.com/dfjmqeigc/image/upload/v1796836260/cedar/brand/cei-icon.png'
+
 export function getEmailLogoUrl(): string {
-  return getAbsoluteUrl('/logo/CEIicon.png')
+  return process.env.EMAIL_LOGO_URL?.trim() || DEFAULT_EMAIL_LOGO_URL
 }
 
 export function getPublicSiteUrl(path = '/'): string {
