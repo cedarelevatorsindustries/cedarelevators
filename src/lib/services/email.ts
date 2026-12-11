@@ -46,7 +46,9 @@ async function deliverEmail(
   payload: EmailSendPayload
 ): Promise<{ data: { id: string } | null; error: { message: string } | null }> {
   const brevoApiKey = process.env.BREVO_API_KEY?.trim()
+  const resendApiKey = process.env.RESEND_API_KEY?.trim()
   const from = payload.from?.trim() || FROM_EMAIL
+  let brevoError: string | null = null
 
   if (brevoApiKey) {
     try {
@@ -104,30 +106,30 @@ async function deliverEmail(
       })
 
       const json = await response.json().catch(() => ({}))
-      if (!response.ok) {
+      if (response.ok) {
         return {
-          data: null,
-          error: {
-            message:
-              (json as { message?: string })?.message ||
-              `Brevo API error (${response.status})`,
-          },
+          data: { id: (json as { messageId?: string })?.messageId || 'brevo-sent' },
+          error: null,
         }
       }
 
-      return {
-        data: { id: (json as { messageId?: string })?.messageId || 'brevo-sent' },
-        error: null,
-      }
+      brevoError =
+        (json as { message?: string })?.message ||
+        `Brevo API error (${response.status})`
     } catch (err: any) {
+      brevoError = err?.message || 'Failed to send email via Brevo'
+    }
+
+    if (!resendApiKey) {
       return {
         data: null,
-        error: { message: err?.message || 'Failed to send email via Brevo' },
+        error: { message: brevoError || 'Failed to send email via Brevo' },
       }
     }
+
+    console.warn('[email] Brevo delivery failed, falling back to Resend:', brevoError)
   }
 
-  const resendApiKey = process.env.RESEND_API_KEY?.trim()
   if (!resendApiKey) {
     return {
       data: null,
@@ -135,9 +137,10 @@ async function deliverEmail(
     }
   }
 
+  const resendFrom = process.env.RESEND_FROM_EMAIL?.trim() || from
   const client = new Resend(resendApiKey)
   const { data, error } = await client.emails.send({
-    from,
+    from: resendFrom,
     to: payload.to,
     ...(payload.replyTo ? { replyTo: payload.replyTo } : {}),
     subject: payload.subject,
@@ -146,7 +149,12 @@ async function deliverEmail(
     ...(payload.attachments ? { attachments: payload.attachments } : {}),
   })
   if (error) {
-    return { data: null, error: { message: error.message } }
+    return {
+      data: null,
+      error: {
+        message: brevoError ? `Brevo: ${brevoError}; Resend: ${error.message}` : error.message,
+      },
+    }
   }
   return { data: data ? { id: data.id } : null, error: null }
 }
