@@ -7,8 +7,57 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
 import { requirePermission } from '@/lib/auth/rbac-server'
 import { exportToCSV, exportToExcel } from '@/lib/admin/bulk-export'
+import {
+  generateProductsExportWorkbook,
+  type ProductsExportFilters,
+} from '@/lib/admin/excel-export/products-export'
+import {
+  ADMIN_EXPORT_NO_STORE,
+  emptyExportResponse,
+  exportErrorResponse,
+  xlsxBinaryResponse,
+} from '@/lib/admin/excel-export/http-response'
 
-const ADMIN_NO_STORE = { 'Cache-Control': 'private, no-store' }
+const ADMIN_NO_STORE = ADMIN_EXPORT_NO_STORE
+
+export async function POST(request: NextRequest) {
+  try {
+    const authCheck = await requirePermission('products.view')
+    if (!authCheck.authorized) {
+      return NextResponse.json(
+        { error: authCheck.error },
+        { status: authCheck.status, headers: ADMIN_NO_STORE }
+      )
+    }
+
+    const body = (await request.json().catch(() => ({}))) as Partial<ProductsExportFilters>
+    const scope = body.scope || 'all'
+    if (scope !== 'all' && scope !== 'filtered') {
+      return NextResponse.json(
+        { error: 'Invalid export scope.' },
+        { status: 400, headers: ADMIN_NO_STORE }
+      )
+    }
+
+    const result = await generateProductsExportWorkbook({
+      scope,
+      status: body.status || 'all',
+      category_id: body.category_id || 'all',
+      application_id: body.application_id || 'all',
+      is_featured: body.is_featured || 'all',
+      search: body.search || '',
+    })
+
+    if (result.recordCount === 0) {
+      return emptyExportResponse('No products match the selected export criteria.')
+    }
+
+    return xlsxBinaryResponse(result.buffer, result.filename)
+  } catch (error) {
+    console.error('[api/admin/export/products] Export error:', error)
+    return exportErrorResponse(error, 'Failed to generate products Excel export')
+  }
+}
 
 export async function GET(request: NextRequest) {
   try {

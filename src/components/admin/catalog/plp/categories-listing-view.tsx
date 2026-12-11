@@ -12,7 +12,9 @@ import {
   Layers,
   Package,
   Trash2,
+  ArrowUpFromLine,
 } from 'lucide-react'
+import { ExportWorkbookDialog } from '@/components/admin/export/export-workbook-dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -65,6 +67,7 @@ export function CategoriesListingView() {
   const [itemsPerPage, setItemsPerPage] = useState(20)
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
+  const [exportOpen, setExportOpen] = useState(false)
 
   useEffect(() => {
     try {
@@ -162,6 +165,18 @@ export function CategoriesListingView() {
         refetchStats()
       }}
       isFetching={isFetching}
+      secondaryAction={
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setExportOpen(true)}
+          className="h-9 border-[#EAE8E2] bg-gradient-to-b from-white to-[#FAF9F6] text-xs font-medium text-[#171717] hover:to-[#F3F1EC]"
+        >
+          <ArrowUpFromLine className="mr-1.5 h-3.5 w-3.5 text-[#E85A24]" />
+          Export Catalog
+        </Button>
+      }
     >
       {/* Overview Metric Cards (Matches Products Page) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -617,6 +632,24 @@ export function CategoriesListingView() {
         entityName={deleteTarget?.name}
         isPending={deleteMutation.isPending}
         onConfirm={handleConfirmDelete}
+      />
+
+      <ExportWorkbookDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        module="catalog"
+        hasActivePageFilters={
+          Boolean(searchQuery.trim()) || statusFilter !== 'all' || parentFilter !== 'all'
+        }
+        catalogFilters={{
+          category_id: parentFilter,
+          status_mode: statusFilter === 'active' ? 'active_only' : 'include_inactive',
+          search: searchQuery.trim(),
+        }}
+        categoryOptions={parentOptions.map((cat) => ({
+          id: cat.id,
+          label: String(cat.name || cat.title || 'Untitled'),
+        }))}
       />
     </CatalogWorkspaceShell>
   )

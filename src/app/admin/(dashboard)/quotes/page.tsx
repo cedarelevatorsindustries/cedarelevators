@@ -13,7 +13,9 @@ import {
   AlertCircle,
   X,
   ArrowUpRight,
+  ArrowUpFromLine,
 } from 'lucide-react'
+import { ExportWorkbookDialog } from '@/components/admin/export/export-workbook-dialog'
 import Link from 'next/link'
 import { format, formatDistanceToNow } from 'date-fns'
 import { toast } from 'sonner'
@@ -49,6 +51,7 @@ export default function AdminQuotesPage() {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [exportOpen, setExportOpen] = useState(false)
 
   // Tab & Filters
   const [activeTab, setActiveTab] = useState<'product' | 'service'>('product')
@@ -144,16 +147,28 @@ export default function AdminQuotesPage() {
             Review, prepare and manage customer quotation requests.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleRefresh}
-          disabled={isRefreshing}
-          className="border-gray-300 text-gray-700 hover:bg-gray-50 self-start sm:self-auto"
-        >
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setExportOpen(true)}
+            className="border-gray-300 text-gray-700 hover:bg-gray-50"
+          >
+            <ArrowUpFromLine className="mr-2 h-4 w-4 text-[#E85A24]" />
+            Export
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="border-gray-300 text-gray-700 hover:bg-gray-50"
+          >
+            <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Product Quotes | Service Quotes Tab Switcher */}
@@ -773,6 +788,20 @@ export default function AdminQuotesPage() {
           />
         </>
       )}
+
+      <ExportWorkbookDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        module="quotes"
+        hasActivePageFilters={hasActiveFilters}
+        quotesFilters={{
+          enquiry_type: activeTab,
+          status: statusFilter,
+          request_type: activeTab === 'product' ? requestTypeFilter : 'all',
+          date_range: dateRange,
+          search: debouncedSearch,
+        }}
+      />
     </div>
   )
 }

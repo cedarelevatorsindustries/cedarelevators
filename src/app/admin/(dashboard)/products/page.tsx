@@ -16,7 +16,9 @@ import {
   Archive,
   FileEdit,
   Eye,
+  ArrowUpFromLine,
 } from "lucide-react"
+import { ExportWorkbookDialog } from "@/components/admin/export/export-workbook-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -158,6 +160,7 @@ export default function ProductsPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(20)
   const [viewMode, setViewMode] = useState<ViewMode>("list")
+  const [exportOpen, setExportOpen] = useState(false)
 
   useEffect(() => {
     try {
@@ -328,6 +331,17 @@ export default function ProductsPage() {
               <span className="hidden sm:inline">Grid</span>
             </button>
           </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setExportOpen(true)}
+            className="h-9 bg-gradient-to-b from-white to-[#FAF9F6] border-[#EAE8E2] text-[#171717] hover:to-[#F3F1EC] text-xs font-medium"
+          >
+            <ArrowUpFromLine className="mr-1.5 h-3.5 w-3.5 text-[#E85A24]" />
+            Export
+          </Button>
 
           <Button
             type="button"
@@ -873,6 +887,20 @@ export default function ProductsPage() {
       )}
 
       <ConfirmDialog />
+      <ExportWorkbookDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        module="products"
+        hasActivePageFilters={hasAnyFilter}
+        productsFilters={{
+          status: statusFilter,
+          category_id: categoryId,
+          application_id: applicationId,
+          search: debouncedSearch,
+        }}
+        categoryOptions={categoryOptions}
+        applicationOptions={applicationOptions}
+      />
     </div>
   )
 }

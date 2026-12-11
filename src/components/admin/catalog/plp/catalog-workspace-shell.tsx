@@ -74,6 +74,7 @@ interface CatalogWorkspaceShellProps {
   onViewModeChange?: (mode: CatalogViewMode) => void
   onRefresh?: () => void
   isFetching?: boolean
+  secondaryAction?: React.ReactNode
   primaryAction?: React.ReactNode
   children: React.ReactNode
 }
@@ -84,6 +85,7 @@ export function CatalogWorkspaceShell({
   onViewModeChange,
   onRefresh,
   isFetching = false,
+  secondaryAction,
   primaryAction,
   children,
 }: CatalogWorkspaceShellProps) {
@@ -161,6 +163,8 @@ export function CatalogWorkspaceShell({
                 Refresh
               </Button>
             )}
+
+            {secondaryAction}
 
             {primaryAction ?? (
               <Button

@@ -1,3 +1,5 @@
+import crypto from 'crypto'
+import type { User } from '@supabase/supabase-js'
 import { createServerSupabase, createAdminClient } from '@/lib/supabase/server'
 import {
   extractSupabaseSessionId,
@@ -72,6 +74,69 @@ export type AdminVerificationRequirement = 'password_only' | 'email_otp_verified
  *
  * TOTP setup/enrollment is performed inside Admin Settings -> Security & Authentication.
  */
+const AUTH_VERIFY_CACHE_TTL_MS = 5000
+const verifiedUserCache = new Map<string, { user: User; cachedUntil: number }>()
+const inFlightUserLookups = new Map<
+  string,
+  Promise<{ user: User | null; error: { status?: number; message?: string } | null }>
+>()
+
+async function getVerifiedSupabaseUser(
+  supabase: Awaited<ReturnType<typeof createServerSupabase>>
+): Promise<{ user: User | null; error: { status?: number; message?: string } | null }> {
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+
+  const accessToken = session?.access_token
+  if (!accessToken) {
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser()
+    return { user: user ?? null, error: error ?? null }
+  }
+
+  const tokenHash = crypto.createHash('sha256').update(accessToken).digest('hex')
+  const now = Date.now()
+  const cached = verifiedUserCache.get(tokenHash)
+  if (cached && cached.cachedUntil > now) {
+    return { user: cached.user, error: null }
+  }
+
+  const existingInFlight = inFlightUserLookups.get(tokenHash)
+  if (existingInFlight) {
+    return existingInFlight
+  }
+
+  const lookupPromise = (async () => {
+    try {
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser()
+
+      if (user && !error) {
+        const tokenExpMs = session?.expires_at ? session.expires_at * 1000 : now + AUTH_VERIFY_CACHE_TTL_MS
+        const cachedUntil = Math.min(now + AUTH_VERIFY_CACHE_TTL_MS, tokenExpMs)
+        if (cachedUntil > now) {
+          if (verifiedUserCache.size > 200) {
+            verifiedUserCache.clear()
+          }
+          verifiedUserCache.set(tokenHash, { user, cachedUntil })
+        }
+      }
+
+      return { user: user ?? null, error: error ?? null }
+    } finally {
+      inFlightUserLookups.delete(tokenHash)
+    }
+  })()
+
+  inFlightUserLookups.set(tokenHash, lookupPromise)
+  return lookupPromise
+}
+
 export async function requireAdminStage(
   requirement: AdminVerificationRequirement,
   minRole: AdminRole = 'staff'
@@ -81,10 +146,7 @@ export async function requireAdminStage(
     // Layer 1: Valid Supabase Auth session + active admin_profiles + RBAC
     // ------------------------------------------------------------------
     const supabase = await createServerSupabase()
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser()
+    const { user, error: authError } = await getVerifiedSupabaseUser(supabase)
 
     if (authError || !user) {
       return {

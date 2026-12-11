@@ -57,8 +57,18 @@ async function refreshAdminSupabaseSession(request: NextRequest, response: NextR
       },
     })
 
-    // Calling getUser() triggers automatic token refresh if expired
-    await supabase.auth.getUser()
+    // Check local cookie session first (no network call) and only call getUser()
+    // when the access token is expired or within 60s of expiring.
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
+
+    const nowSec = Math.floor(Date.now() / 1000)
+    const expiresAt = session?.expires_at ?? 0
+
+    if (session && expiresAt - nowSec <= 60) {
+      await supabase.auth.getUser()
+    }
   } catch (err) {
     console.warn('[proxy] Supabase session refresh error:', err)
   }
