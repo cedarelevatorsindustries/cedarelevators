@@ -54,7 +54,10 @@ export function FaqAccordion() {
   }
 
   return (
-    <section id="faq" className="w-full py-10 sm:py-16 bg-white">
+    <section
+      id="faq"
+      className="w-full py-10 sm:py-16 bg-gradient-to-b from-[#EFEDE8] via-[#F7F6F3] to-white"
+    >
       <div className="w-full px-3 sm:px-4 md:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-8 sm:mb-10">

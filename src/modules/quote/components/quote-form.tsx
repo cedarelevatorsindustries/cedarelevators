@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import type { CedarService } from '@/lib/data/services'
 import { getOptimizedImageUrl } from '@/lib/media/image-url'
+import { resolveServiceImage } from '@/lib/data/service-content'
 import {
   GSTIN_REGEX,
   unifiedQuoteSchema,
@@ -609,7 +610,7 @@ export function QuoteForm({
             <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border border-gray-200 bg-gray-50/70 p-4">
               <div className="relative w-full sm:w-28 aspect-[4/3] rounded-lg overflow-hidden bg-gray-100 border border-gray-200 shrink-0">
                 <img
-                  src={getOptimizedImageUrl(initialService.image_url, 'card') || undefined}
+                  src={getOptimizedImageUrl(resolveServiceImage(initialService), 'card') || undefined}
                   alt={initialService.name}
                   className="h-full w-full object-cover"
                 />
