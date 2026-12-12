@@ -54,7 +54,11 @@ next-env.d.ts
 .agent
 .env*.local
 
+# Local dev email previews and file sink
+/.tmp/
+
 # Generated PWA service worker files
+/.tmp/
 /public/sw.js
 /public/sw.js.map
 /public/workbox-*.js

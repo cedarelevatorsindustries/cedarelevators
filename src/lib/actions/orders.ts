@@ -1,8 +1,6 @@
 'use server'
 
 import { createAdminClient } from '@/lib/supabase/server'
-// Notifications removed
-import { sendOrderStatusUpdate } from '@/lib/services/email'
 import type { OrderWithDetails } from '@/lib/types/orders'
 
 
@@ -75,26 +73,8 @@ export async function updateOrderStatus(
             return { success: false, error: error.message }
         }
 
-        // Send email notification to customer
-        if (order?.guest_email) {
-            try {
-                const trackingInfo = order.tracking_number ? {
-                    carrier: order.tracking_carrier || 'Carrier',
-                    trackingNumber: order.tracking_number,
-                    trackingUrl: order.tracking_url
-                } : undefined
-
-                await sendOrderStatusUpdate(
-                    order.guest_email,
-                    order.order_number,
-                    status,
-                    trackingInfo
-                )
-            } catch (emailError) {
-                console.error('Error sending order status email:', emailError)
-                // Don't fail the status update if email fails
-            }
-        }
+        // Phase 1: Order status email notifications are disabled.
+        void order
 
         return { success: true }
     } catch (error: any) {

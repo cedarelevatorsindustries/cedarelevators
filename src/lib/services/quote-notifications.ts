@@ -1,7 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/server'
 import {
   sendQuoteSubmissionConfirmationEmail,
-  sendAdminNewQuoteAlertEmail,
   sendQuoteIssuedEmail,
   sendQuoteRejectedEmail,
 } from './email'
@@ -59,6 +58,11 @@ export async function dispatchQuoteNotification(params: DispatchParams): Promise
   const supabase = createAdminClient()
 
   try {
+    // Phase 1: Admin new quote alerts are delivered exclusively via in-app notifications (badge + bell drawer).
+    if (params.eventType === 'admin_new_quote_alert') {
+      return { success: true, skipped: true }
+    }
+
     // 0. Check Admin Notification Preference Toggles
     const { data: notifPrefs } = await supabase
       .from('store_settings')
@@ -72,12 +76,6 @@ export async function dispatchQuoteNotification(params: DispatchParams): Promise
       if (
         params.eventType === 'customer_submission_confirmation' &&
         notifPrefs.notify_customer_quote_confirmation === false
-      ) {
-        return { success: true, skipped: true }
-      }
-      if (
-        params.eventType === 'admin_new_quote_alert' &&
-        notifPrefs.notify_admin_new_quote === false
       ) {
         return { success: true, skipped: true }
       }
@@ -270,28 +268,8 @@ export async function retryQuoteNotificationById(notificationId: string): Promis
         supportPhone: storeSettings?.support_phone,
       })
   } else if (notif.event_type === 'admin_new_quote_alert') {
-    const recipient = notif.recipient_email || adminRecipient
-    if (!recipient) {
-      return { success: false, error: 'No admin notification email configured' }
-    }
-    const adminBaseUrl = getAdminBaseUrl()
-    sendFn = () =>
-      sendAdminNewQuoteAlertEmail(recipient, {
-        quoteId: quote.id,
-        quoteNumber: quote.quote_number,
-        customerName: quote.requester_name || quote.guest_name || 'Customer',
-        companyName: quote.company_name,
-        email: quote.requester_email || quote.guest_email || '',
-        phone: quote.requester_phone || quote.guest_phone || '',
-        requestType: (quote.request_type as any) || 'general',
-        itemsCount: (quote.items || []).length,
-        submittedDate: new Date(quote.created_at).toLocaleDateString('en-IN', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-        }),
-        adminQuoteUrl: `${adminBaseUrl}/quotes/${quote.id}`,
-      })
+    // Phase 1: Admin new quote email alerts are disabled; in-app notifications handle admin alerts.
+    return { success: true }
   } else if (notif.event_type === 'customer_quote_issued') {
     const rawToken = await issueAccessTokenForQuote(quote.id)
     const revNum = notif.revision_number || quote.current_revision || 1

@@ -15,7 +15,8 @@
 		"test:staging": "vitest run --config vitest.staging.config.ts",
 		"test:e2e": "playwright test",
 		"test:e2e:a11y": "playwright test e2e/04-accessibility-axe.spec.ts",
-		"test:all": "pnpm run typecheck && pnpm run lint && pnpm run test:contracts && pnpm test"
+		"test:all": "pnpm run typecheck && pnpm run lint && pnpm run test:contracts && pnpm test",
+		"email:preview": "tsx scripts/preview-emails.ts"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",

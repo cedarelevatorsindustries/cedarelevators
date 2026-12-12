@@ -56,11 +56,11 @@ export function EmailTemplatePreviewPanel() {
               Transactional Email Template Preview
             </h2>
             <span className="rounded-full bg-[#FFF0E8] border border-[#FAD4C0] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#D14D1B]">
-              TEST / PREVIEW — SAMPLE DATA ONLY
+              PREVIEW — SAMPLE DATA ONLY
             </span>
           </div>
           <p className="text-xs text-[#77736D] mt-1">
-            Read-only preview of all 10 active Cedar Elevators transactional email templates. No emails are sent from this view.
+            Read-only preview of all 8 Phase 1 Cedar Elevators email configurations across 3 template families. No emails are sent from this view.
           </p>
         </div>
 
@@ -136,34 +136,48 @@ export function EmailTemplatePreviewPanel() {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Template Selector List */}
-          <div className="lg:col-span-4 space-y-1.5 max-h-[620px] overflow-y-auto pr-1">
-            {previews.map((item) => {
-              const active = item.id === activePreview?.id
+          {/* Template Selector List (Grouped by Template Family) */}
+          <div className="lg:col-span-4 space-y-4 max-h-[640px] overflow-y-auto pr-1">
+            {(["Security & OTP", "Action & Confirmation", "Commercial Documents"] as const).map((family) => {
+              const items = previews.filter((p) => p.category === family)
+              if (items.length === 0) return null
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSelectedId(item.id)}
-                  className={cn(
-                    "w-full text-left rounded-xl border p-3 transition-colors cursor-pointer",
-                    active
-                      ? "border-[#E85A24] bg-[#FFF0E8]/60"
-                      : "border-[#EAE8E2] bg-[#FAF9F6] hover:bg-white"
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#171717]">
-                      {item.name}
-                    </span>
-                    <span className="text-[10px] font-medium uppercase tracking-wide text-[#666666]">
-                      {item.category}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#77736D] mt-1">
-                    {item.triggerSummary}
+                <div key={family} className="space-y-1.5">
+                  <p className="px-1 text-[10px] font-bold uppercase tracking-wider text-[#666666]">
+                    {family}
                   </p>
-                </button>
+                  {items.map((item) => {
+                    const active = item.id === activePreview?.id
+                    const isTestVariant = item.id === "admin_test_otp"
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSelectedId(item.id)}
+                        className={cn(
+                          "w-full text-left rounded-xl border p-3 transition-colors cursor-pointer",
+                          active
+                            ? "border-[#E85A24] bg-[#FFF0E8]/60"
+                            : "border-[#EAE8E2] bg-[#FAF9F6] hover:bg-white"
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#171717]">
+                            {item.name}
+                          </span>
+                          {isTestVariant && (
+                            <span className="rounded bg-[#FFF0E8] border border-[#FAD4C0] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#D14D1B]">
+                              TEST EMAIL
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[#77736D] mt-1">
+                          {item.triggerSummary}
+                        </p>
+                      </button>
+                    )
+                  })}
+                </div>
               )
             })}
           </div>

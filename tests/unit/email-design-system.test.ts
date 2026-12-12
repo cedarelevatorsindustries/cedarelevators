@@ -36,7 +36,7 @@ describe('Cedar Elevators Transactional Email Design System', () => {
     expect(prodOtp.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
     expect(prodOtp.html).not.toContain('<script>alert(1)</script>')
     expect(prodOtp.html).toContain('#E85A24')
-    expect(prodOtp.html).toContain('#F5F5F2')
+    expect(prodOtp.html).toContain('#FFFFFF')
     expect(prodOtp.html).toContain('role="presentation"')
     expect(prodOtp.text).toContain('918273')
 
@@ -225,20 +225,57 @@ describe('Cedar Elevators Transactional Email Design System', () => {
     expect(order.text).toContain('ORD-2026-0007')
   })
 
-  it('exposes all active email previews for Super Admin and keeps disabled alert uncalled in quote-service', () => {
+  it('exposes the 10 Phase 1 preview scenarios across 3 template families and disables out-of-scope triggers', () => {
     const previews = getAllEmailTemplatePreviews()
-    expect(previews.length).toBe(11)
+    expect(previews.length).toBe(10)
+
+    const families = new Set(previews.map((p) => p.category))
+    expect(families).toEqual(
+      new Set(['Security & OTP', 'Action & Confirmation', 'Commercial Documents'])
+    )
+
+    const ids = previews.map((p) => p.id)
+    expect(ids).not.toContain('business_verification_approved')
+    expect(ids).not.toContain('business_verification_rejected')
+    expect(ids).not.toContain('order_confirmation')
+
     for (const p of previews) {
       expect(p.rendered.subject.length).toBeGreaterThan(3)
       expect(p.rendered.preheader.length).toBeGreaterThan(5)
-      expect(p.rendered.html).toContain('CEDAR ELEVATORS')
+      expect(p.rendered.html).toContain('Cedar Elevators')
       expect(p.rendered.text.length).toBeGreaterThan(10)
     }
+
+    const adminOtpPreview = previews.find((p) => p.id === 'admin_login_otp')!
+    expect(adminOtpPreview.rendered.html).toContain('/email/security-otp-banner-logo.jpg')
+
+    const invitePreview = previews.find((p) => p.id === 'admin_invite')!
+    expect(invitePreview.rendered.html).toContain('/email/action-confirmation-banner-logo.jpg')
+    expect(invitePreview.rendered.html).not.toContain('If the button above does not work')
+
+    const quoteIssuedPreview = previews.find((p) => p.id === 'quote_issued')!
+    expect(quoteIssuedPreview.rendered.html).toContain('/email/action-confirmation-banner-logo.jpg')
+
+    const invoicePreview = previews.find((p) => p.id === 'invoice_pdf')!
+    expect(invoicePreview.rendered.html).toContain('/email/action-confirmation-banner-logo.jpg')
+    expect(invoicePreview.rendered.html).toContain('Attached PDF Document')
 
     const quoteServiceSource = fs.readFileSync(
       path.join(process.cwd(), 'src', 'lib', 'services', 'quote-service.ts'),
       'utf8'
     )
     expect(quoteServiceSource).not.toContain('sendAdminNewQuoteAlertEmail')
+
+    const quoteNotificationsSource = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'lib', 'services', 'quote-notifications.ts'),
+      'utf8'
+    )
+    expect(quoteNotificationsSource).not.toContain('sendAdminNewQuoteAlertEmail')
+
+    const ordersActionsSource = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'lib', 'actions', 'orders.ts'),
+      'utf8'
+    )
+    expect(ordersActionsSource).not.toContain('sendOrderStatusUpdate')
   })
 })

@@ -1,21 +1,22 @@
 import {
   CedarEmailLayout,
-  EmailAttachmentCard,
   EmailDetailsTable,
-  EmailDivider,
   EmailEyebrow,
   EmailHeading,
   EmailInfoCard,
-  EmailOTPCard,
   EmailParagraph,
   EmailPrimaryButton,
   EmailProductTable,
   EmailReferenceCard,
-  EmailSecondaryLink,
-  EmailSecurityNotice,
   EmailStatusBanner,
   EmailSummaryCard,
 } from './components'
+import {
+  renderSecurityOtpTemplate,
+  type RenderedEmailTemplate,
+} from './templates/security-otp'
+import { renderActionConfirmationTemplate } from './templates/action-confirmation'
+import { renderCommercialDocumentTemplate } from './templates/commercial-document'
 import {
   escapeHtml,
   formatEmailCurrencyInr,
@@ -23,28 +24,32 @@ import {
   normalizePlainText,
 } from './tokens'
 
-export interface RenderedEmailTemplate {
-  subject: string
-  preheader: string
-  html: string
-  text: string
+export type { RenderedEmailTemplate }
+export {
+  renderSecurityOtpTemplate,
+  renderActionConfirmationTemplate,
+  renderCommercialDocumentTemplate,
 }
 
 export type ActiveEmailTemplateId =
   | 'admin_login_otp'
   | 'admin_test_otp'
-  | 'admin_invite'
-  | 'enquiry_confirmation'
   | 'guest_tracking_otp'
+  | 'admin_invite'
+  | 'product_quote_confirmation'
+  | 'service_enquiry_confirmation'
+  | 'general_enquiry_confirmation'
   | 'quote_issued'
   | 'quote_rejected'
   | 'invoice_pdf'
-  | 'business_verification_approved'
-  | 'business_verification_rejected'
-  | 'order_confirmation'
+
+export type EmailTemplateFamily =
+  | 'Security & OTP'
+  | 'Action & Confirmation'
+  | 'Commercial Documents'
 
 // ============================================================================
-// 1 & 2. ADMIN LOGIN OTP & ADMIN TEST OTP PREVIEW
+// TEMPLATE 01 — SECURITY & OTP
 // ============================================================================
 
 export interface AdminLoginOtpTemplateInput {
@@ -59,81 +64,48 @@ export interface AdminLoginOtpTemplateInput {
 export function buildAdminLoginOtpEmail(
   input: AdminLoginOtpTemplateInput
 ): RenderedEmailTemplate {
-  const isTest = Boolean(input.isTestPreview)
-  const greetingName = input.adminName?.trim() || 'Administrator'
-  const minutes = Math.max(1, Math.round(input.expiresInMinutes))
+  if (input.isTestPreview) {
+    return renderSecurityOtpTemplate({
+      kind: 'admin_test_otp',
+      otp: input.otp,
+      adminName: input.adminName,
+      expiresInMinutes: input.expiresInMinutes,
+      subject: input.subject,
+      supportContact: input.supportContact,
+      isTestPreview: true,
+    })
+  }
 
-  const subject = isTest
-    ? '[TEST] Cedar Admin OTP delivery'
-    : input.subject?.trim() || 'Your Cedar Admin verification code'
-
-  const preheader = isTest
-    ? 'Test email sent from Cedar Elevators Admin Security Settings.'
-    : `Use your 6-digit single-use verification code (valid for ${minutes} minute${minutes === 1 ? '' : 's'}).`
-
-  const heading = isTest ? 'Cedar Admin OTP delivery test' : 'Verify your admin login'
-
-  const bodyHtml = [
-    isTest
-      ? EmailStatusBanner({
-          tone: 'test',
-          title: 'TEST EMAIL — Admin Security Settings',
-          message:
-            'This test preview was initiated from Security Settings. No actual admin login attempt occurred.',
-        })
-      : '',
-    EmailEyebrow(isTest ? 'Security Delivery Test' : 'Admin Security'),
-    EmailHeading(heading),
-    EmailParagraph(`Hello ${escapeHtml(greetingName)},`),
-    EmailParagraph(
-      isTest
-        ? 'Your email delivery settings are working. Below is the sample verification code format used during Step 2 admin sign-in:'
-        : 'Enter the 6-digit verification code below on the Cedar Admin verification screen to complete your sign-in:',
-      { muted: true }
-    ),
-    EmailOTPCard({
-      code: input.otp,
-      expiresInMinutes: minutes,
-      label: isTest ? 'Sample Verification Code' : 'Verification Code',
-    }),
-    EmailParagraph(
-      isTest
-        ? 'You can safely archive or delete this test message.'
-        : 'If you did not initiate this admin login, ignore this email, change your password immediately, and notify a Super Administrator.',
-      { muted: true, marginBottomPx: 0 }
-    ),
-  ].join('')
-
-  const html = CedarEmailLayout({
-    title: subject,
-    preheader,
-    bodyHtml,
-    headerRightBadge: isTest ? 'TEST EMAIL' : 'SECURITY',
-    supportEmail: input.supportContact || null,
-    footerNote: 'Automated Admin Security Notification',
-    maxWidthPx: 560,
+  return renderSecurityOtpTemplate({
+    kind: 'admin_login_otp',
+    otp: input.otp,
+    adminName: input.adminName,
+    expiresInMinutes: input.expiresInMinutes,
+    subject: input.subject,
+    supportContact: input.supportContact,
+    isTestPreview: false,
   })
+}
 
-  const text = normalizePlainText([
-    isTest ? '[TEST EMAIL] Cedar Admin OTP delivery' : 'CEDAR ELEVATORS — Admin Verification Code',
-    '',
-    `Hello ${greetingName},`,
-    isTest
-      ? 'This test preview was initiated from Admin Security Settings. No actual login attempt occurred.'
-      : 'Enter this 6-digit verification code on the Cedar Admin verification screen to complete your sign-in:',
-    '',
-    `Verification Code: ${input.otp}`,
-    `Expires in: ${minutes} minute${minutes === 1 ? '' : 's'} (single-use only)`,
-    '',
-    !isTest && 'If you did not initiate this login, change your password and notify a Super Administrator.',
-    input.supportContact && `Support: ${input.supportContact}`,
-  ])
+export interface GuestTrackingOtpTemplateInput {
+  code: string
+  expiresInMinutes: number
+  supportContact?: string
+}
 
-  return { subject, preheader, html, text }
+export function buildGuestOtpEmail(
+  input: GuestTrackingOtpTemplateInput
+): RenderedEmailTemplate {
+  return renderSecurityOtpTemplate({
+    kind: 'guest_tracking_otp',
+    code: input.code,
+    expiresInMinutes: input.expiresInMinutes,
+    supportContact: input.supportContact,
+  })
 }
 
 // ============================================================================
-// 3. ADMIN TEAM INVITATION
+// TEMPLATE 02 — ACTION & CONFIRMATION
 // ============================================================================
 
 export interface AdminInviteTemplateInput {
@@ -141,79 +113,32 @@ export interface AdminInviteTemplateInput {
   role: string
   inviteLink: string
   invitedByEmail?: string
+  invitedByName?: string
+  expiresInLabel?: string
 }
 
 export function buildAdminInviteEmail(
   input: AdminInviteTemplateInput
 ): RenderedEmailTemplate {
-  const roleLabel = input.role.replace(/_/g, ' ').toUpperCase()
-  const subject = "You've been invited to Cedar Admin"
-  const preheader = `Accept your invitation to join Cedar Elevators Admin as ${roleLabel}.`
-
-  const bodyHtml = [
-    EmailEyebrow('Team Invitation'),
-    EmailHeading("You've been invited to Cedar Admin"),
-    EmailParagraph(
-      'You have been invited to access the Cedar Elevators Industries administrative workspace.'
-    ),
-    EmailDetailsTable([
-      { label: 'Invited Email', value: input.to, mono: true },
-      { label: 'Assigned Role', value: roleLabel },
-      input.invitedByEmail ? { label: 'Invited By', value: input.invitedByEmail } : null,
-      { label: 'Link Validity', value: '72 hours' },
-    ]),
-    `<div style="margin:22px 0;">${EmailPrimaryButton({
-      label: 'Accept Invitation',
-      href: input.inviteLink,
-    })}</div>`,
-    EmailParagraph(
-      `If the button above does not work, copy and paste this URL into your browser:<br />${EmailSecondaryLink({
-        label: input.inviteLink,
-        href: input.inviteLink,
-      })}`,
-      { muted: true }
-    ),
-    EmailParagraph(
-      'If you were not expecting this invitation, you can safely ignore this email.',
-      { muted: true, marginBottomPx: 0 }
-    ),
-  ].join('')
-
-  const html = CedarEmailLayout({
-    title: subject,
-    preheader,
-    bodyHtml,
-    headerRightBadge: 'INVITATION',
-    footerNote: 'Cedar Elevators Admin Access',
+  return renderActionConfirmationTemplate({
+    kind: 'admin_invite',
+    to: input.to,
+    role: input.role,
+    inviteLink: input.inviteLink,
+    invitedByEmail: input.invitedByEmail,
+    invitedByName: input.invitedByName,
+    expiresInLabel: input.expiresInLabel,
   })
-
-  const text = normalizePlainText([
-    "You've been invited to Cedar Admin",
-    '',
-    `Invited Email: ${input.to}`,
-    `Assigned Role: ${roleLabel}`,
-    input.invitedByEmail && `Invited By: ${input.invitedByEmail}`,
-    'Link Validity: 72 hours',
-    '',
-    `Accept Invitation: ${input.inviteLink}`,
-    '',
-    'If you were not expecting this invitation, you can safely ignore this email.',
-  ])
-
-  return { subject, preheader, html, text }
 }
-
-// ============================================================================
-// 4. CUSTOMER QUOTE / SERVICE / GENERAL ENQUIRY CONFIRMATION
-// ============================================================================
 
 export interface EnquiryConfirmationTemplateInput {
   quoteNumber: string
   customerName: string
   companyName?: string | null
   submittedDate: string
-  requestType: 'general' | 'single' | 'bulk'
+  requestType: 'general' | 'single' | 'bulk' | 'service'
   items: Array<{ product_name: string; variant_title?: string | null; quantity: number }>
+  summaryNote?: string | null
   viewUrl: string
   trackUrl: string
   supportEmail?: string | null
@@ -223,182 +148,45 @@ export interface EnquiryConfirmationTemplateInput {
 export function buildQuoteSubmissionConfirmationEmail(
   input: EnquiryConfirmationTemplateInput
 ): RenderedEmailTemplate {
-  const isService = input.items.some((i) => i.variant_title === 'Infrastructure Service')
-  const requestLabel = isService
-    ? 'Service Enquiry'
-    : input.requestType === 'bulk'
-      ? 'Bulk Quotation Request'
-      : input.requestType === 'single'
-        ? 'Product Quotation Request'
-        : 'General Enquiry'
-
-  const subject = `We've received your request – ${input.quoteNumber}`
-  const preheader = `Reference ${input.quoteNumber} has been logged for technical and commercial review.`
-
-  const productRows = input.items.map((item) => [
-    {
-      text: item.product_name,
-      subtext: item.variant_title ? `Variant: ${item.variant_title}` : null,
-      bold: true,
-    },
-    { text: String(item.quantity), align: 'center' as const, bold: true, mono: true },
-  ])
-
-  const bodyHtml = [
-    EmailEyebrow(requestLabel),
-    EmailHeading("We've received your request."),
-    EmailParagraph(`Dear ${escapeHtml(input.customerName)},`),
-    EmailParagraph(
-      isService
-        ? 'Thank you for contacting Cedar Elevators. Our engineering team has received your service enquiry and will review your requirements shortly. Please note this is an acknowledgement of receipt, not a confirmed quotation.'
-        : input.requestType === 'general'
-          ? 'Thank you for contacting Cedar Elevators. Our technical sales team has received your enquiry and will respond shortly. Please note this is an acknowledgement of receipt.'
-          : 'Thank you for contacting Cedar Elevators. Our technical sales team has received your quotation request and is reviewing specifications and pricing. Please note this is an acknowledgement of receipt, not an approved quotation.',
-      { muted: true }
-    ),
-    EmailReferenceCard({
-      label: 'Reference Number',
-      value: input.quoteNumber,
-      sublabel: 'Keep this reference for future correspondence',
-      accentValue: true,
-    }),
-    EmailDetailsTable([
-      { label: 'Enquiry Type', value: requestLabel },
-      { label: 'Submitted Date', value: input.submittedDate },
-      input.companyName ? { label: 'Company', value: input.companyName } : null,
-      { label: 'Current Status', value: 'Received (Pending Review)' },
-    ]),
-    EmailProductTable({
-      columns: [
-        { label: isService ? 'Service' : 'Item', align: 'left' },
-        { label: 'Qty', align: 'center' },
-      ],
-      rows: productRows,
-      emptyText: 'General elevator component / project enquiry',
-    }),
-    `<div style="margin:22px 0 14px 0;">${EmailPrimaryButton({
-      label: 'View Request Status',
-      href: input.viewUrl,
-    })}</div>`,
-    EmailParagraph(
-      `Want to view all your requests? ${EmailSecondaryLink({
-        label: 'Track your quotations',
-        href: input.trackUrl,
-      })}`,
-      { muted: true, marginBottomPx: 0 }
-    ),
-  ].join('')
-
-  const html = CedarEmailLayout({
-    title: subject,
-    preheader,
-    bodyHtml,
+  return renderActionConfirmationTemplate({
+    kind: 'enquiry_confirmation',
+    quoteNumber: input.quoteNumber,
+    customerName: input.customerName,
+    companyName: input.companyName,
+    submittedDate: input.submittedDate,
+    requestType: input.requestType,
+    items: input.items,
+    summaryNote: input.summaryNote,
+    viewUrl: input.viewUrl,
+    trackUrl: input.trackUrl,
     supportEmail: input.supportEmail,
     supportPhone: input.supportPhone,
   })
-
-  const itemLines =
-    input.items.length > 0
-      ? input.items.map(
-          (i) =>
-            `- ${i.product_name}${i.variant_title ? ` (${i.variant_title})` : ''} x ${i.quantity}`
-        )
-      : ['- General elevator component / project enquiry']
-
-  const text = normalizePlainText([
-    "CEDAR ELEVATORS — We've received your request.",
-    '',
-    `Dear ${input.customerName},`,
-    `Reference: ${input.quoteNumber}`,
-    `Enquiry Type: ${requestLabel}`,
-    `Submitted Date: ${input.submittedDate}`,
-    input.companyName && `Company: ${input.companyName}`,
-    'Status: Received (Pending Review)',
-    '',
-    'Submitted Summary:',
-    ...itemLines,
-    '',
-    `View Request Status: ${input.viewUrl}`,
-    `Track Quotations: ${input.trackUrl}`,
-    input.supportEmail && `Support Email: ${input.supportEmail}`,
-    input.supportPhone && `Support Phone: ${input.supportPhone}`,
-  ])
-
-  return { subject, preheader, html, text }
 }
 
 // ============================================================================
-// 5. GUEST QUOTE TRACKING OTP
-// ============================================================================
-
-export interface GuestTrackingOtpTemplateInput {
-  code: string
-  expiresInMinutes: number
-}
-
-export function buildGuestOtpEmail(
-  input: GuestTrackingOtpTemplateInput
-): RenderedEmailTemplate {
-  const minutes = Math.max(1, Math.round(input.expiresInMinutes))
-  const subject = 'Your quotation tracking verification code'
-  const preheader = `Use this 6-digit code to verify your email and view your Cedar Elevators quotations.`
-
-  const bodyHtml = [
-    EmailEyebrow('Quotation Access Verification'),
-    EmailHeading('Verify your email to access your quotations'),
-    EmailParagraph(
-      'Enter the one-time verification code below on the Cedar Elevators quotation tracking page to view your quotation history:',
-      { muted: true }
-    ),
-    EmailOTPCard({
-      code: input.code,
-      expiresInMinutes: minutes,
-      label: 'Verification Code',
-    }),
-    EmailSecurityNotice(
-      'Never share this code with anyone. Cedar Elevators staff will never ask you for your verification code.'
-    ),
-    EmailParagraph(
-      'If you did not request access to quotation tracking, you can safely ignore this email.',
-      { muted: true, marginBottomPx: 0 }
-    ),
-  ].join('')
-
-  const html = CedarEmailLayout({
-    title: subject,
-    preheader,
-    bodyHtml,
-    headerRightBadge: 'VERIFICATION',
-    maxWidthPx: 560,
-  })
-
-  const text = normalizePlainText([
-    'CEDAR ELEVATORS — Verify your email to access your quotations',
-    '',
-    `Verification Code: ${input.code}`,
-    `Expires in: ${minutes} minute${minutes === 1 ? '' : 's'} (single-use only)`,
-    '',
-    'Enter this code on the quotation tracking page to view your quotations.',
-    'If you did not request this code, you can safely ignore this email.',
-  ])
-
-  return { subject, preheader, html, text }
-}
-
-// ============================================================================
-// 6. QUOTATION ISSUED / SENT
+// TEMPLATE 03 — COMMERCIAL DOCUMENTS
 // ============================================================================
 
 export interface QuoteIssuedTemplateInput {
   quoteNumber: string
   revisionNumber: number
   customerName: string
+  companyName?: string | null
   issuedDate: string
-  validUntil: string
+  validUntil?: string | null
   grandTotalFormatted: string
+  subtotalFormatted?: string | null
+  taxFormatted?: string | null
+  items?: Array<{
+    product_name: string
+    variant_title?: string | null
+    quantity: number
+    lineTotalFormatted?: string | null
+  }>
   adminMessage?: string | null
   viewUrl: string
-  pdfUrl: string
+  pdfUrl?: string | null
   supportEmail?: string | null
   supportPhone?: string | null
 }
@@ -406,158 +194,62 @@ export interface QuoteIssuedTemplateInput {
 export function buildQuoteIssuedEmail(
   input: QuoteIssuedTemplateInput
 ): RenderedEmailTemplate {
-  const revLabel = input.revisionNumber > 1 ? ` (Revision ${input.revisionNumber})` : ''
-  const subject = `Your quotation is ready – ${input.quoteNumber}`
-  const preheader = `Official quotation ${input.quoteNumber}${revLabel} (${input.grandTotalFormatted}) is ready to review.`
-
-  const bodyHtml = [
-    EmailEyebrow('Commercial Quotation'),
-    EmailHeading('Your quotation is ready'),
-    EmailParagraph(`Dear ${escapeHtml(input.customerName)},`),
-    EmailParagraph(
-      `We have prepared your official commercial quotation${escapeHtml(revLabel)}. You can review the itemized quotation online or download the PDF copy below.`,
-      { muted: true }
-    ),
-    EmailReferenceCard({
-      label: 'Quotation Reference',
-      value: `${input.quoteNumber}${revLabel}`,
-      sublabel: `Valid until ${input.validUntil}`,
-      accentValue: true,
-    }),
-    EmailDetailsTable([
-      { label: 'Issued Date', value: input.issuedDate },
-      { label: 'Valid Until', value: input.validUntil },
-      { label: 'Quoted Amount', value: input.grandTotalFormatted, mono: true, highlight: true },
-    ]),
-    input.adminMessage
-      ? EmailInfoCard({
-          title: 'Message from Cedar Elevators',
-          bodyHtml: escapeHtml(input.adminMessage),
-        })
-      : '',
-    `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:22px 0 14px 0;">
-      <tr>
-        <td class="cedar-cta-cell" style="padding-right:10px;">
-          ${EmailPrimaryButton({ label: 'View Quotation', href: input.viewUrl })}
-        </td>
-        <td class="cedar-cta-cell">
-          ${EmailPrimaryButton({ label: 'Download PDF', href: input.pdfUrl, variant: 'dark' })}
-        </td>
-      </tr>
-    </table>`,
-    EmailParagraph(
-      `Direct link: ${EmailSecondaryLink({ label: input.viewUrl, href: input.viewUrl })}`,
-      { muted: true, marginBottomPx: 0 }
-    ),
-  ].join('')
-
-  const html = CedarEmailLayout({
-    title: subject,
-    preheader,
-    bodyHtml,
-    headerRightBadge: 'QUOTATION',
+  return renderCommercialDocumentTemplate({
+    kind: 'quote_issued',
+    quoteNumber: input.quoteNumber,
+    revisionNumber: input.revisionNumber,
+    customerName: input.customerName,
+    companyName: input.companyName,
+    issuedDate: input.issuedDate,
+    validUntil: input.validUntil,
+    grandTotalFormatted: input.grandTotalFormatted,
+    subtotalFormatted: input.subtotalFormatted,
+    taxFormatted: input.taxFormatted,
+    items: input.items,
+    adminMessage: input.adminMessage,
+    viewUrl: input.viewUrl,
+    pdfUrl: input.pdfUrl,
     supportEmail: input.supportEmail,
     supportPhone: input.supportPhone,
   })
-
-  const text = normalizePlainText([
-    `CEDAR ELEVATORS — Your quotation is ready (${input.quoteNumber}${revLabel})`,
-    '',
-    `Dear ${input.customerName},`,
-    `Quotation Number: ${input.quoteNumber}${revLabel}`,
-    `Issued Date: ${input.issuedDate}`,
-    `Valid Until: ${input.validUntil}`,
-    `Quoted Amount: ${input.grandTotalFormatted}`,
-    input.adminMessage && '',
-    input.adminMessage && `Message from Cedar Elevators: ${input.adminMessage}`,
-    '',
-    `View Quotation: ${input.viewUrl}`,
-    `Download PDF: ${input.pdfUrl}`,
-    input.supportEmail && `Support Email: ${input.supportEmail}`,
-    input.supportPhone && `Support Phone: ${input.supportPhone}`,
-  ])
-
-  return { subject, preheader, html, text }
 }
-
-// ============================================================================
-// 7. QUOTATION REJECTED (OPTIONAL)
-// ============================================================================
 
 export interface QuoteRejectedTemplateInput {
   quoteNumber: string
   customerName: string
+  companyName?: string | null
   reason?: string | null
+  supportEmail?: string | null
+  supportPhone?: string | null
 }
 
 export function buildQuoteRejectedEmail(
   input: QuoteRejectedTemplateInput
 ): RenderedEmailTemplate {
-  const subject = `An update regarding quotation ${input.quoteNumber}`
-  const preheader = `Status update for Cedar Elevators quotation ${input.quoteNumber}.`
-  const contactUrl = getPublicSiteUrl('/contact')
-  const reason = input.reason?.trim()
-
-  const bodyHtml = [
-    EmailEyebrow('Quotation Update'),
-    EmailHeading('An update regarding your quotation'),
-    EmailParagraph(`Dear ${escapeHtml(input.customerName)},`),
-    EmailParagraph(
-      'We have reviewed your quotation request and are unable to proceed with it at this time.',
-      { muted: true }
-    ),
-    EmailReferenceCard({
-      label: 'Quotation Reference',
-      value: input.quoteNumber,
-    }),
-    EmailStatusBanner({
-      tone: 'error',
-      title: 'Status: Declined',
-      message: reason || undefined,
-    }),
-    EmailParagraph(
-      'If you have questions or would like to submit an updated request with revised specifications, please contact our team.',
-      { muted: true }
-    ),
-    `<div style="margin:20px 0 0 0;">${EmailPrimaryButton({
-      label: 'Contact Support',
-      href: contactUrl,
-    })}</div>`,
-  ].join('')
-
-  const html = CedarEmailLayout({
-    title: subject,
-    preheader,
-    bodyHtml,
+  return renderCommercialDocumentTemplate({
+    kind: 'quote_rejected',
+    quoteNumber: input.quoteNumber,
+    customerName: input.customerName,
+    companyName: input.companyName,
+    reason: input.reason,
+    supportEmail: input.supportEmail,
+    supportPhone: input.supportPhone,
   })
-
-  const text = normalizePlainText([
-    `CEDAR ELEVATORS — An update regarding quotation ${input.quoteNumber}`,
-    '',
-    `Dear ${input.customerName},`,
-    `Quotation Number: ${input.quoteNumber}`,
-    'Status: Declined',
-    reason && `Reason: ${reason}`,
-    '',
-    `Contact Support: ${contactUrl}`,
-  ])
-
-  return { subject, preheader, html, text }
 }
-
-// ============================================================================
-// 8. INVOICE EMAIL WITH PDF ATTACHMENT
-// ============================================================================
 
 export interface InvoiceEmailTemplateInput {
   invoiceNumber: string
   quoteNumber: string
   customerName: string
+  companyName?: string | null
   invoiceDate: string
   grandTotalFormatted: string
+  subtotalFormatted?: string | null
+  taxFormatted?: string | null
   amountPaidFormatted: string
   outstandingFormatted: string
   paymentStatusLabel: string
+  viewUrl?: string | null
   supportEmail?: string | null
   supportPhone?: string | null
 }
@@ -565,73 +257,27 @@ export interface InvoiceEmailTemplateInput {
 export function buildInvoiceEmail(
   input: InvoiceEmailTemplateInput
 ): RenderedEmailTemplate {
-  const filename = `${input.invoiceNumber}.pdf`
-  const subject = `Invoice ${input.invoiceNumber} from Cedar Elevators`
-  const preheader = `Invoice ${input.invoiceNumber} (${input.grandTotalFormatted}) for quotation ${input.quoteNumber} is attached.`
-
-  const bodyHtml = [
-    EmailEyebrow('Official Tax Invoice'),
-    EmailHeading('Your invoice is attached'),
-    EmailParagraph(`Dear ${escapeHtml(input.customerName)},`),
-    EmailParagraph(
-      `Please find attached your official invoice for quotation <strong>${escapeHtml(input.quoteNumber)}</strong>.`,
-      { muted: true }
-    ),
-    EmailReferenceCard({
-      label: 'Invoice Number',
-      value: input.invoiceNumber,
-      sublabel: `Related Quotation: ${input.quoteNumber}`,
-      accentValue: true,
-    }),
-    EmailDetailsTable([
-      { label: 'Invoice Date', value: input.invoiceDate },
-      { label: 'Related Quotation', value: input.quoteNumber, mono: true },
-      { label: 'Payment Status', value: input.paymentStatusLabel },
-    ]),
-    EmailSummaryCard({
-      rows: [
-        { label: 'Amount Paid', value: input.amountPaidFormatted },
-        { label: 'Outstanding Balance', value: input.outstandingFormatted },
-        { label: 'Invoice Total', value: input.grandTotalFormatted, emphasize: true },
-      ],
-    }),
-    EmailAttachmentCard({
-      filename,
-      description: 'The official PDF invoice is attached to this email for your accounting records.',
-    }),
-  ].join('')
-
-  const html = CedarEmailLayout({
-    title: subject,
-    preheader,
-    bodyHtml,
-    headerRightBadge: 'INVOICE',
+  return renderCommercialDocumentTemplate({
+    kind: 'invoice_pdf',
+    invoiceNumber: input.invoiceNumber,
+    quoteNumber: input.quoteNumber,
+    customerName: input.customerName,
+    companyName: input.companyName,
+    invoiceDate: input.invoiceDate,
+    grandTotalFormatted: input.grandTotalFormatted,
+    subtotalFormatted: input.subtotalFormatted,
+    taxFormatted: input.taxFormatted,
+    amountPaidFormatted: input.amountPaidFormatted,
+    outstandingFormatted: input.outstandingFormatted,
+    paymentStatusLabel: input.paymentStatusLabel,
+    viewUrl: input.viewUrl,
     supportEmail: input.supportEmail,
     supportPhone: input.supportPhone,
   })
-
-  const text = normalizePlainText([
-    `CEDAR ELEVATORS — Invoice ${input.invoiceNumber}`,
-    '',
-    `Dear ${input.customerName},`,
-    `Invoice Number: ${input.invoiceNumber}`,
-    `Related Quotation: ${input.quoteNumber}`,
-    `Invoice Date: ${input.invoiceDate}`,
-    `Payment Status: ${input.paymentStatusLabel}`,
-    `Amount Paid: ${input.amountPaidFormatted}`,
-    `Outstanding Balance: ${input.outstandingFormatted}`,
-    `Invoice Total: ${input.grandTotalFormatted}`,
-    '',
-    `Attached PDF: ${filename}`,
-    input.supportEmail && `Support Email: ${input.supportEmail}`,
-    input.supportPhone && `Support Phone: ${input.supportPhone}`,
-  ])
-
-  return { subject, preheader, html, text }
 }
 
 // ============================================================================
-// 9. BUSINESS VERIFICATION STATUS
+// FUTURE-PHASE BUILDERS (Preserved outside Phase 1 active scope)
 // ============================================================================
 
 export interface BusinessVerificationTemplateInput {
@@ -699,10 +345,6 @@ export function buildBusinessVerificationEmail(
 
   return { subject, preheader, html, text }
 }
-
-// ============================================================================
-// 10. ORDER CONFIRMATION
-// ============================================================================
 
 export interface OrderConfirmationTemplateInput {
   orderNumber: string
@@ -807,13 +449,13 @@ export function buildOrderConfirmationEmail(
 }
 
 // ============================================================================
-// SAFE SAMPLE PREVIEW REGISTRY (Super Admin Read-Only Preview)
+// PHASE 1 EMAIL PREVIEW REGISTRY (8 Configurations across 3 Template Families)
 // ============================================================================
 
 export interface EmailPreviewDefinition {
   id: ActiveEmailTemplateId
   name: string
-  category: 'Authentication' | 'Quotations' | 'Billing & Business' | 'Orders'
+  category: EmailTemplateFamily
   triggerSummary: string
   rendered: RenderedEmailTemplate
 }
@@ -822,10 +464,11 @@ export function getAllEmailTemplatePreviews(): EmailPreviewDefinition[] {
   const sampleBase = getPublicSiteUrl('/')
 
   return [
+    // Template 01 — Security & OTP
     {
       id: 'admin_login_otp',
-      name: '1. Admin Login Verification OTP',
-      category: 'Authentication',
+      name: '1. Admin Login OTP',
+      category: 'Security & OTP',
       triggerSummary: 'Step 2 Admin Sign-In & Resend OTP',
       rendered: buildAdminLoginOtpEmail({
         otp: '482916',
@@ -837,8 +480,8 @@ export function getAllEmailTemplatePreviews(): EmailPreviewDefinition[] {
     },
     {
       id: 'admin_test_otp',
-      name: '2. Admin Test OTP Preview',
-      category: 'Authentication',
+      name: '2. Admin Test OTP',
+      category: 'Security & OTP',
       triggerSummary: 'Super Admin Security Settings Test Delivery',
       rendered: buildAdminLoginOtpEmail({
         otp: '482916',
@@ -849,9 +492,22 @@ export function getAllEmailTemplatePreviews(): EmailPreviewDefinition[] {
       }),
     },
     {
+      id: 'guest_tracking_otp',
+      name: '3. Guest Tracking OTP',
+      category: 'Security & OTP',
+      triggerSummary: 'Guest requests verification code on /quotes/track',
+      rendered: buildGuestOtpEmail({
+        code: '739204',
+        expiresInMinutes: 10,
+        supportContact: 'support@cedarelevators.in',
+      }),
+    },
+
+    // Template 02 — Action & Confirmation
+    {
       id: 'admin_invite',
-      name: '3. Admin Team Invitation',
-      category: 'Authentication',
+      name: '4. Admin Team Invitation',
+      category: 'Action & Confirmation',
       triggerSummary: 'Admin Team Invite & Resend Invite',
       rendered: buildAdminInviteEmail({
         to: 'engineer@example.com',
@@ -861,10 +517,10 @@ export function getAllEmailTemplatePreviews(): EmailPreviewDefinition[] {
       }),
     },
     {
-      id: 'enquiry_confirmation',
-      name: '4. Customer Quote / Enquiry Confirmation',
-      category: 'Quotations',
-      triggerSummary: 'Product Quote, Service Enquiry & General Enquiry Submission',
+      id: 'product_quote_confirmation',
+      name: '5a. Product Quote Confirmation',
+      category: 'Action & Confirmation',
+      triggerSummary: 'Single or Bulk Product Quotation Submission',
       rendered: buildQuoteSubmissionConfirmationEmail({
         quoteNumber: 'CEQ-2026-0104',
         customerName: 'Raghavendra Rao',
@@ -882,27 +538,79 @@ export function getAllEmailTemplatePreviews(): EmailPreviewDefinition[] {
       }),
     },
     {
-      id: 'guest_tracking_otp',
-      name: '5. Guest Quote Tracking OTP',
-      category: 'Quotations',
-      triggerSummary: 'Guest requests verification code on /quotes/track',
-      rendered: buildGuestOtpEmail({
-        code: '739204',
-        expiresInMinutes: 10,
+      id: 'service_enquiry_confirmation',
+      name: '5b. Service Enquiry Confirmation',
+      category: 'Action & Confirmation',
+      triggerSummary: 'Elevator Modernization / AMC Service Enquiry Submission',
+      rendered: buildQuoteSubmissionConfirmationEmail({
+        quoteNumber: 'CEQ-2026-0105',
+        customerName: 'Karthik Nair',
+        companyName: 'Skyline Towers Association',
+        submittedDate: '09 Dec 2026',
+        requestType: 'service',
+        items: [
+          {
+            product_name: 'AMC Preventive Maintenance',
+            variant_title: 'Infrastructure Service',
+            quantity: 2,
+          },
+        ],
+        viewUrl: `${sampleBase}/quotes/view/sample-token`,
+        trackUrl: `${sampleBase}/quotes/track`,
+        supportEmail: 'support@cedarelevators.in',
+        supportPhone: '+91 00000 00000',
       }),
     },
     {
+      id: 'general_enquiry_confirmation',
+      name: '5c. General Enquiry Confirmation',
+      category: 'Action & Confirmation',
+      triggerSummary: 'General Technical / Contact Enquiry Submission',
+      rendered: buildQuoteSubmissionConfirmationEmail({
+        quoteNumber: 'CEQ-2026-0106',
+        customerName: 'Meera Krishnan',
+        companyName: 'Deccan Infrastructure',
+        submittedDate: '09 Dec 2026',
+        requestType: 'general',
+        items: [],
+        summaryNote: 'Requesting technical consultation for 12-floor passenger elevator shaft components.',
+        viewUrl: `${sampleBase}/quotes/view/sample-token`,
+        trackUrl: `${sampleBase}/quotes/track`,
+        supportEmail: 'support@cedarelevators.in',
+        supportPhone: '+91 00000 00000',
+      }),
+    },
+
+    // Template 03 — Commercial Documents
+    {
       id: 'quote_issued',
-      name: '6. Quotation Issued / Sent',
-      category: 'Quotations',
+      name: '6. Quotation Issued',
+      category: 'Commercial Documents',
       triggerSummary: 'Admin prices and issues a quotation',
       rendered: buildQuoteIssuedEmail({
         quoteNumber: 'CEQ-2026-0104',
         revisionNumber: 1,
         customerName: 'Raghavendra Rao',
+        companyName: 'Apex Vertical Systems Pvt Ltd',
         issuedDate: '09 Dec 2026',
         validUntil: '08 Jan 2027',
+        subtotalFormatted: '₹41,101.69',
+        taxFormatted: '₹7,398.31',
         grandTotalFormatted: '₹48,500.00',
+        items: [
+          {
+            product_name: 'Guide Shoe Assembly 100mm',
+            variant_title: '100 x 20 x 8',
+            quantity: 12,
+            lineTotalFormatted: '₹28,800.00',
+          },
+          {
+            product_name: 'SFT Door Sensor',
+            variant_title: 'Standard IP54',
+            quantity: 4,
+            lineTotalFormatted: '₹12,301.69',
+          },
+        ],
         adminMessage: 'Includes standard packaging and ex-works dispatch timeline of 3 business days.',
         viewUrl: `${sampleBase}/quotes/view/sample-token`,
         pdfUrl: `${sampleBase}/api/quotes/view/sample-token/pdf`,
@@ -911,84 +619,35 @@ export function getAllEmailTemplatePreviews(): EmailPreviewDefinition[] {
     },
     {
       id: 'quote_rejected',
-      name: '7. Quotation Rejected (Optional)',
-      category: 'Quotations',
+      name: '7. Quotation Rejected',
+      category: 'Commercial Documents',
       triggerSummary: 'Admin rejects quotation with "Notify customer via email" checked',
       rendered: buildQuoteRejectedEmail({
         quoteNumber: 'CEQ-2026-0098',
         customerName: 'Raghavendra Rao',
+        companyName: 'Apex Vertical Systems Pvt Ltd',
         reason: 'Requested custom shaft rail profile is currently outside standard production tolerances.',
+        supportEmail: 'support@cedarelevators.in',
       }),
     },
     {
       id: 'invoice_pdf',
-      name: '8. Invoice Email with PDF Attachment',
-      category: 'Billing & Business',
+      name: '8. Invoice with PDF Attachment',
+      category: 'Commercial Documents',
       triggerSummary: 'Admin sends official invoice PDF from a quotation',
       rendered: buildInvoiceEmail({
         invoiceNumber: 'INV-2026-0042',
         quoteNumber: 'CEQ-2026-0104',
         customerName: 'Raghavendra Rao',
+        companyName: 'Apex Vertical Systems Pvt Ltd',
         invoiceDate: '09 Dec 2026',
+        subtotalFormatted: '₹41,101.69',
+        taxFormatted: '₹7,398.31',
         grandTotalFormatted: '₹48,500.00',
         amountPaidFormatted: '₹20,000.00',
         outstandingFormatted: '₹28,500.00',
         paymentStatusLabel: 'Partially Paid',
         supportEmail: 'support@cedarelevators.in',
-      }),
-    },
-    {
-      id: 'business_verification_approved',
-      name: '9a. Business Verification — Approved',
-      category: 'Billing & Business',
-      triggerSummary: 'Admin approves customer business verification',
-      rendered: buildBusinessVerificationEmail({
-        status: 'approved',
-        companyName: 'Apex Vertical Systems Pvt Ltd',
-      }),
-    },
-    {
-      id: 'business_verification_rejected',
-      name: '9b. Business Verification — Rejected',
-      category: 'Billing & Business',
-      triggerSummary: 'Admin rejects customer business verification',
-      rendered: buildBusinessVerificationEmail({
-        status: 'rejected',
-        companyName: 'Apex Vertical Systems Pvt Ltd',
-        notes: 'Submitted GST certificate is illegible. Please provide a clear copy.',
-      }),
-    },
-    {
-      id: 'order_confirmation',
-      name: '10. Order Confirmation',
-      category: 'Orders',
-      triggerSummary: 'Existing order placement flow',
-      rendered: buildOrderConfirmationEmail({
-        orderNumber: 'ORD-2026-0019',
-        items: [
-          {
-            product_name: 'Pencil Reed Switch (NC)',
-            quantity: 10,
-            unit_price: 450,
-            total_price: 4500,
-          },
-          {
-            product_name: 'Magnet',
-            quantity: 10,
-            unit_price: 120,
-            total_price: 1200,
-          },
-        ],
-        total: 5700,
-        shippingAddress: {
-          name: 'Raghavendra Rao',
-          address_line1: 'Plot 14, Industrial Estate',
-          city: 'Hyderabad',
-          state: 'Telangana',
-          postal_code: '500018',
-          country: 'India',
-          phone: '+91 00000 00000',
-        },
       }),
     },
   ]

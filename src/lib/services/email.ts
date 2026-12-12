@@ -1,3 +1,5 @@
+import fs from 'fs'
+import path from 'path'
 import { Resend } from 'resend'
 import { getAbsoluteUrl } from '@/lib/config/urls'
 import {
@@ -42,12 +44,63 @@ function parseSender(rawFrom: string): { name?: string; email: string } {
   return { email: rawFrom.trim() }
 }
 
+function isDevSinkEnabled(): boolean {
+  return process.env.NODE_ENV !== 'production' && process.env.EMAIL_DEV_SINK === 'true'
+}
+
 async function deliverEmail(
   payload: EmailSendPayload
 ): Promise<{ data: { id: string } | null; error: { message: string } | null }> {
+  const from = payload.from?.trim() || FROM_EMAIL
+
+  if (isDevSinkEnabled()) {
+    try {
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
+      const slug = payload.subject
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 48)
+      const outDir = path.join(process.cwd(), '.tmp', 'sent-emails', `${timestamp}-${slug || 'email'}`)
+      fs.mkdirSync(outDir, { recursive: true })
+      fs.writeFileSync(path.join(outDir, 'email.html'), payload.html, 'utf8')
+      if (payload.text) {
+        fs.writeFileSync(path.join(outDir, 'email.txt'), payload.text, 'utf8')
+      }
+      fs.writeFileSync(
+        path.join(outDir, 'meta.json'),
+        JSON.stringify(
+          {
+            from,
+            to: payload.to,
+            replyTo: payload.replyTo,
+            subject: payload.subject,
+            attachments: payload.attachments?.map((a) => a.filename) || [],
+            savedAt: new Date().toISOString(),
+          },
+          null,
+          2
+        ),
+        'utf8'
+      )
+      if (Array.isArray(payload.attachments)) {
+        for (const att of payload.attachments) {
+          const safeName = path.basename(att.filename)
+          const content = Buffer.isBuffer(att.content)
+            ? att.content
+            : Buffer.from(String(att.content))
+          fs.writeFileSync(path.join(outDir, safeName), content)
+        }
+      }
+      console.info(`[email:dev-sink] Captured "${payload.subject}" -> ${outDir}`)
+      return { data: { id: `dev-sink-${timestamp}` }, error: null }
+    } catch (err: any) {
+      return { data: null, error: { message: err?.message || 'Failed to write dev-sink email' } }
+    }
+  }
+
   const brevoApiKey = process.env.BREVO_API_KEY?.trim()
   const resendApiKey = process.env.RESEND_API_KEY?.trim()
-  const from = payload.from?.trim() || FROM_EMAIL
   let brevoError: string | null = null
 
   if (brevoApiKey) {
@@ -160,6 +213,7 @@ async function deliverEmail(
 }
 
 const isEmailConfigured = () =>
+  isDevSinkEnabled() ||
   Boolean(process.env.BREVO_API_KEY?.trim() || process.env.RESEND_API_KEY?.trim())
 
 const resend = {
@@ -549,7 +603,10 @@ export async function sendQuoteRejectedEmail(
   quoteData: {
     quoteNumber: string
     customerName: string
-    reason: string
+    companyName?: string | null
+    reason?: string | null
+    supportEmail?: string | null
+    supportPhone?: string | null
   }
 ) {
   try {
@@ -561,7 +618,10 @@ export async function sendQuoteRejectedEmail(
     const rendered = buildQuoteRejectedEmail({
       quoteNumber: quoteData.quoteNumber,
       customerName: quoteData.customerName,
+      companyName: quoteData.companyName,
       reason: quoteData.reason,
+      supportEmail: quoteData.supportEmail,
+      supportPhone: quoteData.supportPhone,
     })
 
     const { data, error } = await resend.emails.send({
@@ -675,8 +735,9 @@ export async function sendQuoteSubmissionConfirmationEmail(
     customerName: string
     companyName?: string | null
     submittedDate: string
-    requestType: 'general' | 'single' | 'bulk'
+    requestType: 'general' | 'single' | 'bulk' | 'service'
     items: Array<{ product_name: string; variant_title?: string | null; quantity: number }>
+    summaryNote?: string | null
     viewUrl: string
     trackUrl: string
     supportEmail?: string | null
@@ -791,12 +852,21 @@ export async function sendQuoteIssuedEmail(
     quoteNumber: string
     revisionNumber: number
     customerName: string
+    companyName?: string | null
     issuedDate: string
-    validUntil: string
+    validUntil?: string | null
     grandTotalFormatted: string
+    subtotalFormatted?: string | null
+    taxFormatted?: string | null
+    items?: Array<{
+      product_name: string
+      variant_title?: string | null
+      quantity: number
+      lineTotalFormatted?: string | null
+    }>
     adminMessage?: string | null
     viewUrl: string
-    pdfUrl: string
+    pdfUrl?: string | null
     supportEmail?: string | null
     supportPhone?: string | null
   }
@@ -865,11 +935,15 @@ export async function sendInvoiceEmail(
     invoiceNumber: string
     quoteNumber: string
     customerName: string
+    companyName?: string | null
     invoiceDate: string
     grandTotalFormatted: string
+    subtotalFormatted?: string | null
+    taxFormatted?: string | null
     amountPaidFormatted: string
     outstandingFormatted: string
     paymentStatusLabel: string
+    viewUrl?: string | null
     pdfBuffer: Buffer
     supportEmail?: string | null
     supportPhone?: string | null

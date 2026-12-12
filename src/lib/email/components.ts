@@ -15,15 +15,12 @@ export function CedarBrandLogo(): string {
             alt="CEDAR ELEVATORS INDUSTRIES"
             width="28"
             height="28"
-            style="display:block;width:28px;height:28px;border:0;outline:none;text-decoration:none;border-radius:4px;"
+            style="display:block;width:28px;height:28px;border:0;outline:none;text-decoration:none;"
           />
         </td>
         <td style="vertical-align:middle;">
           <span style="font-family:${F.sans};font-size:13px;font-weight:700;letter-spacing:1.1px;color:${C.textMain};text-transform:uppercase;">
             CEDAR ELEVATORS
-          </span>
-          <span style="display:block;font-family:${F.sans};font-size:10px;font-weight:600;letter-spacing:0.8px;color:${C.textSecondary};text-transform:uppercase;margin-top:1px;">
-            Industries
           </span>
         </td>
       </tr>
@@ -33,24 +30,43 @@ export function CedarBrandLogo(): string {
 
 export function CedarEmailHeader(options?: { rightBadge?: string }): string {
   const badge = options?.rightBadge
-    ? `<span style="display:inline-block;font-family:${F.sans};font-size:10px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${C.primaryOrangeDark};background-color:${C.primaryOrangeTint};border:1px solid ${C.primaryOrangeBorder};border-radius:4px;padding:4px 8px;">${escapeHtml(options.rightBadge)}</span>`
+    ? `<span style="display:inline-block;font-family:${F.sans};font-size:10px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${C.primaryOrange};border:1px solid ${C.primaryOrange};border-radius:3px;padding:3px 8px;">${escapeHtml(options.rightBadge)}</span>`
     : ''
 
   return `
     <tr>
-      <td class="cedar-pad-header" style="background-color:${C.cardBg};padding:22px 32px 18px 32px;border-bottom:2px solid ${C.primaryOrange};">
+      <td class="cedar-pad-header" style="background-color:${C.cardBg};padding:0 0 24px 0;border-bottom:1px solid ${C.border};">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
           <tr>
             <td align="left" style="vertical-align:middle;">
               ${CedarBrandLogo()}
             </td>
-            ${
-              badge
-                ? `<td align="right" style="vertical-align:middle;">${badge}</td>`
-                : ''
-            }
+            ${badge ? `<td align="right" style="vertical-align:middle;">${badge}</td>` : ''}
           </tr>
         </table>
+      </td>
+    </tr>
+  `
+}
+
+export function EmailHeroBanner(options: {
+  src: string
+  alt: string
+  fallbackBg: string
+  heightPx?: number
+}): string {
+  const heightPx = options.heightPx ?? 130
+  const safeSrc = escapeHtml(options.src)
+  const safeAlt = escapeHtml(options.alt)
+  return `
+    <tr>
+      <td bgcolor="${escapeHtml(options.fallbackBg)}" style="background-color:${escapeHtml(options.fallbackBg)};padding:0;line-height:0;font-size:0;">
+        <img
+          src="${safeSrc}"
+          alt="${safeAlt}"
+          width="600"
+          style="display:block;width:100%;max-width:600px;height:auto;max-height:${heightPx}px;object-fit:cover;border:0;outline:none;text-decoration:none;"
+        />
       </td>
     </tr>
   `
@@ -71,38 +87,48 @@ export function CedarEmailFooter(options?: {
   const supportParts: string[] = []
   if (supportEmail) {
     supportParts.push(
-      `Email <a href="mailto:${escapeHtml(supportEmail)}" style="color:${C.textMain};text-decoration:underline;">${escapeHtml(supportEmail)}</a>`
+      `<a href="mailto:${escapeHtml(supportEmail)}" style="color:${C.primaryOrange};text-decoration:underline;">${escapeHtml(supportEmail)}</a>`
     )
   }
   if (supportPhone) {
-    supportParts.push(`Call <span style="color:${C.textMain};font-weight:600;">${escapeHtml(supportPhone)}</span>`)
+    supportParts.push(`<span style="color:${C.textMain};font-weight:600;">${escapeHtml(supportPhone)}</span>`)
   }
 
   return `
     <tr>
-      <td class="cedar-pad-footer" style="background-color:${C.subtleSurface};padding:20px 32px;border-top:1px solid ${C.border};">
-        ${
-          supportParts.length > 0
-            ? `<p style="margin:0 0 10px 0;font-family:${F.sans};font-size:12px;line-height:1.5;color:${C.textSecondary};">
-                Need assistance? ${supportParts.join(' &bull; ')}
-              </p>`
-            : ''
-        }
-        ${
-          options?.footerNote
-            ? `<p style="margin:0 0 10px 0;font-family:${F.sans};font-size:12px;line-height:1.5;color:${C.textSecondary};">${escapeHtml(options.footerNote)}</p>`
-            : ''
-        }
-        <p style="margin:0 0 6px 0;font-family:${F.sans};font-size:11px;line-height:1.5;color:${C.textMuted};">
-          &copy; ${year} Cedar Elevators Industries. All rights reserved.
-        </p>
-        <p style="margin:0;font-family:${F.sans};font-size:11px;line-height:1.5;color:${C.textMuted};">
-          <a href="${siteUrl}" style="color:${C.textSecondary};text-decoration:none;">Website</a>
-          &nbsp;&bull;&nbsp;
-          <a href="${contactUrl}" style="color:${C.textSecondary};text-decoration:none;">Contact</a>
-          &nbsp;&bull;&nbsp;
-          <a href="${privacyUrl}" style="color:${C.textSecondary};text-decoration:none;">Privacy Policy</a>
-        </p>
+      <td class="cedar-pad-footer" style="background-color:${C.cardBg};padding:28px 28px 0 28px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+          <tr>
+            <td style="border-top:1px solid ${C.border};padding-top:24px;">
+              ${
+                supportParts.length > 0
+                  ? `<p style="margin:0 0 10px 0;font-family:${F.sans};font-size:13px;line-height:1.65;color:${C.textSecondary};">
+                      Questions? Reach us at ${supportParts.join(' &middot; ')}
+                    </p>`
+                  : ''
+              }
+              <p style="margin:0 0 6px 0;font-family:${F.sans};font-size:13px;line-height:1.65;color:${C.textMain};">
+                Thank you,<br />
+                The Cedar Elevators Team
+              </p>
+              ${
+                options?.footerNote
+                  ? `<p style="margin:14px 0 0 0;font-family:${F.sans};font-size:12px;line-height:1.6;color:${C.textMuted};">${escapeHtml(options.footerNote)}</p>`
+                  : ''
+              }
+              <p style="margin:24px 0 6px 0;font-family:${F.sans};font-size:11.5px;line-height:1.5;color:${C.textMuted};text-align:center;">
+                &copy; ${year} Cedar Elevators Industries
+              </p>
+              <p style="margin:0;font-family:${F.sans};font-size:11.5px;line-height:1.5;color:${C.textMuted};text-align:center;">
+                <a href="${siteUrl}" style="color:${C.primaryOrange};text-decoration:none;">Website</a>
+                &nbsp;&middot;&nbsp;
+                <a href="${contactUrl}" style="color:${C.primaryOrange};text-decoration:none;">Contact</a>
+                &nbsp;&middot;&nbsp;
+                <a href="${privacyUrl}" style="color:${C.primaryOrange};text-decoration:none;">Privacy</a>
+              </p>
+            </td>
+          </tr>
+        </table>
       </td>
     </tr>
   `
@@ -112,6 +138,7 @@ export function CedarEmailLayout(options: {
   title: string
   preheader: string
   bodyHtml: string
+  heroBannerHtml?: string
   headerRightBadge?: string
   supportEmail?: string | null
   supportPhone?: string | null
@@ -132,31 +159,31 @@ export function CedarEmailLayout(options: {
     <meta name="color-scheme" content="light only" />
     <meta name="supported-color-schemes" content="light only" />
     <title>${safeTitle}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;700&display=swap" rel="stylesheet" />
     <style type="text/css">
       body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
       table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
       img { -ms-interpolation-mode: bicubic; border: 0; height: auto; line-height: 100%; outline: none; text-decoration: none; }
       @media only screen and (max-width: 620px) {
-        .cedar-outer { padding: 14px 10px !important; }
-        .cedar-pad-header { padding: 18px 20px 14px 20px !important; }
-        .cedar-pad-body { padding: 22px 20px !important; }
-        .cedar-pad-footer { padding: 18px 20px !important; }
+        .cedar-outer { padding: 16px 0 32px 0 !important; }
+        .cedar-pad-body { padding: 28px 20px 8px 20px !important; }
+        .cedar-pad-footer { padding: 20px 20px 0 20px !important; }
         .cedar-cta-btn { display: block !important; width: 100% !important; text-align: center !important; box-sizing: border-box !important; }
-        .cedar-cta-cell { display: block !important; width: 100% !important; padding: 0 0 10px 0 !important; }
+        .cedar-cta-cell { display: block !important; width: 100% !important; padding: 0 0 12px 0 !important; }
       }
     </style>
   </head>
-  <body style="margin:0;padding:0;background-color:${C.pageBg};font-family:${F.sans};color:${C.textMain};-webkit-font-smoothing:antialiased;">
+  <body style="margin:0;padding:0;background-color:#FFFFFF;font-family:${F.sans};color:${C.textMain};-webkit-font-smoothing:antialiased;">
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">
       ${safePreheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
     </div>
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:${C.pageBg};">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#FFFFFF;">
       <tr>
-        <td align="center" class="cedar-outer" style="padding:28px 16px;">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:${maxWidth}px;width:100%;background-color:${C.cardBg};border:1px solid ${C.border};border-radius:${R.card};overflow:hidden;">
-            ${CedarEmailHeader({ rightBadge: options.headerRightBadge })}
+        <td align="center" class="cedar-outer" style="padding:28px 16px 48px 16px;background-color:#FFFFFF;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:${maxWidth}px;width:100%;background-color:#FFFFFF;">
+            ${options.heroBannerHtml ? options.heroBannerHtml : CedarEmailHeader({ rightBadge: options.headerRightBadge })}
             <tr>
-              <td class="cedar-pad-body" style="padding:28px 32px;background-color:${C.cardBg};">
+              <td class="cedar-pad-body" style="padding:36px 28px 8px 28px;background-color:#FFFFFF;">
                 ${options.bodyHtml}
               </td>
             </tr>
@@ -174,27 +201,27 @@ export function CedarEmailLayout(options: {
 }
 
 export function EmailEyebrow(text: string): string {
-  return `<p style="margin:0 0 6px 0;font-family:${F.sans};font-size:11px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:${C.primaryOrange};">
+  return `<p style="margin:0 0 10px 0;font-family:${F.sans};font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${C.primaryOrange};">
     ${escapeHtml(text)}
   </p>`
 }
 
 export function EmailHeading(text: string): string {
-  return `<h1 style="margin:0 0 12px 0;font-family:${F.sans};font-size:22px;line-height:1.3;font-weight:700;color:${C.textMain};letter-spacing:-0.2px;">
+  return `<h1 style="margin:0 0 20px 0;font-family:${F.sans};font-size:24px;line-height:1.3;font-weight:700;color:${C.textMain};letter-spacing:-0.3px;">
     ${escapeHtml(text)}
   </h1>`
 }
 
 export function EmailParagraph(htmlText: string, options?: { muted?: boolean; marginBottomPx?: number }): string {
   const color = options?.muted ? C.textSecondary : C.textMain
-  const mb = options?.marginBottomPx ?? 14
-  return `<p style="margin:0 0 ${mb}px 0;font-family:${F.sans};font-size:14px;line-height:1.6;color:${color};">
+  const mb = options?.marginBottomPx ?? 18
+  return `<p style="margin:0 0 ${mb}px 0;font-family:${F.sans};font-size:15px;line-height:1.7;color:${color};">
     ${htmlText}
   </p>`
 }
 
 export function EmailDivider(): string {
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0;">
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:28px 0;">
     <tr>
       <td style="height:1px;background-color:${C.border};font-size:0;line-height:0;">&nbsp;</td>
     </tr>
@@ -206,13 +233,13 @@ export function EmailPrimaryButton(options: {
   href: string
   variant?: 'primary' | 'dark'
 }): string {
-  const bg = options.variant === 'dark' ? C.darkButtonBg : C.primaryOrange
+  const bg = options.variant === 'dark' ? C.charcoal : C.primaryOrange
   const safeHref = escapeHtml(options.href)
   const safeLabel = escapeHtml(options.label)
-  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:4px 0;">
+  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:6px 0;">
     <tr>
       <td align="center" bgcolor="${bg}" style="border-radius:${R.button};background-color:${bg};">
-        <a href="${safeHref}" class="cedar-cta-btn" style="display:inline-block;padding:12px 24px;font-family:${F.sans};font-size:14px;font-weight:600;line-height:1.2;color:#FFFFFF;text-decoration:none;border-radius:${R.button};background-color:${bg};">
+        <a href="${safeHref}" class="cedar-cta-btn" style="display:inline-block;padding:13px 26px;font-family:${F.sans};font-size:14px;font-weight:700;line-height:1.2;color:#FFFFFF;text-decoration:none;border-radius:${R.button};background-color:${bg};">
           ${safeLabel}
         </a>
       </td>
@@ -221,7 +248,7 @@ export function EmailPrimaryButton(options: {
 }
 
 export function EmailSecondaryLink(options: { label: string; href: string }): string {
-  return `<a href="${escapeHtml(options.href)}" style="font-family:${F.sans};font-size:13px;font-weight:600;color:${C.primaryOrange};text-decoration:underline;word-break:break-all;overflow-wrap:anywhere;">
+  return `<a href="${escapeHtml(options.href)}" style="font-family:${F.sans};font-size:14px;font-weight:600;color:${C.primaryOrange};text-decoration:underline;word-break:break-all;overflow-wrap:anywhere;">
     ${escapeHtml(options.label)}
   </a>`
 }
@@ -231,23 +258,20 @@ export function EmailStatusBanner(options: {
   title: string
   message?: string
 }): string {
-  const palette = {
-    success: { bg: C.successBg, border: C.successBorder, text: C.successText },
-    warning: { bg: C.warningBg, border: C.warningBorder, text: C.warningText },
-    error: { bg: C.errorBg, border: C.errorBorder, text: C.errorText },
-    info: { bg: C.subtleSurface, border: C.borderStrong, text: C.textMain },
-    test: { bg: C.primaryOrangeTint, border: C.primaryOrangeBorder, text: C.primaryOrangeDark },
-  }[options.tone]
+  const accent =
+    options.tone === 'test' || options.tone === 'error' || options.tone === 'warning'
+      ? C.primaryOrange
+      : C.charcoal
 
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px 0;">
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:8px 0 24px 0;">
     <tr>
-      <td style="background-color:${palette.bg};border:1px solid ${palette.border};border-radius:${R.inner};padding:12px 14px;">
-        <p style="margin:0;font-family:${F.sans};font-size:13px;line-height:1.5;font-weight:700;color:${palette.text};">
+      <td style="border-left:3px solid ${accent};padding:4px 0 4px 16px;">
+        <p style="margin:0;font-family:${F.sans};font-size:13.5px;line-height:1.5;font-weight:700;color:${accent};letter-spacing:0.2px;">
           ${escapeHtml(options.title)}
         </p>
         ${
           options.message
-            ? `<p style="margin:4px 0 0 0;font-family:${F.sans};font-size:12.5px;line-height:1.5;color:${palette.text};">${escapeHtml(options.message)}</p>`
+            ? `<p style="margin:6px 0 0 0;font-family:${F.sans};font-size:14px;line-height:1.6;color:${C.textSecondary};">${escapeHtml(options.message)}</p>`
             : ''
         }
       </td>
@@ -261,18 +285,18 @@ export function EmailReferenceCard(options: {
   sublabel?: string
   accentValue?: boolean
 }): string {
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px 0;">
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0;">
     <tr>
-      <td style="background-color:${C.subtleSurface};border:1px solid ${C.border};border-left:3px solid ${C.primaryOrange};border-radius:${R.inner};padding:14px 16px;">
-        <p style="margin:0;font-family:${F.sans};font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${C.textSecondary};">
+      <td style="border-top:1px solid ${C.border};border-bottom:1px solid ${C.border};padding:18px 0;">
+        <p style="margin:0;font-family:${F.sans};font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${C.textMuted};">
           ${escapeHtml(options.label)}
         </p>
-        <p style="margin:4px 0 0 0;font-family:${F.mono};font-size:18px;font-weight:700;color:${options.accentValue ? C.primaryOrange : C.textMain};word-break:break-word;overflow-wrap:anywhere;">
+        <p style="margin:6px 0 0 0;font-family:${F.mono};font-size:20px;font-weight:700;color:${options.accentValue ? C.primaryOrange : C.textMain};word-break:break-word;overflow-wrap:anywhere;">
           ${escapeHtml(options.value)}
         </p>
         ${
           options.sublabel
-            ? `<p style="margin:4px 0 0 0;font-family:${F.sans};font-size:12px;color:${C.textSecondary};">${escapeHtml(options.sublabel)}</p>`
+            ? `<p style="margin:6px 0 0 0;font-family:${F.sans};font-size:13px;color:${C.textSecondary};">${escapeHtml(options.sublabel)}</p>`
             : ''
         }
       </td>
@@ -281,13 +305,13 @@ export function EmailReferenceCard(options: {
 }
 
 export function EmailInfoCard(options: { title: string; bodyHtml: string }): string {
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px 0;">
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:22px 0;">
     <tr>
-      <td style="background-color:${C.subtleSurface};border:1px solid ${C.border};border-radius:${R.inner};padding:14px 16px;">
-        <p style="margin:0 0 6px 0;font-family:${F.sans};font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:${C.textSecondary};">
+      <td style="border-left:2px solid ${C.primaryOrange};padding:2px 0 2px 16px;">
+        <p style="margin:0 0 6px 0;font-family:${F.sans};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.9px;color:${C.textMuted};">
           ${escapeHtml(options.title)}
         </p>
-        <div style="font-family:${F.sans};font-size:13.5px;line-height:1.55;color:${C.textMain};">
+        <div style="font-family:${F.sans};font-size:14.5px;line-height:1.65;color:${C.textMain};">
           ${options.bodyHtml}
         </div>
       </td>
@@ -305,17 +329,16 @@ export function EmailDetailsTable(
   if (validRows.length === 0) return ''
 
   const rowsHtml = validRows
-    .map((row, idx) => {
-      const borderBottom = idx < validRows.length - 1 ? `border-bottom:1px solid ${C.border};` : ''
+    .map((row) => {
       const valueColor = row.highlight ? C.primaryOrange : C.textMain
       const valueFont = row.mono ? F.mono : F.sans
       const valueWeight = row.highlight || row.mono ? '700' : '600'
       return `
         <tr>
-          <td style="padding:10px 14px;${borderBottom}font-family:${F.sans};font-size:12.5px;color:${C.textSecondary};width:40%;vertical-align:top;">
+          <td style="padding:12px 0;border-bottom:1px solid ${C.border};font-family:${F.sans};font-size:13.5px;color:${C.textSecondary};width:42%;vertical-align:top;">
             ${escapeHtml(row.label)}
           </td>
-          <td style="padding:10px 14px;${borderBottom}font-family:${valueFont};font-size:13px;font-weight:${valueWeight};color:${valueColor};text-align:right;vertical-align:top;word-break:break-word;overflow-wrap:anywhere;">
+          <td style="padding:12px 0;border-bottom:1px solid ${C.border};font-family:${valueFont};font-size:13.5px;font-weight:${valueWeight};color:${valueColor};text-align:right;vertical-align:top;word-break:break-word;overflow-wrap:anywhere;">
             ${escapeHtml(row.value)}
           </td>
         </tr>
@@ -323,7 +346,7 @@ export function EmailDetailsTable(
     })
     .join('')
 
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px 0;border:1px solid ${C.border};border-radius:${R.inner};border-collapse:separate;overflow:hidden;background-color:${C.cardBg};">
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:18px 0 24px 0;border-collapse:collapse;">
     ${rowsHtml}
   </table>`
 }
@@ -336,25 +359,23 @@ export function EmailProductTable(options: {
   const headerCells = options.columns
     .map(
       (col) =>
-        `<th align="${col.align || 'left'}" style="padding:10px 12px;background-color:${C.subtleSurface};border-bottom:1px solid ${C.border};font-family:${F.sans};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:${C.textSecondary};text-align:${col.align || 'left'};">${escapeHtml(col.label)}</th>`
+        `<th align="${col.align || 'left'}" style="padding:10px 0;border-bottom:1px solid ${C.charcoal};font-family:${F.sans};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:${C.textMain};text-align:${col.align || 'left'};">${escapeHtml(col.label)}</th>`
     )
     .join('')
 
   const bodyRows =
     options.rows.length > 0
       ? options.rows
-          .map((cells, rowIdx) => {
-            const borderBottom =
-              rowIdx < options.rows.length - 1 ? `border-bottom:1px solid ${C.border};` : ''
+          .map((cells) => {
             const tds = cells
               .map((cell) => {
                 const font = cell.mono ? F.mono : F.sans
                 const weight = cell.bold ? '600' : '400'
-                return `<td align="${cell.align || 'left'}" style="padding:10px 12px;${borderBottom}font-family:${font};font-size:13px;font-weight:${weight};line-height:1.45;color:${C.textMain};text-align:${cell.align || 'left'};vertical-align:top;word-break:break-word;overflow-wrap:anywhere;">
+                return `<td align="${cell.align || 'left'}" style="padding:13px 0;border-bottom:1px solid ${C.border};font-family:${font};font-size:14px;font-weight:${weight};line-height:1.5;color:${C.textMain};text-align:${cell.align || 'left'};vertical-align:top;word-break:break-word;overflow-wrap:anywhere;">
                   ${escapeHtml(cell.text)}
                   ${
                     cell.subtext
-                      ? `<span style="display:block;font-family:${F.sans};font-size:11.5px;font-weight:400;color:${C.textSecondary};margin-top:2px;">${escapeHtml(cell.subtext)}</span>`
+                      ? `<span style="display:block;font-family:${F.sans};font-size:12.5px;font-weight:400;color:${C.textSecondary};margin-top:3px;">${escapeHtml(cell.subtext)}</span>`
                       : ''
                   }
                 </td>`
@@ -363,9 +384,9 @@ export function EmailProductTable(options: {
             return `<tr>${tds}</tr>`
           })
           .join('')
-      : `<tr><td colspan="${options.columns.length}" style="padding:14px 12px;font-family:${F.sans};font-size:13px;color:${C.textSecondary};">${escapeHtml(options.emptyText || 'No items listed')}</td></tr>`
+      : `<tr><td colspan="${options.columns.length}" style="padding:14px 0;border-bottom:1px solid ${C.border};font-family:${F.sans};font-size:14px;color:${C.textSecondary};">${escapeHtml(options.emptyText || 'No items listed')}</td></tr>`
 
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px 0;border:1px solid ${C.border};border-radius:${R.inner};border-collapse:separate;overflow:hidden;">
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0 24px 0;border-collapse:collapse;">
     <thead><tr>${headerCells}</tr></thead>
     <tbody>${bodyRows}</tbody>
   </table>`
@@ -382,15 +403,15 @@ export function EmailSummaryCard(options: {
 
   const rowsHtml = validRows
     .map((row, idx) => {
-      const topRule = row.emphasize && idx > 0 ? `border-top:1px solid ${C.borderStrong};padding-top:10px;` : ''
-      const fontSize = row.emphasize ? '15px' : '13px'
+      const topRule = row.emphasize && idx > 0 ? `border-top:1px solid ${C.charcoal};padding-top:14px;` : ''
+      const fontSize = row.emphasize ? '16px' : '14px'
       const valueColor = row.emphasize ? C.primaryOrange : C.textMain
       return `
         <tr>
-          <td style="padding:5px 0;${topRule}font-family:${F.sans};font-size:${fontSize};font-weight:${row.emphasize ? '700' : '500'};color:${row.emphasize ? C.textMain : C.textSecondary};">
+          <td style="padding:7px 0;${topRule}font-family:${F.sans};font-size:${fontSize};font-weight:${row.emphasize ? '700' : '400'};color:${row.emphasize ? C.textMain : C.textSecondary};">
             ${escapeHtml(row.label)}
           </td>
-          <td align="right" style="padding:5px 0;${topRule}font-family:${F.mono};font-size:${fontSize};font-weight:700;color:${valueColor};">
+          <td align="right" style="padding:7px 0;${topRule}font-family:${F.mono};font-size:${fontSize};font-weight:700;color:${valueColor};">
             ${escapeHtml(row.value)}
           </td>
         </tr>
@@ -398,35 +419,46 @@ export function EmailSummaryCard(options: {
     })
     .join('')
 
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px 0;">
-    <tr>
-      <td style="background-color:${C.subtleSurface};border:1px solid ${C.border};border-radius:${R.inner};padding:14px 16px;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-          ${rowsHtml}
-        </table>
-      </td>
-    </tr>
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0 24px 0;border-collapse:collapse;">
+    ${rowsHtml}
   </table>`
 }
 
 export function EmailAttachmentCard(options: {
   filename: string
   description?: string
+  formatLabel?: string
 }): string {
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px 0;">
+  const format = options.formatLabel || 'PDF'
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0;">
     <tr>
-      <td style="background-color:${C.primaryOrangeTint};border:1px solid ${C.primaryOrangeBorder};border-radius:${R.inner};padding:12px 16px;">
-        <p style="margin:0;font-family:${F.sans};font-size:11px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${C.primaryOrangeDark};">
-          Attached PDF Document
-        </p>
-        <p style="margin:4px 0 0 0;font-family:${F.mono};font-size:13.5px;font-weight:700;color:${C.textMain};word-break:break-word;overflow-wrap:anywhere;">
-          ${escapeHtml(options.filename)}
-        </p>
-        ${
-          options.description
-            ? `<p style="margin:4px 0 0 0;font-family:${F.sans};font-size:12px;color:${C.textSecondary};">${escapeHtml(options.description)}</p>`
-            : ''
-        }
+      <td style="border-top:1px solid ${C.border};border-bottom:1px solid ${C.border};padding:18px 0;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+          <tr>
+            <td width="46" style="vertical-align:middle;padding-right:14px;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td align="center" bgcolor="${C.charcoal}" style="width:40px;height:40px;background-color:${C.charcoal};border-radius:4px;font-family:${F.mono};font-size:11px;font-weight:700;letter-spacing:0.6px;color:#FFFFFF;text-align:center;vertical-align:middle;">
+                    ${escapeHtml(format)}
+                  </td>
+                </tr>
+              </table>
+            </td>
+            <td style="vertical-align:middle;">
+              <p style="margin:0;font-family:${F.sans};font-size:11px;font-weight:700;letter-spacing:0.9px;text-transform:uppercase;color:${C.primaryOrange};">
+                Attached ${escapeHtml(format)} Document &bull; ${escapeHtml(format)} Format
+              </p>
+              <p style="margin:4px 0 0 0;font-family:${F.mono};font-size:14px;font-weight:700;color:${C.textMain};word-break:break-word;overflow-wrap:anywhere;">
+                ${escapeHtml(options.filename)}
+              </p>
+              ${
+                options.description
+                  ? `<p style="margin:4px 0 0 0;font-family:${F.sans};font-size:13px;color:${C.textSecondary};">${escapeHtml(options.description)}</p>`
+                  : ''
+              }
+            </td>
+          </tr>
+        </table>
       </td>
     </tr>
   </table>`
@@ -438,19 +470,19 @@ export function EmailOTPCard(options: {
   label?: string
 }): string {
   const minutes = Math.max(1, Math.round(options.expiresInMinutes))
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px 0;">
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:28px 0;">
     <tr>
-      <td align="center" style="background-color:${C.subtleSurface};border:1px solid ${C.borderStrong};border-radius:${R.card};padding:22px 16px;">
+      <td align="left" style="border-top:1px solid ${C.border};border-bottom:1px solid ${C.border};padding:26px 0;">
         ${
           options.label
-            ? `<p style="margin:0 0 8px 0;font-family:${F.sans};font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:${C.textSecondary};">${escapeHtml(options.label)}</p>`
+            ? `<p style="margin:0 0 10px 0;font-family:${F.sans};font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${C.textMuted};">${escapeHtml(options.label)}</p>`
             : ''
         }
-        <div style="font-family:${F.mono};font-size:32px;line-height:1.1;font-weight:700;letter-spacing:8px;color:${C.textMain};padding-left:8px;">
+        <div style="font-family:${F.mono};font-size:38px;line-height:1.1;font-weight:700;letter-spacing:10px;color:${C.primaryOrange};">
           ${escapeHtml(options.code)}
         </div>
-        <p style="margin:10px 0 0 0;font-family:${F.sans};font-size:12px;color:${C.textSecondary};">
-          Expires in <strong>${minutes} minute${minutes === 1 ? '' : 's'}</strong> &bull; Single-use only
+        <p style="margin:12px 0 0 0;font-family:${F.sans};font-size:13px;color:${C.textSecondary};">
+          Expires in <strong style="color:${C.textMain};">${minutes} minute${minutes === 1 ? '' : 's'}</strong> &middot; Single-use only
         </p>
       </td>
     </tr>
@@ -458,11 +490,11 @@ export function EmailOTPCard(options: {
 }
 
 export function EmailSecurityNotice(message: string): string {
-  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 16px 0;">
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:20px 0 24px 0;">
     <tr>
-      <td style="background-color:${C.errorBg};border-left:3px solid #DC2626;border-radius:6px;padding:12px 14px;">
-        <p style="margin:0;font-family:${F.sans};font-size:12.5px;line-height:1.55;color:${C.errorText};">
-          <strong>Security notice:</strong> ${escapeHtml(message)}
+      <td style="border-left:2px solid ${C.primaryOrange};padding:2px 0 2px 14px;">
+        <p style="margin:0;font-family:${F.sans};font-size:13.5px;line-height:1.65;color:${C.textSecondary};">
+          <strong style="color:${C.textMain};">Security notice:</strong> ${escapeHtml(message)}
         </p>
       </td>
     </tr>
