@@ -24,6 +24,7 @@ interface PriceActionCardProps {
     className?: string
     isMobile?: boolean
     actionDisabled?: boolean
+    isOutOfStock?: boolean
     productId?: string
     productName?: string
     variantLabel?: string | null
@@ -39,6 +40,7 @@ export function PriceActionCard({
     className = '',
     isMobile = false,
     actionDisabled = false,
+    isOutOfStock = false,
     productId,
     productName,
     variantLabel,
@@ -179,15 +181,15 @@ export function PriceActionCard({
                         <button
                             type="button"
                             onClick={() => onRequestQuote?.(quantity)}
-                            disabled={actionDisabled}
+                            disabled={actionDisabled || isOutOfStock}
                             className={`flex-1 h-10 px-4 text-xs sm:text-sm font-semibold rounded-lg flex items-center justify-center gap-1.5 whitespace-nowrap transition-all shadow-xs active:scale-[0.99] ${
-                                actionDisabled
+                                actionDisabled || isOutOfStock
                                     ? 'bg-zinc-100 text-zinc-400 border border-zinc-200 cursor-not-allowed'
                                     : 'bg-gradient-to-b from-orange-600 to-orange-700 hover:from-orange-700 hover:to-orange-800 text-white shadow-orange-600/15'
                             }`}
                         >
                             <FileText className="w-4 h-4 shrink-0" />
-                            <span>Request a Quote</span>
+                            <span>{isOutOfStock ? 'Out of Stock' : 'Request a Quote'}</span>
                         </button>
                     )}
 

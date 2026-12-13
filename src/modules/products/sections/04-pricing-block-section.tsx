@@ -12,6 +12,7 @@ interface PricingBlockSectionProps {
   className?: string
   isMobile?: boolean
   actionDisabled?: boolean
+  isOutOfStock?: boolean
   productId?: string
   productName?: string
   variantLabel?: string | null
@@ -27,6 +28,7 @@ export default function PricingBlockSection({
   className = '',
   isMobile = false,
   actionDisabled = false,
+  isOutOfStock = false,
   productId,
   productName,
   variantLabel,
@@ -51,6 +53,7 @@ export default function PricingBlockSection({
       className={className}
       isMobile={isMobile}
       actionDisabled={actionDisabled}
+      isOutOfStock={isOutOfStock}
       productId={productId}
       productName={productName}
       variantLabel={variantLabel}

@@ -98,6 +98,14 @@ export default function ProductDetailPage({
     ? (Number(selectedVariant.compare_at_price) || null)
     : ((product as any).compare_at_price || (product.metadata?.compare_at_price as number) || null)
 
+  // Only enforce out-of-stock when inventory tracking is enabled and backorders are not allowed
+  const isInventoryTracked = (product as any).track_inventory === true
+  const allowBackorders = (product as any).allow_backorders === true
+  const effectiveStock = selectedVariant
+    ? Number((selectedVariant as any).inventory_quantity ?? (selectedVariant as any).stock_quantity ?? 0)
+    : Number((product as any).stock_quantity ?? 0)
+  const isOutOfStock = isInventoryTracked && !allowBackorders && effectiveStock <= 0
+
   // Check favorite status on mount
   useEffect(() => {
     if (user && product.id) {
@@ -413,7 +421,8 @@ export default function ProductDetailPage({
                   originalPrice={originalPrice}
                   onAddToCart={handleAddToCart}
                   onRequestQuote={handleRequestQuote}
-                  actionDisabled={!allVariantsSelected}
+                  actionDisabled={!allVariantsSelected || isOutOfStock}
+                  isOutOfStock={isOutOfStock}
                   productId={product.id}
                   productName={product.title}
                   variantLabel={getSelectedVariantTitle() || null}
