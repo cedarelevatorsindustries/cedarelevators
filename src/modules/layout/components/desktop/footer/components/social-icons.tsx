@@ -83,7 +83,7 @@ export function SocialIcons({ socialMedia: initialSocial, whatsappNumber: initia
           href={facebook}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-gray-600 hover:text-blue-600 cursor-pointer transition-colors"
+          className="text-gray-600 hover:text-[#E85A24] cursor-pointer transition-colors"
           aria-label="Facebook"
         >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" className="w-6 h-6 fill-current">
@@ -96,7 +96,7 @@ export function SocialIcons({ socialMedia: initialSocial, whatsappNumber: initia
           href={linkedin}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-gray-600 hover:text-blue-700 cursor-pointer transition-colors"
+          className="text-gray-600 hover:text-[#E85A24] cursor-pointer transition-colors"
           aria-label="LinkedIn"
         >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" className="w-6 h-6 fill-current">

@@ -5,6 +5,7 @@ import Link from "next/link"
 import Image from "next/image"
 import { MapPin, Phone, Mail, ChevronUp } from "lucide-react"
 import { getStoreSettings } from "@/lib/services/settings"
+import { CEDAR_CONTACT } from "@/lib/config/contact"
 import { SocialIcons } from "./components/social-icons"
 import { TrustBadges } from "./components/trust-badges"
 
@@ -13,8 +14,8 @@ interface FooterProps {
 }
 
 export default function Footer({ isAuthenticated = false }: FooterProps) {
-  const [contactPhone, setContactPhone] = useState<string>("+91 7871731844")
-  const [contactEmail, setContactEmail] = useState<string>("support@cedarelevators.in")
+  const [contactPhone, setContactPhone] = useState<string>(CEDAR_CONTACT.phoneDisplay)
+  const [contactEmail, setContactEmail] = useState<string>(CEDAR_CONTACT.email)
   const [socialMedia, setSocialMedia] = useState<Record<string, string> | null>(null)
   const [whatsappNumber, setWhatsappNumber] = useState<string | null>(null)
   const [address, setAddress] = useState({
@@ -88,25 +89,25 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
             {/* Mobile Contact Info right below description */}
             <div className="mt-5 pt-4 border-t border-gray-100 space-y-2.5 md:hidden">
               <div className="flex items-start gap-2.5 text-xs text-gray-600">
-                <MapPin size={15} className="text-blue-600 mt-0.5 flex-shrink-0" />
+                <MapPin size={15} className="text-[#E85A24] mt-0.5 flex-shrink-0" />
                 <div className="leading-snug">
                   <span>{address.line1}, {address.line2}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2.5 text-xs text-gray-600">
-                <Phone size={15} className="text-blue-600 flex-shrink-0" />
+                <Phone size={15} className="text-[#E85A24] flex-shrink-0" />
                 <a
                   href={`tel:${contactPhone.replace(/\s+/g, "")}`}
-                  className="hover:text-blue-600 transition-colors font-medium"
+                  className="hover:text-[#E85A24] transition-colors font-medium"
                 >
                   {contactPhone}
                 </a>
               </div>
               <div className="flex items-center gap-2.5 text-xs text-gray-600">
-                <Mail size={15} className="text-blue-600 flex-shrink-0" />
+                <Mail size={15} className="text-[#E85A24] flex-shrink-0" />
                 <a
                   href={`mailto:${contactEmail}`}
-                  className="hover:text-blue-600 transition-colors"
+                  className="hover:text-[#E85A24] transition-colors"
                 >
                   {contactEmail}
                 </a>
@@ -125,17 +126,17 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
               </h4>
               <ul className="space-y-2.5 text-xs text-gray-600">
                 <li>
-                  <Link href="/categories" className="hover:text-blue-600 transition-colors">
+                  <Link href="/categories" className="hover:text-[#E85A24] transition-colors">
                     Categories
                   </Link>
                 </li>
                 <li>
-                  <Link href="/#services-section" className="hover:text-blue-600 transition-colors">
+                  <Link href="/#services-section" className="hover:text-[#E85A24] transition-colors">
                     Services
                   </Link>
                 </li>
                 <li>
-                  <Link href="/quotes/track" className="hover:text-blue-600 transition-colors">
+                  <Link href="/quotes/track" className="hover:text-[#E85A24] transition-colors">
                     Track Quote
                   </Link>
                 </li>
@@ -148,17 +149,17 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
               </h4>
               <ul className="space-y-2.5 text-xs text-gray-600">
                 <li>
-                  <Link href="/#about-section" className="hover:text-blue-600 transition-colors">
+                  <Link href="/#about-section" className="hover:text-[#E85A24] transition-colors">
                     About Cedar
                   </Link>
                 </li>
                 <li>
-                  <Link href="/why-choose" className="hover:text-blue-600 transition-colors">
+                  <Link href="/#why-choose" className="hover:text-[#E85A24] transition-colors">
                     Why Choose
                   </Link>
                 </li>
                 <li>
-                  <Link href="/privacy" className="hover:text-blue-600 transition-colors">
+                  <Link href="/privacy" className="hover:text-[#E85A24] transition-colors">
                     Policies
                   </Link>
                 </li>
@@ -173,27 +174,27 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
             </h4>
             <ul className="space-y-3 text-sm text-gray-600">
               <li>
-                <Link href="/products" className="hover:text-blue-600 transition-colors">
+                <Link href="/products" className="hover:text-[#E85A24] transition-colors">
                   All Products
                 </Link>
               </li>
               <li>
-                <Link href="/categories" className="hover:text-blue-600 transition-colors">
+                <Link href="/categories" className="hover:text-[#E85A24] transition-colors">
                   Browse Categories
                 </Link>
               </li>
               <li>
-                <Link href="/#applications" className="hover:text-blue-600 transition-colors">
+                <Link href="/#applications" className="hover:text-[#E85A24] transition-colors">
                   Shop by Application
                 </Link>
               </li>
               <li>
-                <Link href="/#elevator-types" className="hover:text-blue-600 transition-colors">
+                <Link href="/#elevator-types" className="hover:text-[#E85A24] transition-colors">
                   Shop by Elevator Type
                 </Link>
               </li>
               <li>
-                <Link href="/#featured-products" className="hover:text-blue-600 transition-colors">
+                <Link href="/#featured-products" className="hover:text-[#E85A24] transition-colors">
                   Featured Products
                 </Link>
               </li>
@@ -207,12 +208,12 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
             </h4>
             <ul className="space-y-3 text-sm text-gray-600">
               <li>
-                <Link href="/#about-section" className="hover:text-blue-600 transition-colors">
+                <Link href="/#about-section" className="hover:text-[#E85A24] transition-colors">
                   About Cedar
                 </Link>
               </li>
               <li>
-                <Link href="/why-choose" className="hover:text-blue-600 transition-colors">
+                <Link href="/#why-choose" className="hover:text-[#E85A24] transition-colors">
                   Why Choose Cedar
                 </Link>
               </li>
@@ -222,17 +223,17 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
                 </Link>
               </li>
               <li>
-                <Link href="/contact" className="hover:text-blue-600 transition-colors">
+                <Link href="/contact" className="hover:text-[#E85A24] transition-colors">
                   Contact Us
                 </Link>
               </li>
               <li>
-                <Link href="/privacy" className="hover:text-blue-600 transition-colors">
+                <Link href="/privacy" className="hover:text-[#E85A24] transition-colors">
                   Privacy Policy
                 </Link>
               </li>
               <li>
-                <Link href="/terms" className="hover:text-blue-600 transition-colors">
+                <Link href="/terms" className="hover:text-[#E85A24] transition-colors">
                   Terms & Conditions
                 </Link>
               </li>
@@ -247,7 +248,7 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
 
             <div className="space-y-3 mb-8">
               <div className="flex items-start gap-3 text-sm text-gray-600">
-                <MapPin size={18} className="text-blue-600 mt-0.5 flex-shrink-0" />
+                <MapPin size={18} className="text-[#E85A24] mt-0.5 flex-shrink-0" />
                 <div className="leading-snug">
                   <div>{address.line1}</div>
                   <div>{address.line2}</div>
@@ -255,20 +256,20 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
               </div>
 
               <div className="flex items-center gap-3 text-sm text-gray-600">
-                <Phone size={18} className="text-blue-600 flex-shrink-0" />
+                <Phone size={18} className="text-[#E85A24] flex-shrink-0" />
                 <a
                   href={`tel:${contactPhone.replace(/\s+/g, "")}`}
-                  className="hover:text-blue-600 transition-colors font-medium"
+                  className="hover:text-[#E85A24] transition-colors font-medium"
                 >
                   {contactPhone}
                 </a>
               </div>
 
               <div className="flex items-center gap-3 text-sm text-gray-600">
-                <Mail size={18} className="text-blue-600 flex-shrink-0" />
+                <Mail size={18} className="text-[#E85A24] flex-shrink-0" />
                 <a
                   href={`mailto:${contactEmail}`}
-                  className="hover:text-blue-600 transition-colors"
+                  className="hover:text-[#E85A24] transition-colors"
                 >
                   {contactEmail}
                 </a>

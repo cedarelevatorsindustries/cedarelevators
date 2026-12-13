@@ -84,12 +84,12 @@ export function FaqAccordion() {
                 <button
                   type="button"
                   onClick={() => handleClick(index)}
-                  className="p-3.5 sm:p-4 px-3 w-full cursor-pointer text-xs sm:text-sm md:text-base items-center transition-all font-semibold text-zinc-900 flex gap-3 text-left hover:text-blue-600 min-h-[48px]"
+                  className="p-3.5 sm:p-4 px-3 w-full cursor-pointer text-xs sm:text-sm md:text-base items-center transition-all font-semibold text-zinc-900 flex gap-3 text-left hover:text-[#E85A24] min-h-[48px]"
                   aria-expanded={isOpen}
                 >
                   <Plus
                     className={`${
-                      isOpen ? 'rotate-45 text-orange-600' : 'rotate-0 text-blue-600'
+                      isOpen ? 'rotate-45 text-[#E85A24]' : 'rotate-0 text-zinc-500'
                     } transition-transform duration-200 ease-in-out w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0`}
                   />
                   <span>{faq.question}</span>

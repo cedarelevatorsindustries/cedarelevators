@@ -61,7 +61,7 @@ export function FooterBottom() {
             {/* Back to Top Button */}
             <button
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="flex items-center justify-center w-10 h-10 bg-blue-600 text-white rounded-full hover:bg-blue-700 transition-colors shadow-md hover:shadow-lg"
+              className="flex items-center justify-center w-10 h-10 bg-gradient-to-tr from-[#C2410C] via-[#E85A24] to-[#FB923C] text-white rounded-full hover:opacity-90 transition-colors shadow-md hover:shadow-lg"
               aria-label="Back to top"
             >
               <ChevronUp size={20} />

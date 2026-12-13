@@ -1,10 +1,14 @@
 import { Metadata } from "next"
 import { ShieldCheck, FileText, AlertTriangle } from "lucide-react"
 import { getWarrantyDataAction } from "@/lib/actions/warranty-cms"
+import { getCanonicalUrl } from "@/lib/config/urls"
 
 export const metadata: Metadata = {
     title: "Warranty Information | Cedar Elevators",
     description: "Learn about our warranty coverage, claim process, and service types.",
+    alternates: {
+        canonical: getCanonicalUrl("/warranty"),
+    },
 }
 
 export default async function WarrantyPage() {
@@ -40,24 +44,24 @@ export default async function WarrantyPage() {
             <div className="container mx-auto px-4 max-w-4xl mt-12 space-y-16">
                 {/* Warranty Period Card - Dynamic from CMS */}
                 <section>
-                    <div className="bg-gradient-to-br from-blue-50 to-blue-100 border-2 border-blue-200 rounded-2xl p-8 md:p-12 text-center shadow-sm">
-                        <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-full mb-6">
+                    <div className="bg-gradient-to-br from-[#F7F6F3] to-orange-50/70 border border-orange-200/80 rounded-2xl p-8 md:p-12 text-center shadow-sm">
+                        <div className="inline-flex items-center justify-center w-16 h-16 bg-[#E85A24] rounded-full mb-6">
                             <ShieldCheck className="w-8 h-8 text-white" />
                         </div>
-                        <h2 className="text-5xl md:text-6xl font-bold text-blue-600 mb-3">
+                        <h2 className="text-5xl md:text-6xl font-light text-[#E85A24] mb-3">
                             {period.months} Months
                         </h2>
-                        <p className="text-lg text-gray-600 font-medium mb-6 uppercase tracking-wide">
+                        <p className="text-lg text-gray-600 font-normal mb-6 uppercase tracking-wide">
                             WARRANTY PERIOD
                         </p>
                         <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8 text-sm text-gray-700">
                             <div className="flex items-center gap-2">
-                                <div className="w-2 h-2 bg-blue-600 rounded-full" />
-                                <span className="font-medium">Type: {period.warranty_type}</span>
+                                <div className="w-2 h-2 bg-[#E85A24] rounded-full" />
+                                <span className="font-normal">Type: {period.warranty_type}</span>
                             </div>
                             <div className="flex items-center gap-2">
-                                <div className="w-2 h-2 bg-blue-600 rounded-full" />
-                                <span className="font-medium">Applies to: {period.applies_to}</span>
+                                <div className="w-2 h-2 bg-[#E85A24] rounded-full" />
+                                <span className="font-normal">Applies to: {period.applies_to}</span>
                             </div>
                         </div>
                     </div>
@@ -108,8 +112,8 @@ export default async function WarrantyPage() {
                             </div>
                         ))}
                     </div>
-                    <div className="mt-6 bg-blue-50 border border-blue-100 rounded-lg p-4 flex gap-3 text-sm text-blue-800">
-                        <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+                    <div className="mt-6 bg-orange-50/70 border border-orange-200/80 rounded-lg p-4 flex gap-3 text-sm text-zinc-800">
+                        <AlertTriangle className="w-5 h-5 flex-shrink-0 text-[#E85A24]" />
                         <span>Valid Invoice and Serial Number required for all claims.</span>
                     </div>
                 </section>

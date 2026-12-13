@@ -5,10 +5,11 @@ import Image from "next/image"
 import { MapPin, Phone, Mail } from "lucide-react"
 import LocalizedClientLink from "@components/ui/localized-client-link"
 import { getStoreSettings } from "@/lib/services/settings"
+import { CEDAR_CONTACT } from "@/lib/config/contact"
 
 export function CompanyColumn() {
-  const [contactPhone, setContactPhone] = useState<string>("+91 7871731844") // Fallback
-  const [contactEmail, setContactEmail] = useState<string>("contact@cedarelevators.in") // Fallback
+  const [contactPhone, setContactPhone] = useState<string>(CEDAR_CONTACT.phoneDisplay) // Fallback
+  const [contactEmail, setContactEmail] = useState<string>(CEDAR_CONTACT.email) // Fallback
   const [address, setAddress] = useState({
     line1: "20, Ground Floor, Vinayagar Koil Street, Kalaivanar Nagar, Padi,",
     line2: "Chennai - 600050, Tamil Nadu, India"
@@ -64,21 +65,21 @@ export function CompanyColumn() {
 
       <div className="space-y-3 mb-6">
         <div className="flex items-start gap-3 text-sm text-gray-600">
-          <MapPin size={16} className="text-blue-600 mt-0.5 flex-shrink-0" />
+          <MapPin size={16} className="text-[#E85A24] mt-0.5 flex-shrink-0" />
           <div>
             <div>{address.line1}</div>
             <div>{address.line2}</div>
           </div>
         </div>
         <div className="flex items-center gap-3 text-sm text-gray-600">
-          <Phone size={16} className="text-blue-600" />
-          <a href={`tel:${contactPhone.replace(/\D/g, '')}`} className="hover:text-blue-600 transition-colors">
+          <Phone size={16} className="text-[#E85A24]" />
+          <a href={`tel:${contactPhone.replace(/\D/g, '')}`} className="hover:text-[#E85A24] transition-colors">
             {contactPhone}
           </a>
         </div>
         <div className="flex items-center gap-3 text-sm text-gray-600">
-          <Mail size={16} className="text-blue-600" />
-          <a href={`mailto:${contactEmail}`} className="hover:text-blue-600 transition-colors">
+          <Mail size={16} className="text-[#E85A24]" />
+          <a href={`mailto:${contactEmail}`} className="hover:text-[#E85A24] transition-colors">
             {contactEmail}
           </a>
         </div>

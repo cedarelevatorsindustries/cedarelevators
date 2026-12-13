@@ -5,9 +5,9 @@ const VALUE_PROPOSITIONS = [
     icon: ShieldCheck,
     title: "Engineering-Grade Quality",
     description: "Verified product specifications and quality-focused component selection.",
-    iconColor: "text-blue-600",
-    bgColor: "bg-blue-50",
-    borderColor: "border-blue-100"
+    iconColor: "text-zinc-800",
+    bgColor: "bg-[#F7F6F3]",
+    borderColor: "border-zinc-200"
   },
   {
     icon: Layers,
@@ -21,9 +21,9 @@ const VALUE_PROPOSITIONS = [
     icon: FileText,
     title: "Quotation Assistance",
     description: "Support for product identification and project-based enquiries.",
-    iconColor: "text-blue-600",
-    bgColor: "bg-blue-50",
-    borderColor: "border-blue-100"
+    iconColor: "text-zinc-800",
+    bgColor: "bg-[#F7F6F3]",
+    borderColor: "border-zinc-200"
   },
   {
     icon: Truck,

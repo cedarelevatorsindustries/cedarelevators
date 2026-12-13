@@ -1,4 +1,5 @@
 import { Metadata } from "next"
+import Image from "next/image"
 import { Mail, Phone, MapPin, Clock, ArrowUpRight } from "lucide-react"
 import { ContactRouting } from "./contact-routing"
 import { getCanonicalUrl } from "@/lib/config/urls"
@@ -19,11 +20,14 @@ export default function ContactPage() {
     return (
         <div className="relative min-h-screen w-full overflow-hidden bg-slate-950 pb-20 pt-24 md:pt-32">
             {/* Full-Page Background Image (scoped to Contact page) */}
-            <img
+            <Image
                 src="/images/contact/contact-hero-bg.png"
                 alt=""
                 aria-hidden="true"
-                className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+                fill
+                priority
+                sizes="100vw"
+                className="object-cover object-center pointer-events-none"
             />
             <div
                 aria-hidden="true"

@@ -72,7 +72,7 @@ export function ProductCategoriesSection({ categories = [] }: ProductCategoriesS
           </div>
           <Link
             href="/categories"
-            className="type-nav inline-flex items-center gap-1 text-orange-700 hover:text-blue-700 transition-colors"
+            className="type-nav inline-flex items-center gap-1 text-[#E85A24] hover:text-[#C2410C] transition-colors"
           >
             <span>All Categories</span>
             <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -108,8 +108,8 @@ export function ProductCategoriesSection({ categories = [] }: ProductCategoriesS
                       decoding="async"
                     />
                   ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-blue-50 to-blue-100/70 flex items-center justify-center">
-                      <span className="text-2xl sm:text-4xl md:text-5xl font-light text-blue-600 uppercase select-none">
+                    <div className="w-full h-full bg-gradient-to-br from-[#F7F6F3] to-orange-50/80 flex items-center justify-center">
+                      <span className="text-2xl sm:text-4xl md:text-5xl font-light text-[#E85A24] uppercase select-none">
                         {firstLetter}
                       </span>
                     </div>

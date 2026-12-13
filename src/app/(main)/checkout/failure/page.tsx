@@ -10,6 +10,7 @@ import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { XCircle, RefreshCcw, MessageCircle, ShoppingCart } from 'lucide-react'
 import Link from 'next/link'
+import { CEDAR_CONTACT } from '@/lib/config/contact'
 
 export default function CheckoutFailurePage() {
   const router = useRouter()
@@ -84,7 +85,7 @@ export default function CheckoutFailurePage() {
               </Button>
             </Link>
 
-            <Link href="/request-quote?source=checkout-failure" className="block">
+            <Link href="/quotes/new?source=checkout-failure" className="block">
               <Button variant="outline" className="w-full justify-start" size="lg">
                 <MessageCircle className="w-5 h-5 mr-3" />
                 <div className="text-left flex-1">
@@ -97,24 +98,24 @@ export default function CheckoutFailurePage() {
         </Card>
 
         {/* Help Section */}
-        <Card className="p-6 bg-blue-50 border-blue-200">
-          <h3 className="font-bold text-blue-900 mb-2">Need Assistance?</h3>
-          <p className="text-sm text-blue-700 mb-4">
+        <Card className="p-6 bg-orange-50/70 border-orange-200">
+          <h3 className="font-semibold text-zinc-900 mb-2">Need Assistance?</h3>
+          <p className="text-sm text-zinc-700 mb-4">
             If you're facing repeated payment failures or have questions, our support team is ready to help.
           </p>
           <div className="flex gap-3">
             <Link href="/contact" className="flex-1">
-              <Button variant="outline" className="w-full border-blue-300 text-blue-700 hover:bg-blue-100">
+              <Button variant="outline" className="w-full border-orange-300 text-[#C2410C] hover:bg-orange-100">
                 Contact Support
               </Button>
             </Link>
             <a
-              href="https://wa.me/917871731844?text=Hi, I need help with a failed payment"
+              href={`${CEDAR_CONTACT.whatsappHref}?text=Hi, I need help with a failed payment`}
               target="_blank"
               rel="noopener noreferrer"
               className="flex-1"
             >
-              <Button className="w-full bg-green-600 hover:bg-green-700">
+              <Button className="w-full bg-[#25D366] hover:bg-[#1ebe5a] text-white">
                 WhatsApp Us
               </Button>
             </a>

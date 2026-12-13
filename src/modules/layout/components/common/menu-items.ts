@@ -37,7 +37,7 @@ export const loggedInMoreMenuItems: MenuItem[] = [
 
 export const companyInfoItems: MenuItem[] = [
   { icon: Info, label: "About Cedar", href: "/about" },
-  { icon: ShieldCheck, label: "Why Choose Cedar", href: "/why-choose" },
+  { icon: ShieldCheck, label: "Why Choose Cedar", href: "/#why-choose" },
   { icon: FileText, label: "Warranty Information", href: "/warranty" },
   { icon: Phone, label: "Contact Us", href: "/contact" },
 ]

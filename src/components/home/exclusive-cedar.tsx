@@ -45,13 +45,13 @@ function EditorialContent() {
       {/* Highlights */}
       <div className="pt-2 space-y-3.5">
         <div className="flex items-start gap-3">
-          <CheckCircle2 className="w-4 h-4 text-blue-400 mt-0.5 flex-shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-[#E85A24] mt-0.5 flex-shrink-0" />
           <span className="type-body-sm text-zinc-300">
             A focused selection - Explore components across key elevator requirements.
           </span>
         </div>
         <div className="flex items-start gap-3">
-          <CheckCircle2 className="w-4 h-4 text-blue-400 mt-0.5 flex-shrink-0" />
+          <CheckCircle2 className="w-4 h-4 text-[#E85A24] mt-0.5 flex-shrink-0" />
           <span className="type-body-sm text-zinc-300">
             Product guidance - Get assistance identifying the right part for your application.
           </span>
@@ -69,9 +69,9 @@ function EditorialContent() {
         </Link>
         <Link
           href="/quotes/new"
-          className="type-button inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm rounded-lg border border-blue-500/30 bg-blue-950/40 hover:bg-blue-900/60 text-blue-100 transition-colors min-h-[44px] whitespace-nowrap flex-1 sm:flex-initial"
+          className="type-button inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm rounded-lg border border-white/25 bg-white/5 hover:bg-white/10 text-white transition-colors min-h-[44px] whitespace-nowrap flex-1 sm:flex-initial"
         >
-          <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-300 flex-shrink-0" />
+          <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-zinc-300 flex-shrink-0" />
           <span>Request a Quote</span>
         </Link>
       </div>
