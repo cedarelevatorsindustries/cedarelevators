@@ -1,5 +1,16 @@
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 
+export interface ServiceGalleryRecord {
+  url: string
+  alt?: string
+  caption?: string
+}
+
+export interface ServiceFaqRecord {
+  question: string
+  answer: string
+}
+
 export interface CedarService {
   id: string
   name: string
@@ -8,29 +19,67 @@ export interface CedarService {
   full_description: string
   scope_items: string[]
   image_url: string
+  gallery_images: ServiceGalleryRecord[]
+  faqs: ServiceFaqRecord[]
   display_order: number
   is_active: boolean
   created_at: string
   updated_at: string
 }
 
-function normalizeServiceRow(row: any): CedarService {
+export function normalizeGalleryImages(raw: unknown): ServiceGalleryRecord[] {
+  if (!Array.isArray(raw)) return []
+  const result: ServiceGalleryRecord[] = []
+  for (const item of raw) {
+    if (typeof item === 'string' && item.trim()) {
+      result.push({ url: item.trim() })
+    } else if (item && typeof item === 'object') {
+      const rec = item as Record<string, unknown>
+      const url = typeof rec.url === 'string' ? rec.url.trim() : ''
+      if (!url) continue
+      result.push({
+        url,
+        alt: typeof rec.alt === 'string' && rec.alt.trim() ? rec.alt.trim() : undefined,
+        caption: typeof rec.caption === 'string' && rec.caption.trim() ? rec.caption.trim() : undefined,
+      })
+    }
+  }
+  return result
+}
+
+export function normalizeServiceFaqs(raw: unknown): ServiceFaqRecord[] {
+  if (!Array.isArray(raw)) return []
+  const result: ServiceFaqRecord[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const rec = item as Record<string, unknown>
+    const question = typeof rec.question === 'string' ? rec.question.trim() : ''
+    const answer = typeof rec.answer === 'string' ? rec.answer.trim() : ''
+    if (!question || !answer) continue
+    result.push({ question, answer })
+  }
+  return result
+}
+
+export function normalizeServiceRow(row: Record<string, unknown>): CedarService {
   const scope = Array.isArray(row.scope_items)
-    ? row.scope_items.filter((item: unknown): item is string => typeof item === 'string')
+    ? row.scope_items.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((s) => s.trim())
     : []
 
   return {
-    id: row.id,
-    name: row.name,
-    slug: row.slug,
-    short_description: row.short_description,
-    full_description: row.full_description,
+    id: String(row.id ?? ''),
+    name: String(row.name ?? ''),
+    slug: String(row.slug ?? ''),
+    short_description: String(row.short_description ?? ''),
+    full_description: String(row.full_description ?? ''),
     scope_items: scope,
-    image_url: row.image_url,
+    image_url: typeof row.image_url === 'string' ? row.image_url.trim() : '',
+    gallery_images: normalizeGalleryImages(row.gallery_images),
+    faqs: normalizeServiceFaqs(row.faqs),
     display_order: Number(row.display_order) || 0,
     is_active: Boolean(row.is_active),
-    created_at: row.created_at,
-    updated_at: row.updated_at,
+    created_at: String(row.created_at ?? ''),
+    updated_at: String(row.updated_at ?? ''),
   }
 }
 
@@ -50,7 +99,7 @@ export async function getActiveServices(): Promise<CedarService[]> {
       return []
     }
 
-    return data.map(normalizeServiceRow)
+    return data.map((row) => normalizeServiceRow(row as Record<string, unknown>))
   } catch (err) {
     console.error('[Services] Unexpected error fetching active services:', err)
     return []
@@ -71,7 +120,7 @@ export async function getServiceBySlug(slug: string): Promise<CedarService | nul
       .maybeSingle()
 
     if (error || !data) return null
-    return normalizeServiceRow(data)
+    return normalizeServiceRow(data as Record<string, unknown>)
   } catch {
     return null
   }

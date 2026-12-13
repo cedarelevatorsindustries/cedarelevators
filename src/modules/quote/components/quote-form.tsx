@@ -608,12 +608,16 @@ export function QuoteForm({
             }
           >
             <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border border-gray-200 bg-gray-50/70 p-4">
-              <div className="relative w-full sm:w-28 aspect-[4/3] rounded-lg overflow-hidden bg-gray-100 border border-gray-200 shrink-0">
-                <img
-                  src={getOptimizedImageUrl(resolveServiceImage(initialService), 'card') || undefined}
-                  alt={initialService.name}
-                  className="h-full w-full object-cover"
-                />
+              <div className="relative w-full sm:w-28 aspect-[4/3] rounded-lg overflow-hidden bg-gray-100 border border-gray-200 shrink-0 flex items-center justify-center">
+                {resolveServiceImage(initialService) ? (
+                  <img
+                    src={getOptimizedImageUrl(resolveServiceImage(initialService), 'card') || undefined}
+                    alt={initialService.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <Wrench className="w-6 h-6 text-gray-400" aria-hidden="true" />
+                )}
               </div>
               <div className="flex-1 min-w-0 space-y-1">
                 <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-orange-700">

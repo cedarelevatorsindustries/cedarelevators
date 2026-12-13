@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
 import { getOptimizedImageUrl } from '@/lib/media/image-url'
@@ -14,6 +15,8 @@ interface ServicesCarouselProps {
 }
 
 export function ServicesCarousel({ services }: ServicesCarouselProps) {
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({})
+
   if (!services || services.length === 0) {
     return null
   }
@@ -46,59 +49,77 @@ export function ServicesCarousel({ services }: ServicesCarouselProps) {
         </div>
       </div>
 
-      {/* B. Full-Width Service Row Cards (Left Info -> Center Gradient Fade -> Right Image) */}
+      {/* B. Full-Width Service Row Cards (Image-Present OR Text-Led Fallback) */}
       <div className="w-full px-4 sm:px-6 md:px-8 lg:px-12 py-10 sm:py-14 lg:py-16">
         <ol className="flex flex-col gap-5 sm:gap-6">
           {services.map((service, index) => {
             const editorial = getServiceEditorial(service, index)
             const rawImg = resolveServiceImage(service)
-            const imgSrc = getOptimizedImageUrl(rawImg, 'detail') || rawImg
+            const imgSrc = rawImg ? getOptimizedImageUrl(rawImg, 'detail') || rawImg : null
+            const hasImage = Boolean(imgSrc && !failedImages[service.id])
 
             return (
               <li key={service.id}>
                 <Link
                   href={`/services/${service.slug}`}
-                  className="group relative flex flex-col md:block w-full overflow-hidden rounded-xl border border-zinc-300/80 bg-white shadow-[0_2px_12px_rgba(23,23,23,0.06)] md:min-h-[260px] lg:min-h-[300px] transition-all duration-300 hover:border-zinc-400/70 hover:shadow-[0_8px_24px_rgba(23,23,23,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E85A24]/40"
+                  className={`group relative flex flex-col md:block w-full overflow-hidden rounded-xl border border-zinc-300/80 bg-white shadow-[0_2px_12px_rgba(23,23,23,0.06)] transition-all duration-300 hover:border-zinc-400/70 hover:shadow-[0_8px_24px_rgba(23,23,23,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E85A24]/40 ${
+                    hasImage ? 'md:min-h-[260px] lg:min-h-[300px]' : ''
+                  }`}
                 >
-                  {/* Mobile Image (Top, visible without hover) */}
-                  <div className="relative md:hidden w-full aspect-[16/10] overflow-hidden bg-zinc-200">
-                    <img
-                      src={imgSrc}
-                      alt={editorial.imageAlt}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent"
-                    />
-                  </div>
+                  {hasImage && imgSrc && (
+                    <>
+                      {/* Mobile Image (Top, visible without hover) */}
+                      <div className="relative md:hidden w-full aspect-[16/10] overflow-hidden bg-zinc-200">
+                        <img
+                          src={imgSrc}
+                          alt={editorial.imageAlt}
+                          loading="lazy"
+                          decoding="async"
+                          onError={() =>
+                            setFailedImages((prev) => ({ ...prev, [service.id]: true }))
+                          }
+                          className="w-full h-full object-cover"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent"
+                        />
+                      </div>
 
-                  {/* Desktop Right-Side Image with Seamless Center Gradient Fade */}
+                      {/* Desktop Right-Side Image with Seamless Center Gradient Fade */}
+                      <div
+                        aria-hidden="true"
+                        className="hidden md:block absolute inset-y-0 right-0 w-[62%] lg:w-[60%] overflow-hidden"
+                      >
+                        <img
+                          src={imgSrc}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          onError={() =>
+                            setFailedImages((prev) => ({ ...prev, [service.id]: true }))
+                          }
+                          className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                        />
+                        <div
+                          className="absolute inset-0"
+                          style={{
+                            background:
+                              'linear-gradient(90deg, #FFFFFF 0%, rgba(255,255,255,0.92) 14%, rgba(255,255,255,0.45) 38%, rgba(255,255,255,0) 62%)',
+                          }}
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {/* Content Panel (Full-width text-led when no image) */}
                   <div
-                    aria-hidden="true"
-                    className="hidden md:block absolute inset-y-0 right-0 w-[62%] lg:w-[60%] overflow-hidden"
+                    className={`relative z-10 flex flex-col justify-between p-6 sm:p-8 lg:p-10 gap-8 ${
+                      hasImage
+                        ? 'md:min-h-[260px] lg:min-h-[300px] md:w-[54%] lg:w-[48%]'
+                        : 'md:flex-row md:items-end'
+                    }`}
                   >
-                    <img
-                      src={imgSrc}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                    />
-                    {/* Smooth center gradient fade from card surface into photograph */}
-                    <div
-                      className="absolute inset-0"
-                      style={{
-                        background:
-                          'linear-gradient(90deg, #FFFFFF 0%, rgba(255,255,255,0.92) 14%, rgba(255,255,255,0.45) 38%, rgba(255,255,255,0) 62%)',
-                      }}
-                    />
-                  </div>
-
-                  {/* Left-Side Information */}
-                  <div className="relative z-10 flex flex-col justify-between md:min-h-[260px] lg:min-h-[300px] md:w-[54%] lg:w-[48%] p-6 sm:p-8 lg:p-10 gap-8">
                     <div className="space-y-3">
                       <div className="flex items-center gap-2.5">
                         <span className="text-xs tabular-nums tracking-wider text-[#E85A24]">
@@ -110,12 +131,12 @@ export function ServicesCarousel({ services }: ServicesCarouselProps) {
                         </span>
                       </div>
 
-                      <h3 className="text-2xl sm:text-3xl lg:text-[2.125rem] tracking-[-0.03em] leading-[1.12] text-zinc-900 group-hover:text-[#E85A24] transition-colors duration-200 max-w-md">
+                      <h3 className="text-2xl sm:text-3xl lg:text-[2.125rem] tracking-[-0.03em] leading-[1.12] text-zinc-900 group-hover:text-[#E85A24] transition-colors duration-200 max-w-xl">
                         {service.name}
                       </h3>
                     </div>
 
-                    <div className="space-y-4">
+                    <div className="space-y-4 shrink-0">
                       <p className="type-body-sm text-zinc-600 leading-relaxed max-w-sm">
                         {editorial.listSummary}
                       </p>

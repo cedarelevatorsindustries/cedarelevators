@@ -14,28 +14,44 @@ interface ServiceHeroMediaProps {
 }
 
 /**
- * Full-width, full-screen-style hero background for the Service Detail Page.
- * Renders a simple full-bleed image when only one image is provided,
- * and enables prev/next carousel controls when multiple images exist.
+ * Full-width Service Detail Page hero.
+ * - With 1 image: renders a clean full-bleed editorial image hero.
+ * - With multiple images: enables prev/next carousel controls & slide dots.
+ * - With 0 images (or failed load): switches to an intentional typography-led
+ *   hero with no empty image container or broken icon.
  */
 export function ServiceHeroMedia({ images, children }: ServiceHeroMediaProps) {
   const [activeIndex, setActiveIndex] = useState(0)
-  const hasMultiple = images.length > 1
-  const currentIndex = activeIndex >= images.length ? 0 : activeIndex
+  const [failedSrcs, setFailedSrcs] = useState<Record<string, boolean>>({})
+
+  const validImages = images.filter((img) => img.src && !failedSrcs[img.src])
+  const hasImage = validImages.length > 0
+  const hasMultiple = validImages.length > 1
+  const currentIndex = activeIndex >= validImages.length ? 0 : activeIndex
 
   const handlePrev = () => {
-    setActiveIndex((prev) => (prev - 1 + images.length) % images.length)
+    setActiveIndex((prev) => (prev - 1 + validImages.length) % validImages.length)
   }
 
   const handleNext = () => {
-    setActiveIndex((prev) => (prev + 1) % images.length)
+    setActiveIndex((prev) => (prev + 1) % validImages.length)
+  }
+
+  if (!hasImage) {
+    return (
+      <section className="relative w-full bg-[#141414] border-b border-zinc-800 pt-28 sm:pt-36 pb-14 sm:pb-20">
+        <div className="relative z-10 w-full px-4 sm:px-8 md:px-10 lg:px-12">
+          {children}
+        </div>
+      </section>
+    )
   }
 
   return (
     <section className="relative w-full min-h-[82svh] sm:min-h-[88svh] lg:min-h-[92svh] flex flex-col justify-end overflow-hidden bg-zinc-950">
       {/* Full-width background image or carousel slides */}
       <div className="absolute inset-0 w-full h-full">
-        {images.map((image, idx) => {
+        {validImages.map((image, idx) => {
           const isActive = idx === currentIndex
           return (
             <img
@@ -45,6 +61,9 @@ export function ServiceHeroMedia({ images, children }: ServiceHeroMediaProps) {
               aria-hidden={!isActive}
               loading={idx === 0 ? 'eager' : 'lazy'}
               decoding="async"
+              onError={() =>
+                setFailedSrcs((prev) => ({ ...prev, [image.src]: true }))
+              }
               className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700 ease-in-out ${
                 isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'
               }`}
@@ -63,7 +82,7 @@ export function ServiceHeroMedia({ images, children }: ServiceHeroMediaProps) {
         className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/25 to-transparent"
       />
 
-      {/* Carousel controls — only shown when multiple images are provided */}
+      {/* Carousel controls — only shown when multiple valid images exist */}
       {hasMultiple && (
         <>
           <button
@@ -88,7 +107,7 @@ export function ServiceHeroMedia({ images, children }: ServiceHeroMediaProps) {
             role="tablist"
             aria-label="Service hero slides"
           >
-            {images.map((img, idx) => {
+            {validImages.map((img, idx) => {
               const active = idx === currentIndex
               return (
                 <button
@@ -96,7 +115,7 @@ export function ServiceHeroMedia({ images, children }: ServiceHeroMediaProps) {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  aria-label={`View image ${idx + 1} of ${images.length}`}
+                  aria-label={`View image ${idx + 1} of ${validImages.length}`}
                   onClick={() => setActiveIndex(idx)}
                   className={`h-1.5 rounded-full transition-all cursor-pointer ${
                     active ? 'w-7 bg-[#E85A24]' : 'w-2.5 bg-white/45 hover:bg-white/75'

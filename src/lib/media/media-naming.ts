@@ -72,6 +72,16 @@ export function buildCloudinaryFolderAndPublicId(
       folder = `cedar/collections/${slug}`
       fileBase = `${slug}-cover-${shortId}`
       break
+    case 'service-main':
+      folder = `cedar/services/${slug}/main`
+      fileBase = `${slug}-main-${shortId}`
+      break
+    case 'service-gallery': {
+      const idx = params.index !== undefined ? String(params.index + 1).padStart(2, '0') : '01'
+      folder = `cedar/services/${slug}/gallery`
+      fileBase = `${slug}-gallery-${idx}-${shortId}`
+      break
+    }
     case 'banner-homepage':
       folder = 'cedar/banners/homepage'
       fileBase = `${toKebabSlug(params.entitySlug || params.assetName, 'banner')}-${shortId}`

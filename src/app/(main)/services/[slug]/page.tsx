@@ -1,10 +1,7 @@
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import {
-  ArrowRight,
-  Phone,
-} from 'lucide-react'
+import { ArrowRight, Phone } from 'lucide-react'
 import { getActiveServices, getServiceBySlug } from '@/lib/data/services'
 import {
   VERIFIED_SERVICE_ADVANTAGES,
@@ -13,10 +10,17 @@ import {
 } from '@/lib/data/service-content'
 import { getOptimizedImageUrl } from '@/lib/media/image-url'
 import { getCanonicalUrl } from '@/lib/config/urls'
+import { CEDAR_CONTACT } from '@/lib/config/contact'
 import { ServiceFaqAccordion } from '@/components/services/service-faq-accordion'
 import { ServiceProjectGallery } from '@/components/services/service-project-gallery'
-import { ServiceHeroMedia, type ServiceHeroImage } from '@/components/services/service-hero-media'
-import { OtherServicesExpandable, type ExpandableServiceItem } from '@/components/services/other-services-expandable'
+import {
+  ServiceHeroMedia,
+  type ServiceHeroImage,
+} from '@/components/services/service-hero-media'
+import {
+  OtherServicesExpandable,
+  type ExpandableServiceItem,
+} from '@/components/services/other-services-expandable'
 
 export const revalidate = 3600
 
@@ -24,7 +28,9 @@ interface ServiceDetailPageProps {
   params: Promise<{ slug: string }>
 }
 
-export async function generateMetadata({ params }: ServiceDetailPageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: ServiceDetailPageProps): Promise<Metadata> {
   const { slug } = await params
   const service = await getServiceBySlug(slug)
 
@@ -51,7 +57,9 @@ export async function generateMetadata({ params }: ServiceDetailPageProps): Prom
   }
 }
 
-export default async function ServiceDetailPage({ params }: ServiceDetailPageProps) {
+export default async function ServiceDetailPage({
+  params,
+}: ServiceDetailPageProps) {
   const { slug } = await params
 
   const [service, allServices] = await Promise.all([
@@ -73,18 +81,29 @@ export default async function ServiceDetailPage({ params }: ServiceDetailPagePro
     .filter(({ service: s }) => s.id !== service.id)
 
   const rawImage = resolveServiceImage(service)
-  const mainImage = getOptimizedImageUrl(rawImage, 'detail') || rawImage
+  const mainImage = rawImage ? getOptimizedImageUrl(rawImage, 'detail') || rawImage : null
   const quoteHref = `/quotes/new?type=service&service=${encodeURIComponent(service.slug)}`
 
-  const heroImages: ServiceHeroImage[] = [
-    { src: mainImage, alt: editorial.imageAlt },
-    ...editorial.galleryImages
-      .filter((img) => img.src !== mainImage && img.src !== rawImage)
-      .map((img) => ({
-        src: getOptimizedImageUrl(img.src, 'detail') || img.src,
-        alt: img.alt,
-      })),
-  ]
+  // Hero shows ONLY the primary service image (or typography-led fallback if missing)
+  const heroImages: ServiceHeroImage[] = mainImage
+    ? [{ src: mainImage, alt: editorial.imageAlt }]
+    : []
+
+  // Gallery is completely independent from the primary image; hidden when empty
+  const galleryImages = service.gallery_images.map((img, idx) => ({
+    src: getOptimizedImageUrl(img.url, 'gallery') || img.url,
+    alt: img.alt || `${service.name} gallery image ${idx + 1}`,
+    caption: img.caption,
+  }))
+
+  // Readable paragraphs for Full Description
+  const overviewParagraphs = service.full_description
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean)
+
+  // Valid FAQs from Admin CMS (hidden when empty)
+  const faqs = service.faqs
 
   const otherServiceItems: ExpandableServiceItem[] = relatedServices.map(
     ({ service: rel, idx }) => {
@@ -97,7 +116,7 @@ export default async function ServiceDetailPage({ params }: ServiceDetailPagePro
         number: relEditorial.number,
         categoryLabel: relEditorial.categoryLabel,
         summary: relEditorial.listSummary,
-        image: getOptimizedImageUrl(relRawImage, 'card') || relRawImage,
+        image: relRawImage ? getOptimizedImageUrl(relRawImage, 'card') || relRawImage : null,
         imageAlt: relEditorial.imageAlt,
       }
     }
@@ -105,7 +124,7 @@ export default async function ServiceDetailPage({ params }: ServiceDetailPagePro
 
   return (
     <div className="w-full bg-white min-h-screen">
-      {/* SECTION 01 — FULL-WIDTH, FULL-SCREEN SERVICE HERO (CAROUSEL WHEN MULTIPLE IMAGES) */}
+      {/* SECTION 01 — SERVICE HERO (IMAGE-LED OR TYPOGRAPHY-LED FALLBACK) */}
       <ServiceHeroMedia images={heroImages}>
         <div className="max-w-2xl space-y-5">
           <div className="space-y-3">
@@ -128,7 +147,6 @@ export default async function ServiceDetailPage({ params }: ServiceDetailPagePro
             </p>
           </div>
 
-          {/* Primary Actions: Request a Quote & Contact Cedar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
             <Link
               href={quoteHref}
@@ -148,17 +166,16 @@ export default async function ServiceDetailPage({ params }: ServiceDetailPagePro
             </Link>
           </div>
 
-          {/* Direct Quick Contact Channels */}
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-white/20 text-xs sm:text-sm text-zinc-200">
             <a
-              href="tel:+917871731844"
+              href={CEDAR_CONTACT.phoneHref}
               className="inline-flex items-center gap-1.5 hover:text-[#E85A24] transition-colors"
             >
               <Phone className="w-3.5 h-3.5 text-zinc-300" />
-              <span>+91 7871731844</span>
+              <span>{CEDAR_CONTACT.phoneDisplay}</span>
             </a>
             <a
-              href="https://wa.me/917871731844"
+              href={CEDAR_CONTACT.whatsappHref}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 hover:text-emerald-300 transition-colors"
@@ -177,7 +194,7 @@ export default async function ServiceDetailPage({ params }: ServiceDetailPagePro
         </div>
       </ServiceHeroMedia>
 
-      {/* SECTION 02 — ABOUT THE SERVICE */}
+      {/* SECTION 02 — UNDERSTANDING THE SERVICE */}
       <section className="w-full bg-white py-14 sm:py-20 border-b border-zinc-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 lg:px-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-start">
@@ -188,16 +205,21 @@ export default async function ServiceDetailPage({ params }: ServiceDetailPagePro
               </h2>
             </div>
 
-            <div className="lg:col-span-8">
-              <p className="text-base sm:text-lg text-zinc-700 leading-[1.7] max-w-3xl">
-                {service.full_description}
-              </p>
+            <div className="lg:col-span-8 space-y-4">
+              {overviewParagraphs.map((paragraph, idx) => (
+                <p
+                  key={idx}
+                  className="text-base sm:text-lg text-zinc-700 leading-[1.7] max-w-3xl"
+                >
+                  {paragraph}
+                </p>
+              ))}
             </div>
           </div>
         </div>
       </section>
 
-      {/* SECTION 03 — SCOPE OF WORK */}
+      {/* SECTION 03 — SCOPE OF WORK (HIDDEN WHEN EMPTY) */}
       {service.scope_items.length > 0 && (
         <section className="w-full bg-white py-14 sm:py-20 border-b border-zinc-200/80">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 lg:px-12">
@@ -232,24 +254,24 @@ export default async function ServiceDetailPage({ params }: ServiceDetailPagePro
         </section>
       )}
 
-      {/* SECTION 04 — PROJECT GALLERY (Hidden until real Cedar project photos are added) */}
-      {editorial.galleryImages.length > 0 && (
+      {/* SECTION 04 — SERVICE GALLERY (HIDDEN WHEN EMPTY) */}
+      {galleryImages.length > 0 && (
         <section className="w-full bg-[#F8F7F4] py-14 sm:py-20 border-b border-zinc-200/80">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 lg:px-12">
             <div className="space-y-2 mb-8 sm:mb-10 max-w-2xl">
-              <span className="type-eyebrow text-[#E85A24] block">Our Work</span>
-              <h2 className="type-section text-zinc-900">Project Gallery</h2>
+              <span className="type-eyebrow text-[#E85A24] block">Gallery</span>
+              <h2 className="type-section text-zinc-900">Service Gallery</h2>
             </div>
 
             <ServiceProjectGallery
-              images={editorial.galleryImages}
+              images={galleryImages}
               serviceName={service.name}
             />
           </div>
         </section>
       )}
 
-      {/* SECTION 05 — WHY CHOOSE CEDAR */}
+      {/* SECTION 05 — WHY WORK WITH CEDAR (SHARED COMPANY-WIDE SECTION) */}
       <section className="w-full bg-[#F8F7F4] py-14 sm:py-20 border-b border-zinc-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 lg:px-12">
           <div className="space-y-2 mb-10 max-w-2xl">
@@ -280,29 +302,33 @@ export default async function ServiceDetailPage({ params }: ServiceDetailPagePro
         </div>
       </section>
 
-      {/* SECTION 06 — FREQUENTLY ASKED QUESTIONS */}
-      <section className="w-full bg-white py-14 sm:py-20 border-b border-zinc-200/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 lg:px-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-            <div className="lg:col-span-4 space-y-2">
-              <span className="type-eyebrow text-[#E85A24] block">FAQ</span>
-              <h2 className="type-section text-zinc-900">
-                Frequently Asked Questions
-              </h2>
-              <p className="type-body-sm text-zinc-600 pt-1">
-                Common questions about preparing a service enquiry with Cedar.
-              </p>
-            </div>
+      {/* SECTION 06 — SERVICE FAQs (HIDDEN WHEN EMPTY) */}
+      {faqs.length > 0 && (
+        <section className="w-full bg-white py-14 sm:py-20 border-b border-zinc-200/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 lg:px-12">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+              <div className="lg:col-span-4 space-y-2">
+                <span className="type-eyebrow text-[#E85A24] block">FAQ</span>
+                <h2 className="type-section text-zinc-900">
+                  Frequently Asked Questions
+                </h2>
+                <p className="type-body-sm text-zinc-600 pt-1">
+                  Common questions about {service.name.toLowerCase()}.
+                </p>
+              </div>
 
-            <div className="lg:col-span-8">
-              <ServiceFaqAccordion items={editorial.faqs} />
+              <div className="lg:col-span-8">
+                <ServiceFaqAccordion items={faqs} />
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* OTHER SERVICES — HOVER-EXPAND HORIZONTAL GALLERY */}
-      <OtherServicesExpandable items={otherServiceItems} />
+      {/* SECTION 08 — RELATED SERVICES (HIDDEN WHEN EMPTY) */}
+      {otherServiceItems.length > 0 && (
+        <OtherServicesExpandable items={otherServiceItems} />
+      )}
 
       {/* SECTION 07 — FINAL ENQUIRY CTA */}
       <section className="w-full bg-black text-white py-16 sm:py-20">

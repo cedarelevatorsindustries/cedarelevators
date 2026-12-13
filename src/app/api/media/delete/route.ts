@@ -36,6 +36,10 @@ async function isPublicIdStillReferenced(publicId: string): Promise<boolean> {
       .from('banners')
       .select('id', { count: 'exact', head: true })
       .or(`image_url.ilike.${pattern},mobile_image_url.ilike.${pattern}`),
+    supabase
+      .from('services')
+      .select('id', { count: 'exact', head: true })
+      .or(`image_url.ilike.${pattern},gallery_images::text.ilike.${pattern}`),
   ])
 
   return checks.some((c) => (c.count || 0) > 0)

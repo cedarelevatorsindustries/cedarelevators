@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Building2, FolderTree, Layers, PackagePlus, PanelsTopLeft } from 'lucide-react'
+import { Building2, FolderTree, Layers, PackagePlus, PanelsTopLeft, Wrench } from 'lucide-react'
 import ExpandingTabs, { type ExpandingTabItem } from '@/components/aicanvas/expanding-tabs'
 
 const CATALOG_DOCK_ROUTES = [
@@ -12,6 +12,7 @@ const CATALOG_DOCK_ROUTES = [
   { id: 'elevator-types', label: 'Elevator Types', href: '/admin/elevator-types', icon: Building2 },
   { id: 'collections', label: 'Collections', href: '/admin/collections', icon: Layers },
   { id: 'product-sets', label: 'Product Sets', href: '/admin/product-sets', icon: PackagePlus },
+  { id: 'services', label: 'Services', href: '/admin/services', icon: Wrench },
 ] as const
 
 function matchCatalogRouteId(pathname: string): string | null {
@@ -32,12 +33,14 @@ export function CatalogFloatingDock() {
 
   const matchedTabId = matchCatalogRouteId(pathname)
   const [optimistic, setOptimistic] = useState<{ tabId: string; fromPath: string } | null>(null)
+  const prefetchedRef = useRef<Set<string>>(new Set())
 
-  // Prefetch sibling catalog routes when viewing any catalog listing page
+  // Prefetch sibling catalog routes once in production when viewing a catalog listing page
   useEffect(() => {
-    if (!matchedTabId) return
+    if (process.env.NODE_ENV !== 'production' || !matchedTabId) return
     CATALOG_DOCK_ROUTES.forEach((route) => {
-      if (route.id !== matchedTabId) {
+      if (route.id !== matchedTabId && !prefetchedRef.current.has(route.href)) {
+        prefetchedRef.current.add(route.href)
         router.prefetch(route.href)
       }
     })

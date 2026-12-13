@@ -11,6 +11,8 @@ export type MediaAssetCategory =
   | 'application'
   | 'elevator-type'
   | 'collection'
+  | 'service-main'
+  | 'service-gallery'
   | 'banner-homepage'
   | 'banner-promotional'
   | 'banner-entity'
