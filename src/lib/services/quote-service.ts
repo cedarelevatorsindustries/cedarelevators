@@ -196,6 +196,23 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
       variantMap = new Map((dbVariants || []).map((v: any) => [v.id, v]))
     }
 
+    // Check which products have active variants so required options cannot be skipped
+    const productsWithVariantsSet = new Set<string>()
+    const resolvedProductIds = (dbProducts || []).map((p: any) => p.id).filter(Boolean)
+    if (resolvedProductIds.length > 0) {
+      const { data: activeVariantRefs, error: activeVarErr } = await supabase
+        .from('product_variants')
+        .select('product_id')
+        .in('product_id', resolvedProductIds)
+        .neq('status', 'inactive')
+
+      if (!activeVarErr && activeVariantRefs) {
+        for (const row of activeVariantRefs as Array<{ product_id: string }>) {
+          if (row.product_id) productsWithVariantsSet.add(row.product_id)
+        }
+      }
+    }
+
     // Merge duplicate product+variant rows cleanly while summing quantities
     const mergedMap = new Map<string, (typeof resolvedItems)[number]>()
 
@@ -205,6 +222,15 @@ export async function submitUnifiedQuote(rawInput: any): Promise<SubmitQuoteResu
       const rawVid = item.variant_id?.trim() || null
       // ProductCard uses product.id as placeholder variantId when no variants exist
       const effectiveVid = rawVid && rawVid !== pid ? rawVid : null
+
+      if (!effectiveVid && productsWithVariantsSet.has(pid)) {
+        return {
+          success: false,
+          status: 400,
+          error: `Please select a variant option for ${prod.name} before submitting your quotation request.`,
+          details: { items: [`Variant selection is required for ${prod.name}.`] },
+        }
+      }
 
       let variantRecord: any = null
       if (effectiveVid) {

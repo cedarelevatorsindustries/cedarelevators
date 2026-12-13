@@ -8,9 +8,41 @@ import { logSecurityEvent } from '@/lib/admin/activity-log'
 import {
   getAdminAuthSecuritySettings,
   getResendOtpEnvStatus,
+  PERSISTENT_SESSION_DAYS,
+  PERSISTENT_INACTIVITY_DAYS,
 } from '@/lib/auth/admin-security-settings'
 
 export const ADMIN_EMAIL_OTP_COOKIE_NAME = 'cedar_admin_mfa_tx'
+export const ADMIN_REMEMBER_COOKIE_NAME = 'cedar_admin_remember'
+export const ADMIN_ACTIVITY_COOKIE_NAME = 'cedar_admin_mfa_active'
+
+export const PERSISTENT_SESSION_MAX_AGE_SECONDS = PERSISTENT_SESSION_DAYS * 24 * 60 * 60
+export const PERSISTENT_INACTIVITY_MAX_AGE_SECONDS = PERSISTENT_INACTIVITY_DAYS * 24 * 60 * 60
+
+/**
+ * Persist the administrator's Remember Me choice in an HttpOnly cookie during Step 1.
+ * - Enabled: 30-day persistent cookie
+ * - Disabled: browser session cookie (no maxAge)
+ */
+export async function setRememberMePreferenceCookie(rememberMe: boolean): Promise<void> {
+  const cookieStore = await cookies()
+  cookieStore.set(ADMIN_REMEMBER_COOKIE_NAME, rememberMe ? '1' : '0', {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    ...(rememberMe ? { maxAge: PERSISTENT_SESSION_MAX_AGE_SECONDS } : {}),
+  })
+}
+
+export async function isRememberMePreferenceEnabled(): Promise<boolean> {
+  try {
+    const cookieStore = await cookies()
+    return cookieStore.get(ADMIN_REMEMBER_COOKIE_NAME)?.value === '1'
+  } catch {
+    return false
+  }
+}
 
 /**
  * Mask an email address for safe UI display (e.g., "m*****@cedarelevators.in").
@@ -513,10 +545,14 @@ export async function verifyAdminEmailOtpTransaction(params: {
   }
 
   // OTP is valid! Atomically consume it and issue a server-verifiable session-bound token
+  const cookieStore = await cookies()
+  const rememberMe = cookieStore.get(ADMIN_REMEMBER_COOKIE_NAME)?.value === '1'
   const rawSessionToken = crypto.randomBytes(32).toString('hex')
   const sessionTokenHash = hashSessionVerificationToken(rawSessionToken)
-  const sessionTimeoutMs = settings.session_timeout_minutes * 60 * 1000
-  const sessionExpiresAt = new Date(now.getTime() + sessionTimeoutMs)
+  const sessionMaxAgeSeconds = rememberMe
+    ? PERSISTENT_SESSION_MAX_AGE_SECONDS
+    : settings.session_timeout_minutes * 60
+  const sessionExpiresAt = new Date(now.getTime() + sessionMaxAgeSeconds * 1000)
 
   const { data: consumedRow, error: consumeError } = await supabaseAdmin
     .from('admin_email_otp_transactions')
@@ -540,15 +576,34 @@ export async function verifyAdminEmailOtpTransaction(params: {
     }
   }
 
-  // Set secure HttpOnly cookie
-  const cookieStore = await cookies()
+  // Set secure HttpOnly cookie:
+  // - Remember Me ON: 30-day persistent cookie + 7-day sliding inactivity cookie
+  // - Remember Me OFF: browser session cookie (no maxAge)
   cookieStore.set(ADMIN_EMAIL_OTP_COOKIE_NAME, rawSessionToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/',
-    maxAge: settings.session_timeout_minutes * 60,
+    ...(rememberMe ? { maxAge: PERSISTENT_SESSION_MAX_AGE_SECONDS } : {}),
   })
+
+  if (rememberMe) {
+    cookieStore.set(ADMIN_ACTIVITY_COOKIE_NAME, String(now.getTime()), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: PERSISTENT_INACTIVITY_MAX_AGE_SECONDS,
+    })
+  } else {
+    cookieStore.set(ADMIN_ACTIVITY_COOKIE_NAME, '', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 0,
+    })
+  }
 
   // Update non-sensitive timestamp on admin_profiles
   await supabaseAdmin
@@ -564,7 +619,8 @@ export async function verifyAdminEmailOtpTransaction(params: {
     action: 'email_otp_verified',
     details: {
       transaction_id: tx.id,
-      session_timeout_minutes: settings.session_timeout_minutes,
+      remember_me: rememberMe,
+      session_max_age_seconds: sessionMaxAgeSeconds,
     },
     ip_address: ipAddress,
     user_agent: userAgent,
@@ -616,6 +672,34 @@ export async function verifyActiveEmailOtpSession(
 
     if (!tx.session_expires_at || new Date(tx.session_expires_at).getTime() <= Date.now()) {
       return { verified: false, reason: 'expired' }
+    }
+
+    // Enforce 7-day sliding inactivity timeout for persistent (Remember Me) sessions
+    const isPersistent = cookieStore.get(ADMIN_REMEMBER_COOKIE_NAME)?.value === '1'
+    if (isPersistent) {
+      const lastActiveRaw = cookieStore.get(ADMIN_ACTIVITY_COOKIE_NAME)?.value
+      if (!lastActiveRaw) {
+        return { verified: false, reason: 'inactivity_expired' }
+      }
+      const lastActiveMs = Number(lastActiveRaw)
+      const nowMs = Date.now()
+      if (!Number.isFinite(lastActiveMs) || nowMs - lastActiveMs > PERSISTENT_INACTIVITY_MAX_AGE_SECONDS * 1000) {
+        return { verified: false, reason: 'inactivity_expired' }
+      }
+      // Slide the inactivity cookie forward at most once per hour (ignored safely in Server Components)
+      if (nowMs - lastActiveMs > 60 * 60 * 1000) {
+        try {
+          cookieStore.set(ADMIN_ACTIVITY_COOKIE_NAME, String(nowMs), {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'lax',
+            path: '/',
+            maxAge: PERSISTENT_INACTIVITY_MAX_AGE_SECONDS,
+          })
+        } catch {
+          // Server Components cannot mutate cookies; next Server Action / API call will refresh it.
+        }
+      }
     }
 
     return { verified: true, transactionId: tx.id }
@@ -680,13 +764,16 @@ export async function revokeCurrentEmailOtpSession(userId?: string): Promise<voi
         .is('revoked_at', null)
     }
 
-    cookieStore.set(ADMIN_EMAIL_OTP_COOKIE_NAME, '', {
+    const clearOptions = {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      sameSite: 'lax' as const,
       path: '/',
       maxAge: 0,
-    })
+    }
+    cookieStore.set(ADMIN_EMAIL_OTP_COOKIE_NAME, '', clearOptions)
+    cookieStore.set(ADMIN_REMEMBER_COOKIE_NAME, '', clearOptions)
+    cookieStore.set(ADMIN_ACTIVITY_COOKIE_NAME, '', clearOptions)
   } catch (err) {
     console.warn('[revokeCurrentEmailOtpSession] Cleanup warning:', err)
   }

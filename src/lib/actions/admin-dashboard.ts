@@ -336,6 +336,7 @@ export async function getAdminDashboardOverview(
                 .select(`
                     id,
                     quote_number,
+                    enquiry_reference,
                     guest_name,
                     requester_name,
                     company_name,
@@ -352,6 +353,8 @@ export async function getAdminDashboardOverview(
                 .select(`
                     id,
                     quote_number,
+                    enquiry_reference,
+                    request_type,
                     guest_name,
                     requester_name,
                     company_name,
@@ -516,9 +519,13 @@ export async function getAdminDashboardOverview(
             const coName = q.company_name || null
 
             if (isSubmitted) {
+                const displayQuoteNumber =
+                    q.request_type === 'service'
+                        ? q.enquiry_reference || q.quote_number
+                        : q.quote_number || q.enquiry_reference
                 attentionItems.push({
                     id: q.id,
-                    quoteNumber: q.quote_number,
+                    quoteNumber: displayQuoteNumber,
                     customerName: cName,
                     companyName: coName,
                     type: 'new_submission',
@@ -530,9 +537,13 @@ export async function getAdminDashboardOverview(
                     createdAt: q.created_at,
                 })
             } else if (isReviewing) {
+                const displayQuoteNumber =
+                    q.request_type === 'service'
+                        ? q.enquiry_reference || q.quote_number
+                        : q.quote_number || q.enquiry_reference
                 attentionItems.push({
                     id: q.id,
-                    quoteNumber: q.quote_number,
+                    quoteNumber: displayQuoteNumber,
                     customerName: cName,
                     companyName: coName,
                     type: 'under_review',
@@ -579,7 +590,10 @@ export async function getAdminDashboardOverview(
         // Recent quotations formatted cleanly (latest 6)
         const recentQuotations: DashboardRecentQuote[] = (recentQuotesRes.data || []).map((q: any) => ({
             id: q.id,
-            quoteNumber: q.quote_number,
+            quoteNumber:
+                q.request_type === 'service'
+                    ? q.enquiry_reference || q.quote_number
+                    : q.quote_number || q.enquiry_reference,
             customerName: q.guest_name || q.requester_name || 'Guest Customer',
             companyName: q.company_name || null,
             requestType: q.request_type || null,

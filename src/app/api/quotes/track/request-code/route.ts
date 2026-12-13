@@ -66,17 +66,31 @@ export async function POST(request: NextRequest) {
     }
 
     // Send OTP via Resend cleanly; return same non-enumerating success response whether email has quotes or not
-    const emailRes = await sendGuestOtpEmail(email, {
-      code: challenge.code,
-      expiresInMinutes: 10,
-    })
+    let emailRes: { success: boolean; error?: string }
+    try {
+      emailRes = await sendGuestOtpEmail(email, {
+        code: challenge.code,
+        expiresInMinutes: 10,
+      })
+    } catch (emailErr) {
+      console.error('[GuestOTP] Email send threw:', emailErr)
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'We could not deliver a verification code to that email address right now. Please check the address or try again later.',
+        },
+        { status: 503 }
+      )
+    }
 
     if (!emailRes.success) {
       console.error('[GuestOTP] Resend error:', emailRes.error)
       return NextResponse.json(
         {
           success: false,
-          error: 'Unable to send verification email right now. Please try again later.',
+          error:
+            'We could not deliver a verification code to that email address right now. Please check the address or try again later.',
         },
         { status: 503 }
       )

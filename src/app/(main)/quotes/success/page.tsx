@@ -13,9 +13,6 @@ const emptySubscribe = () => () => {}
 function QuoteSuccessContent() {
   const searchParams = useSearchParams()
   const queryQuoteNumber = searchParams.get('quoteNumber')?.trim() || null
-  const queryItemsParam = searchParams.get('itemsCount')
-  const queryRequestType = searchParams.get('requestType')
-  const queryEmailStatus = searchParams.get('emailStatus')
 
   const isClient = useSyncExternalStore(
     emptySubscribe,
@@ -31,40 +28,50 @@ function QuoteSuccessContent() {
     )
   }
 
+  // Only trust the verified session record saved upon a real quote submission.
+  // Arbitrary URL parameters (e.g. ?quoteNumber=FAKE-123&itemsCount=99) are ignored.
   const stored = readLastQuoteSuccess(queryQuoteNumber)
-  const effectiveQuoteNumber = stored?.quoteNumber || queryQuoteNumber
-  const parsedCount =
-    queryItemsParam !== null && !Number.isNaN(parseInt(queryItemsParam, 10))
-      ? Math.max(0, parseInt(queryItemsParam, 10))
-      : 0
-  const effectiveItemsCount =
-    typeof stored?.itemsCount === 'number' ? stored.itemsCount : parsedCount
+  if (!stored) {
+    return (
+      <QuoteConfirmationPage
+        hasContext={false}
+        quoteNumber={null}
+        submittedDateTime={null}
+        requestTypeLabel="Quotation Request"
+        itemsCount={0}
+        customerEmail={null}
+        emailStatus="sent"
+      />
+    )
+  }
 
-  const effectiveRequestType = stored?.requestType || queryRequestType || 'general'
+  const effectiveItemsCount = typeof stored.itemsCount === 'number' ? stored.itemsCount : 0
+  const effectiveRequestType = stored.requestType || 'general'
   const requestTypeLabel =
-    effectiveRequestType === 'bulk' || effectiveItemsCount >= 2
-      ? 'Multi-Product Quotation'
-      : effectiveRequestType === 'single' || effectiveItemsCount === 1
-        ? 'Single-Product Quotation'
-        : 'General Enquiry'
+    effectiveRequestType === 'service'
+      ? stored.serviceName
+        ? `Service Enquiry — ${stored.serviceName}`
+        : 'Service Enquiry'
+      : effectiveRequestType === 'bulk' || effectiveItemsCount >= 2
+        ? 'Multi-Product Quotation'
+        : effectiveRequestType === 'single' || effectiveItemsCount === 1
+          ? 'Single-Product Quotation'
+          : 'General Enquiry'
 
-  const submittedDateTime = stored?.submittedAt
+  const submittedDateTime = stored.submittedAt
     ? formatIndiaDateTime(stored.submittedAt)
-    : effectiveQuoteNumber
-      ? formatIndiaDateTime(new Date().toISOString())
-      : null
+    : null
 
-  const emailStatus: 'sent' | 'failed' =
-    stored?.emailStatus === 'failed' || queryEmailStatus === 'failed' ? 'failed' : 'sent'
+  const emailStatus: 'sent' | 'failed' = stored.emailStatus === 'failed' ? 'failed' : 'sent'
 
   return (
     <QuoteConfirmationPage
-      hasContext={Boolean(effectiveQuoteNumber)}
-      quoteNumber={effectiveQuoteNumber}
+      hasContext={true}
+      quoteNumber={stored.quoteNumber}
       submittedDateTime={submittedDateTime}
       requestTypeLabel={requestTypeLabel}
       itemsCount={effectiveItemsCount}
-      customerEmail={stored?.customerEmail || null}
+      customerEmail={stored.customerEmail || null}
       emailStatus={emailStatus}
     />
   )

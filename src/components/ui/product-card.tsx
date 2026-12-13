@@ -242,8 +242,8 @@ export default function ProductCard({
             {/* Favourite List Button - Top Right */}
             <button
               onClick={handleWishlist}
-              aria-label={isWishlisted ? "Remove from favourite list" : "Save to favourite list"}
-              title={isWishlisted ? "Remove from favourite list" : "Save to favourite list"}
+              aria-label={isWishlisted ? "Remove from Quote List" : "Save to Quote List"}
+              title={isWishlisted ? "Remove from Quote List" : "Save to Quote List"}
               className="absolute top-1.5 right-1.5 bg-white/90 backdrop-blur-sm rounded-full p-1.5 shadow-md hover:bg-white transition-colors z-10"
             >
               <Bookmark
@@ -365,8 +365,8 @@ export default function ProductCard({
           {/* Favourite List - Top Right */}
           <button
             onClick={handleWishlist}
-            aria-label={isWishlisted ? "Remove from favourite list" : "Save to favourite list"}
-            title={isWishlisted ? "Remove from favourite list" : "Save to favourite list"}
+            aria-label={isWishlisted ? "Remove from Quote List" : "Save to Quote List"}
+            title={isWishlisted ? "Remove from Quote List" : "Save to Quote List"}
             className="absolute top-2 right-2 bg-white/90 backdrop-blur-sm rounded-full p-1.5 shadow-md hover:bg-white transition-colors z-10"
           >
             <Bookmark
@@ -471,8 +471,8 @@ export default function ProductCard({
           {/* Favourite List Button - Top Right */}
           <button
             onClick={handleWishlist}
-            aria-label={isWishlisted ? "Remove from favourite list" : "Save to favourite list"}
-            title={isWishlisted ? "Remove from favourite list" : "Save to favourite list"}
+            aria-label={isWishlisted ? "Remove from Quote List" : "Save to Quote List"}
+            title={isWishlisted ? "Remove from Quote List" : "Save to Quote List"}
             className="absolute top-2 right-2 bg-white/90 backdrop-blur-sm rounded-full p-2 shadow-md hover:bg-white transition-colors z-10"
           >
             <Bookmark

@@ -29,7 +29,11 @@ export function SwManager() {
         window.location.hostname.startsWith("admin.")))
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator)) {
+    if (
+      process.env.NODE_ENV !== "production" ||
+      typeof window === "undefined" ||
+      !("serviceWorker" in navigator)
+    ) {
       return
     }
 

@@ -9,14 +9,14 @@ import { useSearch } from "@/lib/hooks/useSearch"
 import { cn } from "@/lib/utils"
 
 const searchPlaceholders = [
-  "Search by product...",
-  "Search by SKU...",
-  "Search by category...",
-  "Search control panels...",
-  "Search door operators...",
-  "Search safety systems...",
-  "Search ARD systems...",
-  "Search limit switches..."
+  "Search products...",
+  "Search SKUs...",
+  "Search categories...",
+  "Control panels...",
+  "Door operators...",
+  "Safety systems...",
+  "ARD systems...",
+  "Limit switches..."
 ]
 
 interface SearchBarProps {
@@ -196,7 +196,7 @@ export function SearchBar({ className = "" }: SearchBarProps) {
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
           placeholder={isFocused || query ? "Search..." : currentPlaceholder}
-          className={`w-full px-4 py-2 pl-10 pr-10 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700 focus:border-transparent transition-all duration-200 shadow-sm ${className}`}
+          className={`w-full px-4 py-2 pl-10 pr-10 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#E85A24] focus:border-transparent transition-all duration-200 shadow-sm ${className}`}
           aria-label="Search for products, SKUs, or categories"
           autoComplete="off"
           aria-expanded={showDropdown}

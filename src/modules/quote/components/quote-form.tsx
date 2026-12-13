@@ -11,8 +11,9 @@ import { toast } from 'sonner'
 import type { CedarService } from '@/lib/data/services'
 import { getOptimizedImageUrl } from '@/lib/media/image-url'
 import { resolveServiceImage } from '@/lib/data/service-content'
+import { useWishlist } from '@/lib/hooks/use-wishlist'
 import {
-  GSTIN_REGEX,
+  isValidGstin,
   unifiedQuoteSchema,
   type QuoteVerificationDocument,
   type UnifiedQuoteValues,
@@ -54,6 +55,7 @@ export function QuoteForm({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [resolvedItemMeta, setResolvedItemMeta] = useState<InitialQuoteItemMeta[]>(initialItems)
+  const { clearWishlist } = useWishlist()
   const router = useRouter()
   const idempotencyKeyRef = useRef<string>(generateIdempotencyKey())
   const hasHydratedDraftRef = useRef<boolean>(false)
@@ -230,7 +232,7 @@ export function QuoteForm({
 
         if (initialItems.length === 0 || draft.sourceKey === computedSourceKey) {
           nextItems = draft.items
-        } else if (fromQuoteList || !draft.itemsModified) {
+        } else if (!draft.itemsModified) {
           nextItems = initialItems.map((i) => ({
             product_id: i.product_id,
             variant_id: i.variant_id || '',
@@ -307,7 +309,7 @@ export function QuoteForm({
     [rawVerificationDocs]
   )
 
-  const hasValidGstin = watchedGstin.length > 0 && GSTIN_REGEX.test(watchedGstin)
+  const hasValidGstin = watchedGstin.length > 0 && isValidGstin(watchedGstin)
   const hasVerificationDocs = watchedVerificationDocs.length > 0
   const isBusinessVerified = hasValidGstin || hasVerificationDocs
 
@@ -486,10 +488,9 @@ export function QuoteForm({
       const quoteNumber = result.referenceNumber || result.quoteNumber || result.enquiryReference || result.quoteId
       const resolvedItemsCount =
         typeof result.itemsCount === 'number' ? result.itemsCount : validItems.length
-      const resolvedRequestType = (result.requestType || requestMode) as
-        | 'general'
-        | 'single'
-        | 'bulk'
+      const resolvedRequestType = (
+        isServiceEnquiry ? 'service' : result.requestType || requestMode
+      ) as 'general' | 'single' | 'bulk' | 'service'
       const emailStatus = result.emailStatus === 'failed' ? 'failed' : 'sent'
       const submittedAt = result.submittedAt || new Date().toISOString()
 
@@ -497,12 +498,21 @@ export function QuoteForm({
         quoteNumber,
         itemsCount: resolvedItemsCount,
         requestType: resolvedRequestType,
+        serviceName: isServiceEnquiry ? initialService?.name || null : null,
         customerEmail: payload.email,
         customerName: payload.name,
         companyName: payload.company_name || null,
         submittedAt,
         emailStatus,
       })
+
+      if (!isServiceEnquiry && fromQuoteList) {
+        try {
+          await clearWishlist()
+        } catch {
+          // Do not block confirmation navigation if clearing Quote List fails
+        }
+      }
 
       clearQuoteDraft()
 

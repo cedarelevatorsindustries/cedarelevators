@@ -25,6 +25,8 @@ interface PriceActionCardProps {
     isMobile?: boolean
     actionDisabled?: boolean
     productId?: string
+    productName?: string
+    variantLabel?: string | null
     verificationStatus?: string
     showProductPrice?: boolean
     setInfo?: ProductSetCardInfo
@@ -38,6 +40,8 @@ export function PriceActionCard({
     isMobile = false,
     actionDisabled = false,
     productId,
+    productName,
+    variantLabel,
     showProductPrice = false,
     setInfo,
 }: PriceActionCardProps) {
@@ -190,7 +194,9 @@ export function PriceActionCard({
                     {/* Secondary Button: WhatsApp Inquiry */}
                     <a
                         href={`https://wa.me/917871731844?text=${encodeURIComponent(
-                            `Hi Cedar Elevators, I am interested in inquiring about ${quantity} unit(s) of this product.`
+                            productName
+                                ? `Hi Cedar Elevators, I am interested in inquiring about ${quantity} unit(s) of ${productName}${variantLabel ? ` (${variantLabel})` : ''}.`
+                                : `Hi Cedar Elevators, I am interested in inquiring about ${quantity} unit(s) of this product.`
                         )}`}
                         target="_blank"
                         rel="noopener noreferrer"

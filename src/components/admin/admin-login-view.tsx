@@ -40,6 +40,7 @@ export function AdminLoginView({
   const [step, setStep] = useState<LoginFlowStep>(initialStep)
   const [showPassword, setShowPassword] = useState(false)
   const [formData, setFormData] = useState({ username: '', password: '' })
+  const [rememberMe, setRememberMe] = useState(true)
   const [isLoading, setIsLoading] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
   const [inlineError, setInlineError] = useState('')
@@ -144,7 +145,7 @@ export function AdminLoginView({
 
     setIsLoading(true)
     try {
-      const result = await adminLoginAction(username, password)
+      const result = await adminLoginAction(username, password, rememberMe)
       if (!result.success) {
         setInlineError(result.error || 'Invalid username or password.')
         return
@@ -344,6 +345,30 @@ export function AdminLoginView({
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+              </div>
+
+              {/* Remember Me */}
+              <div className="pt-0.5">
+                <label
+                  htmlFor={`${variant}-remember-me`}
+                  className="flex items-start gap-2.5 cursor-pointer select-none"
+                >
+                  <input
+                    id={`${variant}-remember-me`}
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    disabled={isLoading || isSuccess}
+                    className="mt-0.5 h-4 w-4 rounded border-zinc-700 bg-zinc-900 accent-orange-600 focus:ring-orange-500/40 cursor-pointer"
+                    data-testid="admin-login-remember-me"
+                  />
+                  <span className="text-xs leading-snug text-zinc-300">
+                    <span className="font-medium text-zinc-200">Keep me signed in for 30 days</span>
+                    <span className="block text-[11px] text-zinc-500 mt-0.5">
+                      Expires after 7 days of inactivity. New devices require full verification.
+                    </span>
+                  </span>
+                </label>
               </div>
 
               <div className="pt-1">

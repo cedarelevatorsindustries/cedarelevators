@@ -9,6 +9,7 @@ import {
     maskEmailAddress,
     revokeAllEmailOtpSessionsForUser,
     revokeCurrentEmailOtpSession,
+    setRememberMePreferenceCookie,
 } from '@/lib/auth/admin-email-otp'
 import { checkRateLimit } from '@/lib/services/rate-limit'
 import {
@@ -88,7 +89,11 @@ async function resolveAdminLoginEmail(identifier: string): Promise<string | null
  * verifies active admin_profiles record, and transitions to Step 2 (TOTP MFA).
  * NEVER grants Admin Dashboard access directly.
  */
-export async function adminLoginAction(identifier: string, password: string): Promise<{
+export async function adminLoginAction(
+    identifier: string,
+    password: string,
+    rememberMe: boolean = true
+): Promise<{
     success: boolean
     nextStep?: 'email_otp'
     maskedEmail?: string
@@ -152,6 +157,7 @@ export async function adminLoginAction(identifier: string, password: string): Pr
 
         // Clear any stale Step 3 Email OTP cookie before starting a fresh sign-in
         await revokeCurrentEmailOtpSession()
+        await setRememberMePreferenceCookie(Boolean(rememberMe))
 
         // 3. Authenticate with Supabase Auth
         const { data, error: signInError } = await supabase.auth.signInWithPassword({

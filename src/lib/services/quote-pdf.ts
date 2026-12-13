@@ -683,10 +683,31 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
     })
   }
   if (data.taxEnabled && data.taxRate > 0) {
-    summaryRows.push({
-      label: `GST (${data.taxRate}%)`,
-      value: formatPDFCurrency(data.taxTotal),
-    })
+    const companyState = (data.company.gstin || '').trim().slice(0, 2)
+    const customerState = (data.customer.gstNumber || '').trim().slice(0, 2)
+    const isInterState =
+      /^\d{2}$/.test(companyState) &&
+      /^\d{2}$/.test(customerState) &&
+      companyState !== customerState
+
+    if (isInterState) {
+      summaryRows.push({
+        label: `IGST (${data.taxRate}%)`,
+        value: formatPDFCurrency(data.taxTotal),
+      })
+    } else {
+      const halfRate = Number((data.taxRate / 2).toFixed(2))
+      const cgst = Math.round((data.taxTotal / 2) * 100) / 100
+      const sgst = Math.round((data.taxTotal - cgst) * 100) / 100
+      summaryRows.push({
+        label: `CGST (${halfRate}%)`,
+        value: formatPDFCurrency(cgst),
+      })
+      summaryRows.push({
+        label: `SGST (${halfRate}%)`,
+        value: formatPDFCurrency(sgst),
+      })
+    }
   }
   summaryRows.push({
     label: `Grand Total (${data.currency})`,
@@ -779,7 +800,7 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
       ? 12 + Math.ceil(termEntries.length / 2) * 11
       : 12 + doc.splitTextToSize(rawTerms, contentWidth).length * 4.3
 
-    if (cursorY + estimatedTermsH > pageHeight - 28) {
+    if (cursorY + estimatedTermsH > pageHeight - 20) {
       doc.addPage()
       cursorY = 18
     }
@@ -837,12 +858,12 @@ export function generateQuotationPdfBuffer(data: QuotePdfPayload): Buffer {
   // -------------------------------------------------------------------------
   // F. CLOSING INFORMATION
   // -------------------------------------------------------------------------
-  const closingH = 12
-  if (cursorY + closingH > pageHeight - 24) {
-    doc.addPage()
-    cursorY = 18
+  const closingH = 10
+  if (cursorY + closingH > pageHeight - 14) {
+    // Keep closing line neatly on the current page when tight instead of spawning an empty trailing page
+    cursorY = Math.min(cursorY + 3, pageHeight - 17)
   } else {
-    cursorY += 6
+    cursorY += 5
   }
 
   doc.setDrawColor(...borderColor)

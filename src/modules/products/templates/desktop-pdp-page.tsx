@@ -415,6 +415,8 @@ export default function ProductDetailPage({
                   onRequestQuote={handleRequestQuote}
                   actionDisabled={!allVariantsSelected}
                   productId={product.id}
+                  productName={product.title}
+                  variantLabel={getSelectedVariantTitle() || null}
                   showProductPrice={product.show_storefront_price}
                   setInfo={
                     productSet

@@ -118,15 +118,13 @@ export function OtherServicesExpandable({ items }: OtherServicesExpandableProps)
                 )}
 
                 <div className="relative z-10 w-full p-5 lg:p-6 text-white">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xs tabular-nums tracking-wider text-[#E85A24]">
+                  <div className="flex items-center gap-2 mb-2 min-w-0">
+                    <span className="text-xs tabular-nums tracking-wider text-[#E85A24] shrink-0">
                       {item.number}
                     </span>
-                    {isExpanded && (
-                      <span className="type-eyebrow text-zinc-300 truncate">
-                        {item.categoryLabel}
-                      </span>
-                    )}
+                    <span className={`type-eyebrow text-zinc-300 truncate ${isExpanded ? '' : 'text-[10px]'}`}>
+                      {item.categoryLabel}
+                    </span>
                   </div>
 
                   <h3

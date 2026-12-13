@@ -658,6 +658,8 @@ export default function MobileProductDetailPage({
               onRequestQuote={handleRequestQuote}
               isMobile={true}
               productId={product.id}
+              productName={product.title}
+              variantLabel={selectedVariant?.title || null}
               setInfo={
                 productSet
                   ? {

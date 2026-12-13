@@ -13,6 +13,8 @@ interface PricingBlockSectionProps {
   isMobile?: boolean
   actionDisabled?: boolean
   productId?: string
+  productName?: string
+  variantLabel?: string | null
   showProductPrice?: boolean
   setInfo?: ProductSetCardInfo
 }
@@ -26,6 +28,8 @@ export default function PricingBlockSection({
   isMobile = false,
   actionDisabled = false,
   productId,
+  productName,
+  variantLabel,
   showProductPrice = false,
   setInfo
 }: PricingBlockSectionProps) {
@@ -48,6 +52,8 @@ export default function PricingBlockSection({
       isMobile={isMobile}
       actionDisabled={actionDisabled}
       productId={productId}
+      productName={productName}
+      variantLabel={variantLabel}
       verificationStatus={verificationStatus}
       showProductPrice={showProductPrice}
       setInfo={setInfo}

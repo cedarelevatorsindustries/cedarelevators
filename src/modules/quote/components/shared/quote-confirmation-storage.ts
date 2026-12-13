@@ -1,7 +1,8 @@
 export interface StoredQuoteConfirmation {
   quoteNumber: string
   itemsCount: number
-  requestType: 'general' | 'single' | 'bulk'
+  requestType: 'general' | 'single' | 'bulk' | 'service'
+  serviceName?: string | null
   customerEmail?: string | null
   customerName?: string | null
   companyName?: string | null

@@ -2,6 +2,39 @@ import { z } from 'zod'
 
 export const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/
 
+const GSTIN_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+const PLACEHOLDER_GSTINS = new Set([
+  '33ABCDE1234F1Z5',
+  '27AAPFU0939F1ZV',
+  '22AAAAA0000A1Z5',
+  '29ABCDE1234F1Z5',
+  '07ABCDE1234F1Z5',
+])
+
+/**
+ * Validates a 15-character Indian GSTIN using regex format, placeholder rejection,
+ * and the official GST Council mod-36 checksum algorithm.
+ */
+export function isValidGstin(raw: string): boolean {
+  const value = (raw || '').trim().toUpperCase()
+  if (!GSTIN_REGEX.test(value)) return false
+  if (PLACEHOLDER_GSTINS.has(value)) return false
+
+  const stateCode = parseInt(value.slice(0, 2), 10)
+  if (!Number.isFinite(stateCode) || stateCode < 1 || stateCode > 38) return false
+
+  let sum = 0
+  for (let i = 0; i < 14; i++) {
+    const codePoint = GSTIN_CHARS.indexOf(value[i])
+    if (codePoint < 0) return false
+    const factor = i % 2 === 0 ? 1 : 2
+    const product = codePoint * factor
+    sum += Math.floor(product / 36) + (product % 36)
+  }
+  const checkCodePoint = (36 - (sum % 36)) % 36
+  return GSTIN_CHARS[checkCodePoint] === value[14]
+}
+
 export const quoteVerificationDocSchema = z.object({
   name: z.string().trim().min(1, 'Document name is required').max(255),
   url: z
@@ -76,8 +109,8 @@ export const unifiedQuoteSchema = z
       .string()
       .trim()
       .transform((val) => val.toUpperCase())
-      .refine((val) => val === '' || GSTIN_REGEX.test(val), {
-        message: 'GST number must be a valid 15-character GSTIN (e.g. 33ABCDE1234F1Z5)',
+      .refine((val) => val === '' || isValidGstin(val), {
+        message: 'Please enter a valid, real 15-character GSTIN (check digit verification failed).',
       })
       .optional()
       .or(z.literal('')),
@@ -153,7 +186,7 @@ export const unifiedQuoteSchema = z
 
     // Business verification: must provide a valid GSTIN, upload at least one verification document, or both
     const normalizedGstin = (data.gst_number || '').trim().toUpperCase()
-    const hasValidGstin = normalizedGstin.length > 0 && GSTIN_REGEX.test(normalizedGstin)
+    const hasValidGstin = normalizedGstin.length > 0 && isValidGstin(normalizedGstin)
     const hasVerificationDocs = (data.verification_documents || []).length > 0
 
     if (!hasValidGstin && !hasVerificationDocs) {

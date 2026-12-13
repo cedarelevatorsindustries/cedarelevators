@@ -117,6 +117,14 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
   const [isSavingServiceNote, setIsSavingServiceNote] = useState(false)
 
   const saveInFlightRef = useRef(false)
+  const editVersionRef = useRef(0)
+  const pendingResaveRef = useRef(false)
+
+  const markDirty = useCallback(() => {
+    editVersionRef.current += 1
+    setHasUnsavedChanges(true)
+    setSaveStatus('idle')
+  }, [])
 
   const loadQuote = useCallback(async () => {
     try {
@@ -248,7 +256,11 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
 
   const persistDraft = useCallback(
     async (mode: 'manual' | 'auto') => {
-      if (!quote || saveInFlightRef.current || !canEditPricing) return
+      if (!quote || !canEditPricing) return
+      if (saveInFlightRef.current) {
+        pendingResaveRef.current = true
+        return
+      }
 
       // Avoid autosaving invalid GST or blank newly-added manual item descriptions
       if (taxEnabled && (!Number.isFinite(taxRate) || taxRate <= 0)) {
@@ -264,7 +276,9 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
         return
       }
 
+      const versionAtSaveStart = editVersionRef.current
       saveInFlightRef.current = true
+      pendingResaveRef.current = false
       if (mode === 'manual') setIsSaving(true)
       setSaveStatus('saving')
       setSaveErrorMessage(null)
@@ -297,13 +311,21 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
         })
 
         if (result.success) {
-          setHasUnsavedChanges(false)
-          setSaveStatus('saved')
+          const editedWhileSaving = editVersionRef.current !== versionAtSaveStart
           setLastSavedAt(new Date())
-          if (mode === 'manual') {
-            toast.success('Draft pricing saved')
+          if (editedWhileSaving) {
+            // Preserve newer in-flight edits: do not clear dirty state or overwrite with stale server data.
+            setHasUnsavedChanges(true)
+            setSaveStatus('idle')
+            pendingResaveRef.current = true
+          } else {
+            setHasUnsavedChanges(false)
+            setSaveStatus('saved')
+            if (mode === 'manual') {
+              toast.success('Draft pricing saved')
+            }
+            await loadQuote()
           }
-          await loadQuote()
         } else {
           setSaveStatus('error')
           setSaveErrorMessage(result.error || 'Failed to save draft')
@@ -320,6 +342,11 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
       } finally {
         saveInFlightRef.current = false
         if (mode === 'manual') setIsSaving(false)
+        if (pendingResaveRef.current) {
+          pendingResaveRef.current = false
+          setHasUnsavedChanges(true)
+          setSaveStatus('idle')
+        }
       }
     },
     [
@@ -365,7 +392,7 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
     field: 'unit_price' | 'discount_percentage' | 'quantity' | 'product_name' | 'unit',
     value: number | string
   ) => {
-    setHasUnsavedChanges(true)
+    markDirty()
     setEditedItems((prev) =>
       prev.map((item) => {
         if (item.id !== itemId) return item
@@ -386,7 +413,7 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
 
   const handleAddManualItem = () => {
     if (!quote) return
-    setHasUnsavedChanges(true)
+    markDirty()
     const newItem: QuoteItem = {
       id: `manual-${Date.now()}`,
       quote_id: quote.id,
@@ -413,7 +440,7 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
     variant?: CatalogueProductSearchResult['variants'][number] | null
   ) => {
     if (!quote) return
-    setHasUnsavedChanges(true)
+    markDirty()
     const unitPrice = variant ? variant.price : product.price
     const stockQty = product.track_inventory
       ? variant
@@ -448,7 +475,7 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
   }
 
   const handleRemoveManualItem = (itemId: string) => {
-    setHasUnsavedChanges(true)
+    markDirty()
     setEditedItems((prev) => prev.filter((item) => item.id !== itemId))
   }
 
@@ -1048,24 +1075,24 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
             customGeneralAmount={customGeneralAmount}
             termsAndConditions={termsAndConditions}
             onTaxToggle={(val) => {
-              setHasUnsavedChanges(true)
+              markDirty()
               setTaxEnabled(val)
             }}
             onTaxRateChange={(val) => {
-              setHasUnsavedChanges(true)
+              markDirty()
               setTaxRate(val)
             }}
             onOverallDiscountChange={(t, v) => {
-              setHasUnsavedChanges(true)
+              markDirty()
               setOverallDiscountType(t)
               setOverallDiscountValue(v)
             }}
             onCustomGeneralAmountChange={(val) => {
-              setHasUnsavedChanges(true)
+              markDirty()
               setCustomGeneralAmount(val)
             }}
             onTermsChange={(val) => {
-              setHasUnsavedChanges(true)
+              markDirty()
               setTermsAndConditions(val)
             }}
             onItemChange={handleItemChange}
@@ -1092,11 +1119,11 @@ export default function AdminQuoteDetailPage({ params }: AdminQuoteDetailProps) 
             configWarnings={configWarnings}
             onValidUntilDaysChange={setValidUntilDays}
             onResponseMessageChange={(v) => {
-              setHasUnsavedChanges(true)
+              markDirty()
               setAdminResponseMessage(v)
             }}
             onInternalNotesChange={(v) => {
-              setHasUnsavedChanges(true)
+              markDirty()
               setAdminInternalNotes(v)
             }}
             onAddTimestampedInternalNote={handleAddTimestampedInternalNote}

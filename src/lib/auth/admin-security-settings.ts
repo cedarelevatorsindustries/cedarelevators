@@ -1,5 +1,8 @@
 import { createAdminClient } from '@/lib/supabase/server'
 
+export const PERSISTENT_SESSION_DAYS = 30
+export const PERSISTENT_INACTIVITY_DAYS = 7
+
 export interface AdminAuthSecuritySettings {
   id: string | null
   password_auth_enabled: boolean

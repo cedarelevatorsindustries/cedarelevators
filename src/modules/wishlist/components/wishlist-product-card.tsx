@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { Bookmark, Package, ArrowRight, Trash2, Minus, Plus } from 'lucide-react'
 import { useWishlist } from '@/lib/hooks/use-wishlist'
 import { toast } from 'sonner'
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import type { Product } from '@/lib/types/domain'
 
 interface WishlistProductCardProps {
@@ -26,6 +26,13 @@ export function WishlistProductCard({
 }: WishlistProductCardProps) {
   const { removeItem, updateQuantity } = useWishlist()
   const [isRemoving, setIsRemoving] = useState(false)
+  const [localQty, setLocalQty] = useState(quantity)
+  const qtyRef = useRef(quantity)
+
+  useEffect(() => {
+    setLocalQty(quantity)
+    qtyRef.current = quantity
+  }, [quantity])
 
   const rawPrice =
     (product as any).price ||
@@ -53,7 +60,9 @@ export function WishlistProductCard({
 
   const handleQuantityChange = async (nextQty: number) => {
     const safeQty = Math.min(10000, Math.max(1, nextQty))
-    if (safeQty === quantity) return
+    if (safeQty === qtyRef.current) return
+    qtyRef.current = safeQty
+    setLocalQty(safeQty)
     try {
       await updateQuantity(wishlistItemId, safeQty)
     } catch {
@@ -119,8 +128,8 @@ export function WishlistProductCard({
           <div className="inline-flex items-center border border-gray-200 rounded-lg bg-gray-50">
             <button
               type="button"
-              onClick={() => handleQuantityChange(quantity - 1)}
-              disabled={quantity <= 1}
+              onClick={() => handleQuantityChange(qtyRef.current - 1)}
+              disabled={localQty <= 1}
               aria-label="Decrease quantity"
               className="p-1.5 text-gray-600 hover:text-orange-600 disabled:opacity-40"
             >
@@ -130,7 +139,7 @@ export function WishlistProductCard({
               type="number"
               min={1}
               max={10000}
-              value={quantity}
+              value={localQty}
               onChange={(e) => {
                 const parsed = parseInt(e.target.value, 10)
                 if (!isNaN(parsed) && parsed >= 1) {
@@ -142,7 +151,7 @@ export function WishlistProductCard({
             />
             <button
               type="button"
-              onClick={() => handleQuantityChange(quantity + 1)}
+              onClick={() => handleQuantityChange(qtyRef.current + 1)}
               aria-label="Increase quantity"
               className="p-1.5 text-gray-600 hover:text-orange-600"
             >
