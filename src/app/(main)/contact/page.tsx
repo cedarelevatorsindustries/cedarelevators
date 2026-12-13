@@ -13,27 +13,43 @@ export const metadata: Metadata = {
 
 export default function ContactPage() {
     return (
-        <div className="bg-white min-h-screen pb-16 pt-32">
-            {/* Header */}
-            <div className="bg-gray-50 border-b border-gray-200 py-12 px-4">
-                <div className="container mx-auto max-w-4xl text-center">
-                    <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-gray-900 mb-4">
-                        Contact Us
-                    </h1>
-                    <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-                        Real humans, engineering expertise. Reach out to us directly.
-                    </p>
+        <div className="relative min-h-screen w-full overflow-hidden bg-slate-950 pb-20 pt-24 md:pt-32">
+            {/* Full-Page Background Image (scoped to Contact page) */}
+            <img
+                src="/images/contact/contact-hero-bg.png"
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+            />
+            <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-950/70 to-slate-950/85 pointer-events-none"
+            />
+
+            <div className="relative z-10">
+                {/* Header */}
+                <div className="py-10 sm:py-12 px-4">
+                    <div className="container mx-auto max-w-4xl text-center">
+                        <span className="type-eyebrow inline-block text-[#E85A24] mb-2">
+                            Cedar Elevators
+                        </span>
+                        <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-white mb-3">
+                            Contact Us
+                        </h1>
+                        <p className="text-base md:text-lg text-slate-200 max-w-2xl mx-auto">
+                            Real humans, engineering expertise. Reach out to us directly.
+                        </p>
+                    </div>
                 </div>
-            </div>
 
-            <div className="container mx-auto px-4 max-w-6xl mt-12">
-                <div className="grid lg:grid-cols-2 gap-12">
+                <div className="container mx-auto px-4 max-w-6xl mt-4">
+                    <div className="grid lg:grid-cols-2 gap-8 lg:gap-10">
 
-                    {/* Left Column: Direct Methods */}
-                    <div className="space-y-10">
-                        <section>
-                            <h2 className="text-xl font-bold text-gray-900 mb-6">Primary Contact Methods</h2>
-                            <div className="grid gap-4">
+                        {/* Left Column: Direct Methods */}
+                        <div className="space-y-6">
+                            <section className="rounded-2xl border border-white/15 bg-white/95 backdrop-blur-sm p-6 sm:p-7 shadow-xl">
+                                <h2 className="text-xl font-bold text-gray-900 mb-5">Primary Contact Methods</h2>
+                                <div className="grid gap-4">
                                 {/* WhatsApp */}
                                 <a
                                     href="https://wa.me/917871731844"
@@ -82,14 +98,14 @@ export default function ContactPage() {
                             </div>
                         </section>
 
-                        {/* Smart Routing */}
-                        <section>
-                            <ContactRouting />
-                        </section>
-                    </div>
+                            {/* Smart Routing */}
+                            <section className="rounded-2xl border border-white/15 bg-white/95 backdrop-blur-sm p-6 sm:p-7 shadow-xl">
+                                <ContactRouting />
+                            </section>
+                        </div>
 
-                    {/* Right Column: Address & Map */}
-                    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden h-fit">
+                        {/* Right Column: Address & Map */}
+                        <div className="bg-white/95 backdrop-blur-sm rounded-2xl shadow-xl border border-white/15 overflow-hidden h-fit">
                         {/* Real Map Integration */}
                         <div className="h-80 w-full bg-gray-100 relative">
                             <iframe
@@ -132,6 +148,7 @@ export default function ContactPage() {
                                         <span>Closed</span>
                                     </div>
                                 </div>
+                            </div>
                             </div>
                         </div>
                     </div>
