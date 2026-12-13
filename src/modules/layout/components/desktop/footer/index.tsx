@@ -62,10 +62,10 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
 
   return (
     <footer className="w-full bg-white border-t border-gray-200 text-gray-900 pb-20 md:pb-0">
-      {/* Main Footer Content - Balanced 4-Column Full-Width Layout */}
-      <div className="w-full px-4 sm:px-6 md:px-8 lg:px-12 py-12">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
-          {/* Column 1: Logo & Company Description */}
+      {/* Main Footer Content */}
+      <div className="w-full px-4 sm:px-6 md:px-8 lg:px-12 py-10 md:py-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-10">
+          {/* Column 1: Logo & Company Description (+ Contact Info on Mobile) */}
           <div className="flex flex-col">
             <Link href="/" className="inline-block mb-4">
               <Image
@@ -73,21 +73,101 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
                 alt="Cedar Elevators Industries"
                 width={160}
                 height={67}
-                className="h-20 w-auto object-contain"
+                className="h-16 md:h-20 w-auto object-contain"
               />
             </Link>
 
-            <p className="text-gray-800 text-base mb-3 leading-relaxed font-bold italic">
+            <p className="text-gray-800 text-base mb-2.5 leading-relaxed font-bold italic">
               Premium lift components for every project
             </p>
 
             <p className="text-gray-600 text-sm leading-relaxed">
               Cedar Elevators Industries provides precision-engineered elevator components and vertical transportation solutions for modern infrastructure.
             </p>
+
+            {/* Mobile Contact Info right below description */}
+            <div className="mt-5 pt-4 border-t border-gray-100 space-y-2.5 md:hidden">
+              <div className="flex items-start gap-2.5 text-xs text-gray-600">
+                <MapPin size={15} className="text-blue-600 mt-0.5 flex-shrink-0" />
+                <div className="leading-snug">
+                  <span>{address.line1}, {address.line2}</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5 text-xs text-gray-600">
+                <Phone size={15} className="text-blue-600 flex-shrink-0" />
+                <a
+                  href={`tel:${contactPhone.replace(/\s+/g, "")}`}
+                  className="hover:text-blue-600 transition-colors font-medium"
+                >
+                  {contactPhone}
+                </a>
+              </div>
+              <div className="flex items-center gap-2.5 text-xs text-gray-600">
+                <Mail size={15} className="text-blue-600 flex-shrink-0" />
+                <a
+                  href={`mailto:${contactEmail}`}
+                  className="hover:text-blue-600 transition-colors"
+                >
+                  {contactEmail}
+                </a>
+              </div>
+              <div className="pt-2">
+                <SocialIcons socialMedia={socialMedia} whatsappNumber={whatsappNumber} />
+              </div>
+            </div>
           </div>
 
-          {/* Column 2: Explore */}
-          <div className="flex flex-col">
+          {/* Mobile Compact 2-Column Minimal Links */}
+          <div className="grid grid-cols-2 gap-6 md:hidden pt-1 border-t border-gray-100">
+            <div className="flex flex-col pt-4">
+              <h4 className="font-semibold text-gray-900 mb-3 text-xs tracking-wider uppercase">
+                EXPLORE
+              </h4>
+              <ul className="space-y-2.5 text-xs text-gray-600">
+                <li>
+                  <Link href="/categories" className="hover:text-blue-600 transition-colors">
+                    Categories
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/#services-section" className="hover:text-blue-600 transition-colors">
+                    Services
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/quotes/track" className="hover:text-blue-600 transition-colors">
+                    Track Quote
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div className="flex flex-col pt-4">
+              <h4 className="font-semibold text-gray-900 mb-3 text-xs tracking-wider uppercase">
+                COMPANY
+              </h4>
+              <ul className="space-y-2.5 text-xs text-gray-600">
+                <li>
+                  <Link href="/#about-section" className="hover:text-blue-600 transition-colors">
+                    About Cedar
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/why-choose" className="hover:text-blue-600 transition-colors">
+                    Why Choose
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/privacy" className="hover:text-blue-600 transition-colors">
+                    Policies
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          {/* Column 2: Explore (Desktop) */}
+          <div className="hidden md:flex flex-col">
             <h4 className="font-semibold text-gray-900 mb-6 text-sm tracking-wider uppercase">
               EXPLORE
             </h4>
@@ -120,8 +200,8 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
             </ul>
           </div>
 
-          {/* Column 3: Company & Support */}
-          <div className="flex flex-col">
+          {/* Column 3: Company & Support (Desktop) */}
+          <div className="hidden md:flex flex-col">
             <h4 className="font-semibold text-gray-900 mb-6 text-sm tracking-wider uppercase">
               COMPANY & SUPPORT
             </h4>
@@ -159,8 +239,8 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
             </ul>
           </div>
 
-          {/* Column 4: Contact Information & Follow Us (Right Side) */}
-          <div className="flex flex-col">
+          {/* Column 4: Contact Information & Follow Us (Desktop) */}
+          <div className="hidden md:flex flex-col">
             <h4 className="font-semibold text-gray-900 mb-6 text-sm tracking-wider uppercase">
               CONTACT US
             </h4>
@@ -223,10 +303,10 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
             <div className="flex items-center gap-4">
               <button
                 onClick={scrollToTop}
-                className="flex items-center justify-center w-10 h-10 bg-blue-600 text-white rounded-full hover:bg-blue-700 transition-colors shadow-md hover:shadow-lg"
+                className="flex items-center justify-center w-8 h-8 bg-gradient-to-tr from-[#C2410C] via-[#E85A24] to-[#FB923C] text-white rounded-full hover:opacity-90 active:scale-95 transition-all shadow-sm hover:shadow-md cursor-pointer"
                 aria-label="Back to top"
               >
-                <ChevronUp size={20} />
+                <ChevronUp size={16} />
               </button>
 
               <div className="text-sm text-gray-700">

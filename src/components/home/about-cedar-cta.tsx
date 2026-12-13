@@ -42,24 +42,22 @@ export function AboutCedarCta() {
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 flex-shrink-0">
+            <div className="flex flex-row items-center gap-2.5 sm:gap-4 flex-shrink-0 w-full sm:w-auto">
               {/* Primary CTA - Orange */}
               <Link
                 href="/quotes/new"
-                className="type-button inline-flex items-center justify-center gap-2 bg-orange-700 hover:bg-orange-800 active:bg-orange-900 text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-150 min-h-[42px] whitespace-nowrap text-center"
-                style={{ padding: "0.625rem 1.375rem" }}
+                className="type-button flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 sm:gap-2 bg-orange-700 hover:bg-orange-800 active:bg-orange-900 text-white rounded-lg shadow-md hover:shadow-lg transition-all duration-150 min-h-[42px] whitespace-nowrap text-center px-3.5 sm:px-5 text-xs sm:text-sm"
               >
                 <span>Request a Quote</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               </Link>
 
               {/* Secondary CTA - High-contrast Outline */}
               <Link
                 href="/products"
-                className="type-button inline-flex items-center justify-center gap-2 bg-white/10 hover:bg-white/15 active:bg-white/20 text-white border border-white/25 hover:border-white/40 rounded-lg transition-all duration-150 min-h-[42px] whitespace-nowrap text-center"
-                style={{ padding: "0.625rem 1.375rem" }}
+                className="type-button flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 sm:gap-2 bg-white/10 hover:bg-white/15 active:bg-white/20 text-white border border-white/25 hover:border-white/40 rounded-lg transition-all duration-150 min-h-[42px] whitespace-nowrap text-center px-3.5 sm:px-5 text-xs sm:text-sm"
               >
-                <FileText className="w-4 h-4 text-zinc-300" />
+                <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-zinc-300 shrink-0" />
                 <span>Browse Products</span>
               </Link>
             </div>

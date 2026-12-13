@@ -27,6 +27,7 @@ export function TopBarHeader({
   // Define root pages where Hamburger menu is shown
   const isRootPage = [
     '/',
+    '/products',
     '/catalog',
     '/cart',
     '/profile',

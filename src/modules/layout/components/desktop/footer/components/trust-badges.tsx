@@ -27,21 +27,21 @@ export function TrustBadges() {
   ]
 
   return (
-    <div className="w-full bg-gray-50/80 border-t border-gray-200 py-6">
-      <div className="w-full px-4 sm:px-6 md:px-8 lg:px-12">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 lg:gap-8 text-center">
+    <div className="w-full bg-gray-50/80 border-t border-gray-200 py-5 sm:py-6">
+      <div className="w-full px-3 sm:px-6 md:px-8 lg:px-12">
+        <div className="grid grid-cols-4 gap-2 sm:gap-6 lg:gap-8 text-center">
           {badges.map((badge, index) => (
-            <div key={index} className="flex flex-col items-center justify-center gap-2.5">
-              <div className="relative w-14 h-14 sm:w-16 sm:h-16">
+            <div key={index} className="flex flex-col items-center justify-start gap-1.5 sm:gap-2.5">
+              <div className="relative w-9 h-9 sm:w-14 sm:h-14 lg:w-16 lg:h-16">
                 <Image
                   src={badge.image}
                   alt={badge.alt}
                   fill
-                  sizes="64px"
+                  sizes="(max-width: 640px) 36px, 64px"
                   className="object-contain"
                 />
               </div>
-              <div className="text-xs sm:text-sm font-semibold text-gray-800">
+              <div className="text-[10px] sm:text-xs lg:text-sm font-semibold text-gray-800 leading-tight">
                 {badge.title}
               </div>
             </div>
