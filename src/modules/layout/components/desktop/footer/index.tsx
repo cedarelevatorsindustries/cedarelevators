@@ -303,19 +303,19 @@ export default function Footer({ isAuthenticated = false }: FooterProps) {
             <div className="flex items-center gap-4">
               <button
                 onClick={scrollToTop}
-                className="flex items-center justify-center w-8 h-8 bg-gradient-to-tr from-[#C2410C] via-[#E85A24] to-[#FB923C] text-white rounded-full hover:opacity-90 active:scale-95 transition-all shadow-sm hover:shadow-md cursor-pointer"
+                className="flex items-center justify-center w-6 h-6 bg-gradient-to-tr from-[#C2410C] via-[#E85A24] to-[#FB923C] text-white rounded-full hover:opacity-90 active:scale-95 transition-all shadow-sm hover:shadow cursor-pointer"
                 aria-label="Back to top"
               >
-                <ChevronUp size={16} />
+                <ChevronUp size={13} />
               </button>
 
               <div className="text-sm text-gray-700">
                 Crafted by{" "}
                 <a
-                  href="https://mergex.in"
+                  href="https://themergex.in"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-700 underline underline-offset-2 hover:text-blue-900 transition-colors font-medium"
+                  className="text-[#E85A24] hover:text-[#C2410C] transition-colors font-medium"
                 >
                   Mergex
                 </a>

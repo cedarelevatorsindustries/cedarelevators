@@ -69,7 +69,7 @@ export function FooterBottom() {
             
             {/* Credit */}
             <div className="text-sm text-gray-700">
-              Crafted by <a href="https://mergex.in" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 transition-colors">Mergex</a>
+              Crafted by <a href="https://themergex.in" target="_blank" rel="noopener noreferrer" className="text-[#E85A24] hover:text-[#C2410C] transition-colors font-medium">Mergex</a>
             </div>
           </div>
         </div>
