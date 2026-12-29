@@ -78,39 +78,32 @@ export function SwManager() {
       role="status"
       aria-live="polite"
       className={cn(
-        "fixed left-4 right-4 z-50 mx-auto max-w-sm rounded-xl p-3.5 shadow-xl ring-1 transition-all md:left-auto md:right-4 md:mx-0",
+        "fixed left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-4 z-50 w-fit max-w-[calc(100vw-2rem)] rounded-full px-3.5 py-1.5 shadow-lg ring-1 transition-all",
         isAdminSurface
           ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-[#1E2420] text-white ring-white/15"
           : "bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] md:bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-gray-900 text-white ring-white/10"
       )}
     >
-      <div className="flex items-start gap-3">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E85A24] text-white">
-          <RefreshCw className="h-4 w-4" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-white">Update available</p>
-          <p className="text-xs text-gray-300">
-            Reload when ready to apply the latest updates.
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleReload}
-            className="rounded-md bg-white px-2.5 py-1.5 text-xs font-medium text-gray-900 transition-colors hover:bg-gray-100"
-          >
-            Reload
-          </button>
-          <button
-            type="button"
-            onClick={() => setHasUpdate(false)}
-            className="rounded-full p-1 text-gray-400 hover:bg-white/10 hover:text-white"
-            aria-label="Dismiss update notification"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+      <div className="flex items-center gap-2.5">
+        <RefreshCw className="h-3.5 w-3.5 shrink-0 text-[#E85A24]" />
+        <p className="text-xs font-medium text-white whitespace-nowrap">
+          Update available
+        </p>
+        <button
+          type="button"
+          onClick={handleReload}
+          className="rounded-full bg-[#E85A24] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#C2410C] cursor-pointer"
+        >
+          Reload
+        </button>
+        <button
+          type="button"
+          onClick={() => setHasUpdate(false)}
+          className="rounded-full p-0.5 text-gray-400 hover:bg-white/10 hover:text-white cursor-pointer"
+          aria-label="Dismiss update notification"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
       </div>
     </div>
   )

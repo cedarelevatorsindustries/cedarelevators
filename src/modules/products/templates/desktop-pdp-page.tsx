@@ -344,8 +344,8 @@ export default function ProductDetailPage({
   const primaryCategory = product.categories?.[0]
 
   return (
-    <div className="bg-[#FAF9F6] min-h-screen">
-      <div className="max-w-[1400px] mx-auto px-8 pt-[92px] pb-16">
+    <div className="bg-[#FAF9F6]">
+      <div className="max-w-[1400px] mx-auto px-8 pt-[92px] pb-6">
         {/* Clean Breadcrumb Trail */}
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs sm:text-sm text-zinc-500 mb-5 flex-wrap">
           <Link href="/" className="hover:text-orange-700 transition-colors">

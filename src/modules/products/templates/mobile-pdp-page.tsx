@@ -120,6 +120,7 @@ export default function MobileProductDetailPage({
   const router = useRouter()
   const addToCartMutation = useAddToCart()
   const reviewsSectionRef = useRef<HTMLDivElement>(null)
+  const [showReviewForm, setShowReviewForm] = useState(false)
   const imageScrollRef = useRef<HTMLDivElement>(null)
   const fullScreenScrollRef = useRef<HTMLDivElement>(null)
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
@@ -198,11 +199,12 @@ export default function MobileProductDetailPage({
           value: String(productSet.items.reduce((sum, item) => sum + item.quantity, 0)),
         },
       ]
-    : product.metadata?.specifications as any[] || [
-        { label: "How Numbers", value: product.category_id || "N/A" }
+    : product.specifications?.map(s => ({ label: s.key, value: s.value })) || [
+        { label: "SKU", value: (product as any).sku || product.id },
+        { label: "Category", value: (product as any).category || product.category_id || "Elevator Component" }
       ]
   // const reviews = product.metadata?.reviews as any[] || []
-  const features = product.metadata?.features as string[] || []
+  const features = product.tags || []
 
   // Transform variants from product.variants using options JSONB
   const variants = product.variants ? (() => {
@@ -357,7 +359,19 @@ export default function MobileProductDetailPage({
   }
 
   const scrollToReviews = () => {
-    reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (reviews.length === 0) {
+      setShowReviewForm(true)
+    }
+    setTimeout(() => {
+      reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 50)
+  }
+
+  const handleOpenReviewForm = () => {
+    setShowReviewForm(true)
+    setTimeout(() => {
+      reviewsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }, 50)
   }
 
   // Track image scroll
@@ -627,7 +641,7 @@ export default function MobileProductDetailPage({
         )}
 
         {/* Main Content */}
-        <div className="px-4 py-6 space-y-6">
+        <div className="px-4 pt-6 pb-4 space-y-6">
           {/* Product Info - Order: Badges → Title → Description → SKU → Stars → Price → Buttons */}
           <div className="bg-white -mx-4 px-4 py-4 space-y-4">
             <TitleBadgesSection
@@ -685,11 +699,14 @@ export default function MobileProductDetailPage({
 
 
 
-          {/* Product Tabs: Description, Attributes */}
+          {/* Product Tabs: Description, Attributes, Reviews */}
           <ProductTabsSection
             description={product.description || ""}
             features={features}
             specifications={specifications}
+            reviews={reviews}
+            onScrollToReviews={scrollToReviews}
+            onOpenReviewForm={handleOpenReviewForm}
           />
 
           {/* What's Included (Product Bundles & Component Sets only, placed before FBT) */}
@@ -712,16 +729,16 @@ export default function MobileProductDetailPage({
             ref={reviewsSectionRef}
             reviews={reviews}
             productId={product.id}
+            showReviewForm={showReviewForm}
+            setShowReviewForm={setShowReviewForm}
           />
 
           {/* Related + Recently Viewed */}
-          <div className="pb-20">
-            <RelatedRecentlyViewedSection
-              relatedProducts={relatedProducts}
-              catalogContext={catalogContext}
-              isMobile={true}
-            />
-          </div>
+          <RelatedRecentlyViewedSection
+            relatedProducts={relatedProducts}
+            catalogContext={catalogContext}
+            isMobile={true}
+          />
         </div>
 
         {/* Floating Bottom Bar - Shows after scrolling past CTA section */}
