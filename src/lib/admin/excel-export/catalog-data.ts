@@ -88,17 +88,23 @@ export async function loadCatalogDataset(): Promise<HydratedCatalogData> {
     variants,
     prodCatJunc,
     prodAppJunc,
+    prodSubJunc,
     prodElevJunc,
     elevatorTypesRes,
+    applicationsRes,
+    subcategoriesRes,
   ] = await Promise.all([
     fetchAllBatched<Category>(async (from, to) => {
       const { data, error } = await supabase
         .from('categories')
         .select('*')
-        .order('name', { ascending: true })
+        .order('title', { ascending: true })
         .range(from, to)
       if (error) throw new Error(`Failed to fetch categories: ${error.message}`)
-      return (data || []) as Category[]
+      return ((data || []) as Array<Category & { title?: string }>).map((c) => ({
+        ...c,
+        name: c.name || c.title || '',
+      }))
     }),
     fetchAllBatched<Product>(async (from, to) => {
       const { data, error } = await supabase
@@ -135,6 +141,14 @@ export async function loadCatalogDataset(): Promise<HydratedCatalogData> {
       if (error) return []
       return (data || []) as { product_id: string; application_id: string }[]
     }),
+    fetchAllBatched<{ product_id: string; subcategory_id: string }>(async (from, to) => {
+      const { data, error } = await supabase
+        .from('product_subcategories')
+        .select('product_id, subcategory_id')
+        .range(from, to)
+      if (error) return []
+      return (data || []) as { product_id: string; subcategory_id: string }[]
+    }),
     fetchAllBatched<{ product_id: string; elevator_type_id: string }>(async (from, to) => {
       const { data, error } = await supabase
         .from('product_elevator_types')
@@ -143,7 +157,9 @@ export async function loadCatalogDataset(): Promise<HydratedCatalogData> {
       if (error) return []
       return (data || []) as { product_id: string; elevator_type_id: string }[]
     }),
-    supabase.from('elevator_types').select('id, name'),
+    supabase.from('elevator_types').select('id, title'),
+    supabase.from('applications').select('id, title'),
+    supabase.from('subcategories').select('id, title'),
   ])
 
   const categoryMap = new Map<string, Category>()
@@ -152,8 +168,21 @@ export async function loadCatalogDataset(): Promise<HydratedCatalogData> {
   }
 
   const elevatorTypeMap = new Map<string, string>()
-  for (const et of (elevatorTypesRes.data || []) as Array<{ id: string; name: string }>) {
-    elevatorTypeMap.set(et.id, et.name)
+  for (const et of (elevatorTypesRes.data || []) as Array<{ id: string; title?: string; name?: string }>) {
+    const label = et.title || et.name
+    if (label) elevatorTypeMap.set(et.id, label)
+  }
+
+  const applicationMap = new Map<string, string>()
+  for (const app of (applicationsRes.data || []) as Array<{ id: string; title?: string; name?: string }>) {
+    const label = app.title || app.name
+    if (label) applicationMap.set(app.id, label)
+  }
+
+  const subcategoryMap = new Map<string, string>()
+  for (const sub of (subcategoriesRes.data || []) as Array<{ id: string; title?: string; name?: string }>) {
+    const label = sub.title || sub.name
+    if (label) subcategoryMap.set(sub.id, label)
   }
 
   const variantsByProductId = new Map<string, ProductVariant[]>()
@@ -211,13 +240,47 @@ export async function loadCatalogDataset(): Promise<HydratedCatalogData> {
     addLink(p.id, p.application_id)
     addLink(p.id, p.category_id)
     addLink(p.id, p.subcategory_id)
+    if (p.application_id) {
+      const appName = applicationMap.get(p.application_id)
+      if (appName) {
+        const entry = ensureEntry(p.id)
+        if (!entry.applications.includes(appName)) entry.applications.push(appName)
+      }
+    }
+    if (p.subcategory_id) {
+      const subName = subcategoryMap.get(p.subcategory_id)
+      if (subName) {
+        const entry = ensureEntry(p.id)
+        if (!entry.subcategories.includes(subName)) entry.subcategories.push(subName)
+      }
+    }
   }
   for (const row of prodCatJunc) addLink(row.product_id, row.category_id)
-  for (const row of prodAppJunc) addLink(row.product_id, row.application_id)
+  for (const row of prodAppJunc) {
+    addLink(row.product_id, row.application_id)
+    const appName = applicationMap.get(row.application_id)
+    if (appName) {
+      const entry = ensureEntry(row.product_id)
+      if (!entry.applications.includes(appName)) entry.applications.push(appName)
+    }
+  }
+  for (const row of prodSubJunc) {
+    addLink(row.product_id, row.subcategory_id)
+    const subName = subcategoryMap.get(row.subcategory_id)
+    if (subName) {
+      const entry = ensureEntry(row.product_id)
+      if (!entry.subcategories.includes(subName)) entry.subcategories.push(subName)
+    }
+  }
 
   for (const [productId, catIds] of productCatIds.entries()) {
     for (const catId of catIds) {
-      trackCategoryLink(productId, catId)
+      const cat = categoryMap.get(catId)
+      if (!cat) continue
+      const entry = ensureEntry(productId)
+      const label = cat.name || (cat as unknown as { title?: string }).title || ''
+      if (label && !entry.categories.includes(label)) entry.categories.push(label)
+      productCountByCategoryId.set(catId, (productCountByCategoryId.get(catId) || 0) + 1)
     }
   }
 
