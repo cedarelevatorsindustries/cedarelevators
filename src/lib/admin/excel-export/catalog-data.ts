@@ -95,7 +95,6 @@ export async function loadCatalogDataset(): Promise<HydratedCatalogData> {
       const { data, error } = await supabase
         .from('categories')
         .select('*')
-        .order('rank', { ascending: true, nullsFirst: false })
         .order('name', { ascending: true })
         .range(from, to)
       if (error) throw new Error(`Failed to fetch categories: ${error.message}`)
